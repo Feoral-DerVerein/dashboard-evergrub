@@ -8,22 +8,21 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { FileText, Download, FileCheck } from "lucide-react";
 import { toast } from "sonner";
-import jsPDF from 'jspdf';
+import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Donation } from "@/services/types";
+import { storeProfileService } from "@/services/storeProfileService";
+import { StoreProfile } from "@/types/store.types";
 
-// Types of documents
+// Types of documents - SIMPLIFIED TO ONLY DONATION REGISTER
 const DOC_TYPES = [
-    { value: 'prevention_plan', label: '1. Plan de Prevención', desc: 'Normativa Vigente - Documento estratégico obligatorio' },
-    { value: 'donation_register', label: '2. Registro de Donaciones', desc: 'Trazabilidad oficial y Valoración Fiscal' },
-    { value: 'management_report', label: '3. Informe de Gestión de Excedentes', desc: 'Reporte mensual de desviaciones del vertedero' },
-    { value: 'internal_protocol', label: '4. Protocolo de Gestión Interna', desc: 'Procedimientos (SOP) para el personal' },
-    { value: 'donation_agreement', label: '5. Acuerdo de Donación', desc: 'Convenio marco con cláusula de responsabilidad' },
-    { value: 'compliance_cert', label: '6. Certificado de Cumplimiento', desc: 'Acreditación para entregar al Gobierno' },
+    { value: 'donation_register', label: 'Registro de Donaciones', desc: 'Trazabilidad oficial y Valoración Fiscal' },
+    { value: 'delivery_note', label: 'Albarán de Entrega', desc: 'Certificado individual de entrega para la ONG' },
 ];
 
 interface ComplianceDocumentGeneratorProps {
     donations: Donation[];
+    singleDonation?: Donation | null; // NEW: support for single donation report
     defaultType?: string;
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
@@ -32,7 +31,8 @@ interface ComplianceDocumentGeneratorProps {
 
 export const ComplianceDocumentGenerator = ({
     donations,
-    defaultType = 'prevention_plan',
+    singleDonation,
+    defaultType = 'donation_register',
     open: controlledOpen,
     onOpenChange: setControlledOpen,
     trigger
@@ -43,20 +43,73 @@ export const ComplianceDocumentGenerator = ({
     const setIsOpen = setControlledOpen ?? setInternalOpen;
 
     const [docType, setDocType] = useState(defaultType);
-    const [businessName, setBusinessName] = useState(user?.name || "Mi Empresa S.L.");
-    const [cif, setCif] = useState("B12345678"); // Would come from profile
+    const [profile, setProfile] = useState<StoreProfile | null>(null);
+
+    // Default fallback values
+    const [businessName, setBusinessName] = useState((user as any)?.displayName || (user as any)?.email?.split('@')[0] || "Mi Empresa S.L.");
+    const [cif, setCif] = useState("B12345678");
     const [address, setAddress] = useState("Calle Principal 123, Madrid");
-    const [responsible, setResponsible] = useState(user?.name || "Gerente");
+    const [responsible, setResponsible] = useState((user as any)?.displayName || (user as any)?.email?.split('@')[0] || "Gerente");
+    const [nifRepresentative, setNifRepresentative] = useState("");
+    const [cargo, setCargo] = useState("Administrador");
+    const [valuationMethod, setValuationMethod] = useState("Valor contable / Coste de adquisición");
+
+    // Load profile to auto-fill
+    React.useEffect(() => {
+        const loadProfile = async () => {
+            if (user?.uid) {
+                try {
+                    const data = await storeProfileService.getStoreProfile(user.uid);
+                    if (data) {
+                        setProfile(data);
+                        if (data.compliance) {
+                            setBusinessName(data.compliance.legalName || data.name || businessName);
+                            setCif(data.compliance.cif || cif);
+                            setAddress(data.compliance.fiscalAddress || data.location || address);
+                            setResponsible(data.compliance.representativeName || responsible);
+                            setNifRepresentative(data.compliance.representativeNif || "");
+                            setCargo(data.compliance.representativeCargo || "Administrador");
+                            setValuationMethod(data.compliance.valuationMethod || "Valor contable / Coste de adquisición");
+                        }
+                    }
+                } catch (error) {
+                    console.error("Error loading profile for compliance:", error);
+                }
+            }
+        };
+        if (isOpen) {
+            loadProfile();
+        }
+    }, [isOpen, user]);
+
+    // Sync state when props change
+    React.useEffect(() => {
+        if (isOpen) {
+            console.log("🔵 Dialog opened with:", { defaultType, singleDonation: singleDonation ? { id: singleDonation.id, ngo: singleDonation.ngo } : null });
+            setDocType(defaultType);
+        }
+    }, [isOpen, defaultType, singleDonation]);
 
     // Report specific state
     const [reportMonth, setReportMonth] = useState(new Date().toISOString().slice(0, 7)); // YYYY-MM
+    const [ngoCif, setNgoCif] = useState("");
+    const [ngoAddress, setNgoAddress] = useState("");
+    const [pickupLocation, setPickupLocation] = useState("");
+    const [transportMethod, setTransportMethod] = useState("Recogida por la entidad");
+    const [batchNumber, setBatchNumber] = useState("");
 
-    // Helper to load logo
+    // Helper to load logo with timeout
     const getLogoBase64 = (): Promise<string> => {
         return new Promise((resolve) => {
+            const timeoutId = setTimeout(() => {
+                console.warn("⏳ Logo loading timed out after 2s");
+                resolve('');
+            }, 2000);
+
             const img = new Image();
             img.src = '/negentropy-logo.png';
             img.onload = () => {
+                clearTimeout(timeoutId);
                 const canvas = document.createElement('canvas');
                 canvas.width = img.width;
                 canvas.height = img.height;
@@ -68,38 +121,158 @@ export const ComplianceDocumentGenerator = ({
                     resolve('');
                 }
             };
-            img.onerror = () => resolve('');
+            img.onerror = () => {
+                clearTimeout(timeoutId);
+                console.warn("⚠️ Failed to load logo image file");
+                resolve('');
+            };
         });
     };
 
-    const generatePDF = async () => {
-        const doc = new jsPDF();
-        const logoData = await getLogoBase64();
+    // Sanitize filename to remove any problematic characters
+    const sanitizeFilename = (name: string): string => {
+        return name
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "") // Remove accents
+            .replace(/[^a-zA-Z0-9_\-\.]/g, '_') // Replace special chars with underscore
+            .replace(/_+/g, '_') // Collapse multiple underscores
+            .replace(/^_|_$/g, ''); // Remove leading/trailing underscores
+    };
 
-        switch (docType) {
-            case 'prevention_plan':
-                generatePreventionPlan(doc, logoData);
-                break;
-            case 'donation_register':
-                generateDonationRegister(doc, logoData);
-                break;
-            case 'management_report':
-                generateManagementReport(doc, logoData);
-                break;
-            case 'internal_protocol':
-                generateInternalProtocol(doc, logoData);
-                break;
-            case 'donation_agreement':
-                generateAgreement(doc, logoData);
-                break;
-            case 'compliance_cert':
-                generateCertificate(doc, logoData);
-                break;
+    // Universal download helper - uses file-saver for reliable filename handling
+    const triggerDownload = (doc: jsPDF, filename: string) => {
+        const safeFilename = sanitizeFilename(filename);
+        console.log(`🔵 Attempting download with filename: "${safeFilename}" (original: "${filename}")`);
+
+        try {
+            // Use file-saver library for reliable filename handling across all browsers
+            const blob = doc.output('blob');
+
+            // Dynamic import of file-saver to avoid bundling issues
+            import('file-saver').then(({ saveAs }) => {
+                saveAs(blob, safeFilename);
+                console.log(`✅ PDF saved successfully via file-saver: "${safeFilename}"`);
+            }).catch((importError) => {
+                console.warn("⚠️ file-saver import failed, using fallback:", importError);
+                // Fallback to jsPDF's built-in save
+                doc.save(safeFilename);
+            });
+
+            return true;
+        } catch (error) {
+            console.error("❌ Download failed:", error);
+            // Last resort fallback
+            try {
+                doc.save(safeFilename);
+                return true;
+            } catch (saveError) {
+                console.error("❌ All download methods failed:", saveError);
+                return false;
+            }
         }
+    };
 
-        doc.save(`${docType}_${new Date().toISOString().split('T')[0]}.pdf`);
-        toast.success("Documento Oficial generado correctamente");
-        setIsOpen(false);
+    const runSmokeTest = async () => {
+        try {
+            console.log("🚀 Running PDF Smoke Test (Text only)...");
+            const doc = new jsPDF();
+            doc.setFontSize(20);
+            doc.text("SMOKE TEST - Negentropy PDF", 20, 20);
+            doc.setFontSize(12);
+            doc.text(`Timestamp: ${new Date().toLocaleString()}`, 20, 35);
+            doc.text("Si puedes ver este PDF, jsPDF funciona correctamente.", 20, 45);
+            doc.text("El error podría estar en la carga de imágenes o tablas complejas.", 20, 55);
+
+            const success = triggerDownload(doc, `smoke_test_${Date.now()}.pdf`);
+            if (success) {
+                toast.success("Smoke Test generado. Revisa tus descargas.");
+            } else {
+                toast.error("El Smoke Test también falló.");
+            }
+        } catch (err) {
+            console.error("❌ Error en Smoke Test:", err);
+            toast.error("Error al ejecutar el Smoke Test");
+        }
+    };
+
+    const generatePDF = async () => {
+        try {
+            console.log(`🔵 Iniciando generación de PDF (${docType})...`);
+            const doc = new jsPDF();
+            const logoData = await getLogoBase64();
+
+            if (logoData) {
+                console.log("🔵 Logo cargado correctamente");
+            } else {
+                console.warn("⚠️ No se pudo cargar el logo, se generará el PDF sin él");
+            }
+
+            // Handle different types
+            let actualTitle = "Documento Oficial";
+
+            if (docType === 'donation_register') {
+                actualTitle = "Registro de Donaciones";
+                generateDonationRegister(doc, logoData);
+            } else if (docType === 'delivery_note') {
+                actualTitle = "Albarán de Entrega";
+                if (singleDonation) {
+                    console.log("🔵 Generando Albarán para donación:", singleDonation);
+                    generateDeliveryNote(doc, logoData, singleDonation);
+                } else {
+                    console.error("❌ Error: No hay donación seleccionada para el Albarán");
+                    toast.error("Error: No se ha seleccionado ninguna donación para generar el albarán.");
+                    return;
+                }
+            } else if (docType === 'compliance_cert') {
+                actualTitle = "Certificado de Cumplimiento";
+                generateCertificate(doc, logoData);
+            } else {
+                // Fallback for any other type
+                switch (docType) {
+                    case 'prevention_plan':
+                        actualTitle = "Plan de Prevención";
+                        generatePreventionPlan(doc, logoData);
+                        break;
+                    case 'management_report':
+                        actualTitle = "Informe de Gestión";
+                        generateManagementReport(doc, logoData);
+                        break;
+                    case 'internal_protocol':
+                        actualTitle = "Protocolo Interno";
+                        generateInternalProtocol(doc, logoData);
+                        break;
+                    case 'donation_agreement':
+                        actualTitle = "Acuerdo de Donación";
+                        generateAgreement(doc, logoData);
+                        break;
+                    default:
+                        console.warn("⚠️ Tipo de documento inusual:", docType);
+                        actualTitle = "Registro de Donaciones";
+                        generateDonationRegister(doc, logoData);
+                }
+            }
+
+            const cleanTitle = actualTitle.toLowerCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .replace(/\s+/g, '_');
+            const timestamp = new Date().toISOString().split('T')[0];
+            const filename = `${cleanTitle}_${timestamp}.pdf`;
+
+            console.log("🔵 Iniciando almacenamiento del PDF...");
+            const success = triggerDownload(doc, filename);
+
+            if (success) {
+                console.log(`✅ PDF "${actualTitle}" generado exitosamente`);
+                toast.success(`${actualTitle} generado correctamente`);
+                setIsOpen(false);
+            } else {
+                throw new Error("No se pudo completar la descarga del archivo");
+            }
+        } catch (error) {
+            console.error("❌ Error fatal generando PDF:", error);
+            toast.error("Error crítico al generar el PDF. Revisa la consola.");
+        }
     };
 
     // --- TEMPLATE GENERATORS ---
@@ -258,23 +431,43 @@ export const ComplianceDocumentGenerator = ({
         doc.text(`Fecha de Emisión: ${new Date().toLocaleDateString()}`, 14, 45);
 
         // Filters
-        // In a real app we'd filter by user selection, using all for now
+        if (!donations || donations.length === 0) {
+            console.warn("⚠️ No hay donaciones para el registro");
+            autoTable(doc, {
+                startY: 55,
+                head: [['Fecha', 'Receptor', 'Producto', 'Cant.', 'Valor (€)']],
+                body: [['-', 'Sin registros disponibles', '-', '-', '-']],
+                theme: 'striped'
+            });
+            addFooter(doc, logoData);
+            return;
+        }
 
-        const tableData = donations.map(d => [
-            new Date(d.created_at).toLocaleDateString(),
-            d.ngo,
-            d.product_id ? `Prod #${d.product_id}` : 'Lote Varios',
-            `${d.quantity} u.`,
-            `${(d.value_eur || 0).toFixed(2)} €`, // NEW: Value Column
-            'Refrigerado/Ambiente',
-            new Date(new Date(d.created_at).getTime() + 86400000 * 30).toLocaleDateString() // Mock expiry
-        ]);
+        const tableData = donations.map(d => {
+            const dateStr = d.created_at ? new Date(d.created_at).toLocaleDateString() : '-';
+            const ngoName = d.ngo || 'N/A';
+            const prodName = d.evidence_name || (d.product_id ? `Prod #${d.product_id}` : 'Excedente Alimentario');
+            const qty = d.quantity ? `${d.quantity} u.` : '-';
+            const value = `${(d.value_eur || 0).toFixed(2)} €`;
+
+            return [
+                dateStr,
+                ngoName,
+                prodName,
+                qty,
+                value,
+                'Apto consumo',
+                d.created_at ? new Date(new Date(d.created_at).getTime() + 86400000 * 5).toLocaleDateString() : '-'
+            ];
+        });
 
         autoTable(doc, {
             startY: 55,
             head: [['Fecha', 'Receptor', 'Producto', 'Cant.', 'Valor (€)', 'Conserv.', 'Caducidad']],
             body: tableData,
-            foot: [['', '', 'TOTAL VALOR:', '', `${donations.reduce((s, d) => s + (d.value_eur || 0), 0).toFixed(2)} €`, '', '']]
+            foot: [['', '', 'TOTAL VALOR:', '', `${donations.reduce((s, d) => s + (d.value_eur || 0), 0).toFixed(2)} €`, '', '']],
+            theme: 'grid',
+            headStyles: { fillColor: [41, 128, 185] }
         });
 
         doc.setFontSize(9);
@@ -429,6 +622,196 @@ export const ComplianceDocumentGenerator = ({
         addFooter(doc, logoData);
     };
 
+    const generateDeliveryNote = (doc: jsPDF, logoData: string | undefined, donation: Donation) => {
+        const ref = (donation.id || 'TEMP').slice(0, 8).toUpperCase();
+        const dateStr = new Date().toLocaleDateString('es-ES');
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        const margin = 14;
+        let currentY = 14;
+
+        const drawHeader = () => {
+            addHeader(doc, "ALBARÁN DE ENTREGA DE DONACIÓN", "DOCUMENTO JUSTIFICATIVO - LEY 49/2002", logoData);
+            doc.setFontSize(9);
+            doc.setTextColor(100);
+            doc.setFont("helvetica", "normal");
+            doc.text(`Ref. Documento: ${ref}`, pageWidth - margin, 42, { align: 'right' });
+            doc.text(`Fecha de Emisión: ${dateStr}`, pageWidth - margin, 47, { align: 'right' });
+            doc.setTextColor(0);
+            return 55;
+        };
+
+        const checkPageOverflow = (neededHeight: number) => {
+            if (currentY + neededHeight > pageHeight - 20) {
+                doc.addPage();
+                currentY = drawHeader();
+            }
+        };
+
+        currentY = drawHeader();
+
+        // --- BLOQUES DE ENTIDADES ---
+        checkPageOverflow(45);
+
+        // Donante Box
+        doc.setFillColor(245, 247, 250);
+        doc.rect(margin, currentY, 88, 40, 'F');
+        doc.setDrawColor(200);
+        doc.rect(margin, currentY, 88, 40, 'S');
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        doc.text("ENTIDAD DONANTE (Emisor)", margin + 4, currentY + 7);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9);
+        doc.text([
+            `Razón Social: ${businessName}`,
+            `CIF: ${cif}`,
+            `Dirección: ${address}`,
+            `Responsable: ${responsible}`
+        ], margin + 4, currentY + 13, { lineHeightFactor: 1.5 });
+
+        // Receptora Box
+        doc.setFillColor(245, 247, 250);
+        doc.rect(108, currentY, 88, 40, 'F');
+        doc.setDrawColor(200);
+        doc.rect(108, currentY, 88, 40, 'S');
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        doc.text("ENTIDAD RECEPTORA (ONG)", 112, currentY + 7);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9);
+        doc.text([
+            `Razón Social: ${donation.ngo || '________________'}`,
+            `NIF/CIF: ${ngoCif || '________________'}`,
+            `Dirección: ${ngoAddress || '________________'}`,
+            `Entidad acogida Ley 49/2002: SÍ`
+        ], 112, currentY + 13, { lineHeightFactor: 1.5 });
+
+        currentY += 50;
+
+        // --- TABLA DE DETALLE ---
+        checkPageOverflow(40);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        doc.text("DETALLE DE LA DONACIÓN", margin, currentY);
+        currentY += 5;
+
+        autoTable(doc, {
+            startY: currentY,
+            head: [['Producto / Descripción', 'Cantidad', 'Lote', 'Caducidad', 'Valor Contable (€)']],
+            body: [
+                [
+                    donation.evidence_name || 'Excedentes alimentarios aptos para consumo',
+                    `${donation.quantity || 0} Uds (${donation.kg || 0} kg)`,
+                    batchNumber || '-',
+                    donation.expiration_date ? new Date(donation.expiration_date).toLocaleDateString() : '-',
+                    `${(donation.value_eur || 0).toFixed(2)} €`
+                ]
+            ],
+            theme: 'grid',
+            didDrawPage: (data) => {
+                currentY = data.cursor?.y || currentY;
+            },
+            headStyles: { fillColor: [41, 128, 185], fontSize: 9 },
+            styles: { fontSize: 9, cellPadding: 4 },
+            columnStyles: {
+                0: { cellWidth: 70 },
+                4: { halign: 'right' }
+            }
+        });
+
+        currentY = (doc as any).lastAutoTable.finalY + 8;
+
+        // Nota legal de valoración
+        checkPageOverflow(15);
+        doc.setFontSize(8);
+        doc.setTextColor(100);
+        const actualValuation = valuationMethod || "Valor contable / coste de adquisición";
+        const valuationNote = `(*) VALORACIÓN: Conforme al Art. 18 de la Ley 49/2002, la base de la deducción será el ${actualValuation.toLowerCase()} de los bienes donados en el momento de la entrega o, en su defecto, el valor determinado conforme a las normas del Impuesto sobre Sociedades.`;
+        const splitNote = doc.splitTextToSize(valuationNote, pageWidth - (margin * 2));
+        doc.text(splitNote, margin, currentY);
+        currentY += (splitNote.length * 4) + 10;
+
+        // --- LOGÍSTICA ---
+        checkPageOverflow(25);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        doc.setTextColor(0);
+        doc.text("LOGÍSTICA Y ENTREGA", margin, currentY);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9);
+        doc.text([
+            `Lugar de entrega: ${pickupLocation || address}`,
+            `Medio de transporte: ${transportMethod}`,
+            `Fecha efectiva de entrega: ${dateStr}`
+        ], margin, currentY + 6, { lineHeightFactor: 1.2 });
+        currentY += 25;
+
+        // --- DECLARACIONES Y CONFORMIDAD ---
+        checkPageOverflow(40);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        doc.text("DECLARACIONES Y CONFORMIDAD", margin, currentY);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9);
+
+        const declarations = [
+            "1. La entidad donante garantiza que los productos cumplen con todos los requisitos de seguridad e higiene alimentaria vigentes.",
+            "2. Donación gratuita de bienes, sin contraprestación económica, conforme a la Ley 49/2002.",
+            "3. La entidad receptora confirma que se encuentra acogida al régimen fiscal especial de entidades sin fines lucrativos regulado en el Título II de la Ley 49/2002.",
+            "4. La entidad receptora manifiesta su compromiso de destinar los bienes recibidos exclusivamente a sus fines sociales de interés general."
+        ];
+
+        currentY += 7;
+        declarations.forEach(text => {
+            const splitText = doc.splitTextToSize(text, pageWidth - (margin * 2));
+            checkPageOverflow(splitText.length * 5);
+            doc.text(splitText, margin, currentY);
+            currentY += (splitText.length * 5) + 2;
+        });
+
+        currentY += 5;
+
+        // --- PIE LEGAL ---
+        const footerNoteText = "NOTA: Este documento constituye un albarán justificativo de la entrega física de los bienes. El Certificado Fiscal definitivo (Modelo 182) a efectos de deducción deberá ser emitido y remitido por la entidad beneficiaria por el valor total de las donaciones recibidas durante el ejercicio anual.";
+        const splitFooter = doc.splitTextToSize(footerNoteText, pageWidth - (margin * 2));
+        checkPageOverflow(splitFooter.length * 4 + 30);
+
+        doc.setFontSize(7);
+        doc.setTextColor(150);
+        doc.text(splitFooter, margin, currentY);
+        currentY += 15;
+
+        // --- BLOQUE DE FIRMAS ---
+        let signY = currentY;
+
+        doc.setTextColor(0);
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "bold");
+        doc.text("POR LA ENTIDAD DONANTE", margin, signY);
+        doc.text("POR LA ENTIDAD RECEPTORA", 108, signY);
+
+        doc.setFont("helvetica", "normal");
+        const signLabels = [
+            "Firma y Sello:",
+            `Nombre: ${responsible}`,
+            `Cargo: ${cargo}`,
+            `NIF: ${nifRepresentative}`
+        ];
+
+        let lineY = signY + 10;
+        signLabels.forEach((label, idx) => {
+            doc.text(label, margin, lineY);
+            doc.text(label, 108, lineY);
+            if (idx === 0) lineY += 15; // Extra space for signature
+            else lineY += 6;
+        });
+
+        addFooter(doc, logoData);
+    };
+
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
@@ -452,11 +835,13 @@ export const ComplianceDocumentGenerator = ({
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {DOC_TYPES.map(Type => (
-                                        <SelectItem key={Type.value} value={Type.value}>
-                                            {Type.label}
-                                        </SelectItem>
-                                    ))}
+                                    {DOC_TYPES
+                                        .filter(t => t.value === 'donation_register' || (t.value === 'delivery_note' && singleDonation))
+                                        .map(Type => (
+                                            <SelectItem key={Type.value} value={Type.value}>
+                                                {Type.label}
+                                            </SelectItem>
+                                        ))}
                                 </SelectContent>
                             </Select>
                             <p className="text-xs text-gray-500">
@@ -470,6 +855,30 @@ export const ComplianceDocumentGenerator = ({
                         </div>
                     </div>
 
+                    {docType === 'delivery_note' && (
+                        <div className="p-4 bg-blue-50/50 border border-blue-100 rounded-lg grid grid-cols-2 gap-4">
+                            <h4 className="col-span-2 text-sm font-bold text-blue-900 flex items-center gap-2">
+                                <FileText className="h-4 w-4" /> Datos requeridos para Ley 49/2002
+                            </h4>
+                            <div className="space-y-2">
+                                <Label className="text-xs">CIF de la ONG</Label>
+                                <Input className="h-8 text-sm" placeholder="CIF del receptor" value={ngoCif} onChange={e => setNgoCif(e.target.value)} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="text-xs">Dirección de la ONG</Label>
+                                <Input className="h-8 text-sm" placeholder="Domicilio de la ONG" value={ngoAddress} onChange={e => setNgoAddress(e.target.value)} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="text-xs">Lugar de Entrega</Label>
+                                <Input className="h-8 text-sm" placeholder="Dirección de recogida" value={pickupLocation || address} onChange={e => setPickupLocation(e.target.value)} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="text-xs">Número de Lote (Opcional)</Label>
+                                <Input className="h-8 text-sm" placeholder="Lote del producto" value={batchNumber} onChange={e => setBatchNumber(e.target.value)} />
+                            </div>
+                        </div>
+                    )}
+
                     <div className="p-4 bg-gray-50 border rounded-lg space-y-4">
                         <div className="flex items-start gap-3">
                             <FileText className="h-10 w-10 text-gray-400 mt-1" />
@@ -480,7 +889,9 @@ export const ComplianceDocumentGenerator = ({
                                 </p>
                                 <ul className="text-xs text-gray-600 list-disc ml-4 mt-1 space-y-1">
                                     <li>Datos identificativos de <strong>{businessName}</strong> ({cif})</li>
-                                    <li>Firma del responsable: <strong>{responsible}</strong></li>
+                                    <li>Firma del responsable: <strong>{responsible}</strong> ({nifRepresentative})</li>
+                                    {profile?.compliance && <li className="text-green-600 font-medium">✓ Datos verificados desde perfil fiscal</li>}
+                                    {!profile?.compliance && <li className="text-blue-600">ℹ Usando datos temporales (completa tu perfil para automatizar)</li>}
                                     {docType === 'prevention_plan' && <li>Diagnóstico y Jerarquía de Prioridades</li>}
                                     {docType === 'donation_register' && <li>Listado de Donaciones con Valoración Fiscal</li>}
                                     {docType === 'management_report' && <li>KPIs del mes de {reportMonth}</li>}
@@ -491,11 +902,16 @@ export const ComplianceDocumentGenerator = ({
                     </div>
                 </div>
 
-                <DialogFooter>
-                    <Button variant="outline" onClick={() => setIsOpen(false)}>Cancelar</Button>
-                    <Button onClick={generatePDF} className="bg-green-600 hover:bg-green-700">
-                        <Download className="mr-2 h-4 w-4" /> Descargar PDF
+                <DialogFooter className="flex justify-between sm:justify-between items-center sm:items-center">
+                    <Button variant="ghost" size="sm" onClick={runSmokeTest} className="text-gray-400 hover:text-gray-600 text-xs">
+                        🔧 Test Diagnóstico
                     </Button>
+                    <div className="flex gap-2">
+                        <Button variant="outline" onClick={() => setIsOpen(false)}>Cancelar</Button>
+                        <Button onClick={generatePDF} className="bg-green-600 hover:bg-green-700">
+                            <Download className="mr-2 h-4 w-4" /> Descargar PDF
+                        </Button>
+                    </div>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

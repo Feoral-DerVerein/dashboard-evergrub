@@ -42,9 +42,10 @@ const TopProductsForecastCard = ({ data, isLoading }: TopProductsForecastCardPro
 
   const getRiskIcon = (riskLevel: string) => {
     switch (riskLevel) {
-      case 'High':
+      case 'high':
         return <AlertTriangle className="w-5 h-5 text-destructive" />;
-      case 'Medium':
+      case 'medium':
+      case 'overstock':
         return <TrendingUp className="w-5 h-5 text-warning" />;
       default:
         return <CheckCircle className="w-5 h-5 text-success" />;
@@ -53,9 +54,10 @@ const TopProductsForecastCard = ({ data, isLoading }: TopProductsForecastCardPro
 
   const getRiskBadgeVariant = (riskLevel: string): "destructive" | "default" | "secondary" => {
     switch (riskLevel) {
-      case 'High':
+      case 'high':
         return 'destructive';
-      case 'Medium':
+      case 'medium':
+      case 'overstock':
         return 'default';
       default:
         return 'secondary';
@@ -74,11 +76,11 @@ const TopProductsForecastCard = ({ data, isLoading }: TopProductsForecastCardPro
           <div key={idx} className="p-4 bg-background border border-border rounded-lg hover:border-primary/50 transition-colors">
             <div className="flex items-start justify-between mb-2">
               <div className="flex items-center gap-2">
-                {getRiskIcon(product.riskLevel)}
+                {getRiskIcon(product.riskLevelCode)}
                 <div className="font-medium text-foreground">{product.name}</div>
               </div>
-              <Badge variant={getRiskBadgeVariant(product.riskLevel)}>
-                {product.riskLevel} {t('cards.top_products.risk')}
+              <Badge variant={getRiskBadgeVariant(product.riskLevelCode)}>
+                {t(`risk.${product.riskLevelCode}`, product.riskLevelCode)}
               </Badge>
             </div>
 
@@ -99,7 +101,7 @@ const TopProductsForecastCard = ({ data, isLoading }: TopProductsForecastCardPro
             </div>
 
             <div className="text-sm text-muted-foreground bg-muted/30 p-2 rounded">
-              💡 {product.recommendation}
+              💡 {t(`recommendation.${product.recommendationCode}`, product.recommendationCode.replace('_', ' '))}
             </div>
           </div>
         ))}

@@ -11,7 +11,10 @@ import { MapPin, Edit, Plus, TrendingUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 
+import { useAuth } from '@/context/AuthContext';
+
 const ZonePricingCard = () => {
+  const { user } = useAuth();
   const [zones, setZones] = useState<ZoneMultiplier[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -24,13 +27,14 @@ const ZonePricingCard = () => {
   });
 
   useEffect(() => {
-    loadZones();
-  }, []);
+    if (user) loadZones();
+  }, [user]);
 
   const loadZones = async () => {
+    if (!user) return;
     setIsLoading(true);
     try {
-      const data = await pricingEngineService.getZoneMultipliers();
+      const data = await pricingEngineService.getZoneMultipliers(user.uid);
       setZones(data);
     } catch (error) {
       console.error('Error loading zones:', error);
@@ -41,6 +45,7 @@ const ZonePricingCard = () => {
   };
 
   const handleSaveZone = async () => {
+    if (!user) return;
     try {
       const multiplier = parseFloat(formData.price_multiplier);
       if (isNaN(multiplier) || multiplier <= 0) {
@@ -57,6 +62,7 @@ const ZonePricingCard = () => {
 
         // Apply zone pricing
         const result = await pricingEngineService.applyZonePricing(
+          user.uid,
           editingZone.zone_code,
           multiplier
         );

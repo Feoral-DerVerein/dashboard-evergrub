@@ -9,8 +9,11 @@ import { format, parseISO } from "date-fns";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/context/AuthContext";
+
 const Sales = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [sales, setSales] = useState<Sale[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"cards">("cards");
@@ -24,13 +27,14 @@ const Sales = () => {
   });
   useEffect(() => {
     const fetchSales = async () => {
+      if (!user) return;
       try {
         setIsLoading(true);
-        const fetchedSales = await salesService.getSales();
+        const fetchedSales = await salesService.getSales(user.uid);
         setSales(fetchedSales);
-        const todaySummary = await salesService.getTodaySales();
+        const todaySummary = await salesService.getTodaySales(user.uid);
         setTodaySales(todaySummary);
-        const monthlySummary = await salesService.getMonthlySales();
+        const monthlySummary = await salesService.getMonthlySales(user.uid);
         setMonthlySales(monthlySummary);
       } catch (error) {
         console.error("Error fetching sales:", error);
@@ -40,7 +44,7 @@ const Sales = () => {
       }
     };
     fetchSales();
-  }, []);
+  }, [user]);
   const getInitials = (name: string) => {
     return name ? name.substring(0, 2).toUpperCase() : 'CS';
   };
@@ -86,7 +90,7 @@ const Sales = () => {
             <Avatar className="h-10 w-10 bg-blue-100 text-blue-500">
               <AvatarFallback>{getInitials(sale.customer_name)}</AvatarFallback>
             </Avatar>
-            
+
             <div>
               <h3 className="font-semibold text-sm">{sale.customer_name}</h3>
               <p className="text-xs text-gray-500">
@@ -102,7 +106,7 @@ const Sales = () => {
             </Badge>
           </div>
         </div>
-        
+
         <div className="flex justify-between items-center">
           <div>
             <div className="flex items-center gap-1 text-gray-500 text-sm">
@@ -114,7 +118,7 @@ const Sales = () => {
               <span className="capitalize">{sale.payment_method || "Card"}</span>
             </div>
           </div>
-          
+
           <div className="text-right">
             <p className="font-bold text-lg">${Number(sale.amount).toFixed(2)}</p>
             <p className="text-xs text-gray-500">{formatTime(sale.sale_date)}</p>
@@ -123,48 +127,48 @@ const Sales = () => {
       </div>
     </Card>;
   return <>
-      <header className="px-6 pt-8 pb-6 sticky top-0 glass-card z-10 border-b">
-        <div className="flex items-center gap-3 mb-6">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate('/products')}
-            className="flex items-center gap-2 text-gray-600 hover:text-gray-900"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back
-          </Button>
-          <h1 className="text-2xl font-bold">Sales</h1>
-        </div>
-        <div className="flex justify-between items-center">
-          <p className="text-gray-500">
-            {isLoading ? "Loading sales..." : `${sales.length} Sales`}
-          </p>
-        </div>
-      </header>
+    <header className="px-6 pt-8 pb-6 sticky top-0 glass-card z-10 border-b">
+      <div className="flex items-center gap-3 mb-6">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => navigate('/products')}
+          className="flex items-center gap-2 text-gray-600 hover:text-gray-900"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back
+        </Button>
+        <h1 className="text-2xl font-bold">Sales</h1>
+      </div>
+      <div className="flex justify-between items-center">
+        <p className="text-gray-500">
+          {isLoading ? "Loading sales..." : `${sales.length} Sales`}
+        </p>
+      </div>
+    </header>
 
-      <main className="px-6 py-4">
-        <div className="grid grid-cols-2 gap-4 mb-8">
-          <StatCard label="Today Revenue" value={`$${todaySales.total.toFixed(2)}`} icon={DollarSign} trend="12.5%" />
-          <StatCard label="Today Orders" value={todaySales.count} icon={Package} trend="8.3%" />
-          <StatCard label="Monthly Revenue" value={`$${monthlySales.total.toFixed(2)}`} icon={BarChart3} trend="22.3%" />
-          <StatCard label="Total Orders" value={sales.length} icon={Receipt} />
-        </div>
+    <main className="px-6 py-4">
+      <div className="grid grid-cols-2 gap-4 mb-8">
+        <StatCard label="Today Revenue" value={`$${todaySales.total.toFixed(2)}`} icon={DollarSign} trend="12.5%" />
+        <StatCard label="Today Orders" value={todaySales.count} icon={Package} trend="8.3%" />
+        <StatCard label="Monthly Revenue" value={`$${monthlySales.total.toFixed(2)}`} icon={BarChart3} trend="22.3%" />
+        <StatCard label="Total Orders" value={sales.length} icon={Receipt} />
+      </div>
 
-        {isLoading ? <div className="flex justify-center py-10">
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
-          </div> : sales.length > 0 ? <div className="space-y-4">
-            {sales.map(sale => <SaleCard key={sale.id} sale={sale} />)}
-          </div> : <div className="flex flex-col items-center justify-center py-16 text-center">
-            <Receipt className="h-16 w-16 text-gray-300 mb-4" />
-            <p className="text-gray-500 font-medium mb-2">No sales found</p>
-            <p className="text-gray-400 text-sm max-w-xs">
-              Completed orders will appear here as sales records.
-            </p>
-          </div>}
-      </main>
+      {isLoading ? <div className="flex justify-center py-10">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
+      </div> : sales.length > 0 ? <div className="space-y-4">
+        {sales.map(sale => <SaleCard key={sale.id} sale={sale} />)}
+      </div> : <div className="flex flex-col items-center justify-center py-16 text-center">
+        <Receipt className="h-16 w-16 text-gray-300 mb-4" />
+        <p className="text-gray-500 font-medium mb-2">No sales found</p>
+        <p className="text-gray-400 text-sm max-w-xs">
+          Completed orders will appear here as sales records.
+        </p>
+      </div>}
+    </main>
 
-      <BottomNav />
-    </>;
+    <BottomNav />
+  </>;
 };
 export default Sales;

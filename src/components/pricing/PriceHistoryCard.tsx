@@ -8,24 +8,29 @@ import { History, TrendingUp, TrendingDown } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
+import { useAuth } from '@/context/AuthContext';
+
 const PriceHistoryCard = () => {
+  const { user } = useAuth();
   const [history, setHistory] = useState<PriceHistory[]>([]);
   const [products, setProducts] = useState<ProductWithPricing[]>([]);
   const [selectedProductId, setSelectedProductId] = useState<string>('all');
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    loadData();
-  }, [selectedProductId]);
+    if (user) loadData();
+  }, [selectedProductId, user]);
 
   const loadData = async () => {
+    if (!user) return;
     setIsLoading(true);
     try {
       const [historyData, productsData] = await Promise.all([
         pricingEngineService.getPriceHistory(
+          user.uid,
           selectedProductId === 'all' ? undefined : parseInt(selectedProductId)
         ),
-        pricingEngineService.getProductsWithPricing(),
+        pricingEngineService.getProductsWithPricing(user.uid),
       ]);
       setHistory(historyData);
       setProducts(productsData);

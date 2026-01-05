@@ -43,7 +43,7 @@ export const productService = {
 
   async getProductsByUser(userId: string): Promise<Product[]> {
     try {
-      const q = query(collection(db, "products"), where("userId", "==", userId));
+      const q = query(collection(db, "products"), where("tenant_id", "==", userId));
       const snapshot = await getDocs(q);
       return snapshot.docs.map(this._mapDoc);
     } catch (error) {
@@ -64,8 +64,7 @@ export const productService = {
 
   async getProductsByStore(storeId: string): Promise<Product[]> {
     try {
-      // storeId matches userId in this context usually
-      const q = query(collection(db, "products"), where("storeId", "==", storeId));
+      const q = query(collection(db, "products"), where("tenant_id", "==", storeId));
       const snapshot = await getDocs(q);
       return snapshot.docs.map(this._mapDoc);
     } catch (error) {
@@ -75,14 +74,21 @@ export const productService = {
 
   async createProduct(product: Product): Promise<Product> {
     try {
-      // Ensure we associate with storeId/userId
-      const dataToSave = { ...product };
+      const user = auth.currentUser;
+      if (!user) throw new Error("No user authenticated");
+
+      const dataToSave = {
+        ...product,
+        product_name: product.name || (product as any).product_name, // Map for compatibility
+        tenant_id: user.uid,
+        user_id: user.uid, // Keep user_id for legacy/security consistency
+        created_at: product.created_at || new Date().toISOString()
+      };
       delete (dataToSave as any).id; // Let Firestore gen ID
 
       const docRef = await addDoc(collection(db, "products"), dataToSave);
 
       // Audit Log
-      const user = auth.currentUser;
       if (user) {
         await AuditService.logProductChange(user.uid, user.email || '', docRef.id, null, dataToSave, 'CREATE');
       }
@@ -110,7 +116,7 @@ export const productService = {
 
         // Specialized stock change log
         if (oldData && updates.quantity !== undefined && updates.quantity !== oldData.quantity) {
-          await AuditService.logStockChange(user.uid, user.email || '', String(id), oldData.quantity, updates.quantity);
+          await AuditService.logStockChange(user.uid, user.email || '', String(id), Number(oldData.quantity || 0), Number(updates.quantity || 0));
         }
       }
 

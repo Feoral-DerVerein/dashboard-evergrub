@@ -89,8 +89,8 @@ const Ads = () => {
       try {
         setLoading(true);
         const [campaignsData, adsData] = await Promise.all([
-          adsService.getUserCampaigns(user.id),
-          adsService.getUserAds(user.id)
+          adsService.getUserCampaigns(user.uid),
+          adsService.getUserAds(user.uid)
         ]);
 
         setCampaigns(campaignsData);
@@ -154,7 +154,7 @@ const Ads = () => {
 
     try {
       const fileExt = file.name.split('.').pop();
-      const fileName = `${user.id}/${Date.now()}.${fileExt}`;
+      const fileName = `${user.uid}/${Date.now()}.${fileExt}`;
       const storageRef = ref(storage, `ad-images/${fileName}`);
 
       await uploadBytes(storageRef, file);
@@ -246,7 +246,7 @@ const Ads = () => {
     try {
       const adData = {
         ...newAd,
-        user_id: user.id,
+        user_id: user.uid,
         budget: Number(newAd.budget) || 0,
         daily_budget: Number(newAd.daily_budget) || 0,
         total_spent: 0,

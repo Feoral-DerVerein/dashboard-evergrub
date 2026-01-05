@@ -1,17 +1,20 @@
 
 export type Product = {
-  id?: number;
+  id?: string | number;
   name: string;
   price: number;
   discount: number;
   description: string;
   category: string;
   brand: string;
-  quantity: number;
-  expirationDate: string;
+  quantity: number | string;
+  expiration_date?: string;
+  expirationDate?: string; // Maintain for compatibility
   image: string;
   storeId?: string; // ID de la tienda a la que pertenece el producto
   userId: string; // ID del usuario que crea/posee el producto
+  tenant_id?: string; // Unified tenant ID for security rules
+  created_at?: string; // Creation timestamp
   barcode?: string; // Barcode number for the product
   isMarketplaceVisible?: boolean; // Visible en el marketplace de WiseBite
   // Too Good To Go - Surprise Bag fields

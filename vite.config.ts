@@ -9,6 +9,13 @@ export default defineConfig(({ mode }) => ({
     host: "::",
     port: 8082,
     strictPort: true,
+    proxy: {
+      '/square-api': {
+        target: 'https://connect.squareup.com',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/square-api/, ''),
+      },
+    },
   },
   plugins: [
     react(),

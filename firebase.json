@@ -15,6 +15,14 @@
             ]
         }
     ],
+    "firestore": {
+        "rules": "firestore.rules",
+        "ignore": [
+            "firebase.json",
+            "**/.*",
+            "**/node_modules/**"
+        ]
+    },
     "hosting": {
         "public": "dist",
         "ignore": [

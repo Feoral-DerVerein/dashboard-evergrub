@@ -14,7 +14,7 @@ export const useGrains = () => {
   useEffect(() => {
     const fetchData = async () => {
       if (user) {
-        await fetchUserData(user.id);
+        await fetchUserData(user.uid);
       }
       setLoading(false);
     };
@@ -43,7 +43,7 @@ export const useGrains = () => {
 
   const refreshData = async () => {
     if (user) {
-      await fetchUserData(user.id);
+      await fetchUserData(user.uid);
     }
   };
 
@@ -52,7 +52,7 @@ export const useGrains = () => {
 
     try {
       const cashValue = (grains / 2000) * 10; // 2000 grains = $10
-      await grainService.redeemGrains(user.id, grains, cashValue);
+      await grainService.redeemGrains(user.uid, grains, cashValue);
       await refreshData();
 
       toast({
@@ -72,7 +72,7 @@ export const useGrains = () => {
     if (!user) return;
 
     try {
-      await grainService.useGrainsForPurchase(user.id, grains, description, orderId);
+      await grainService.useGrainsForPurchase(user.uid, grains, description, orderId);
       await refreshData();
 
       toast({

@@ -9,8 +9,10 @@ import { pricingEngineService, ProductWithPricing } from '@/services/pricingEngi
 import { RefreshCw, TrendingUp, TrendingDown, Edit, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useAuth } from '@/context/AuthContext';
 
 const RealtimeMonitoringCard = () => {
+  const { user } = useAuth();
   const [products, setProducts] = useState<ProductWithPricing[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
@@ -19,8 +21,9 @@ const RealtimeMonitoringCard = () => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   const fetchProducts = async () => {
+    if (!user) return;
     try {
-      const data = await pricingEngineService.getProductsWithPricing();
+      const data = await pricingEngineService.getProductsWithPricing(user.uid);
       setProducts(data);
       setLastUpdate(new Date());
     } catch (error) {
@@ -32,10 +35,12 @@ const RealtimeMonitoringCard = () => {
   };
 
   useEffect(() => {
+    if (!user) return;
+
     fetchProducts();
 
     // Setup realtime subscription
-    const unsubscribe = pricingEngineService.setupRealtimeSubscription((payload) => {
+    const unsubscribe = pricingEngineService.setupRealtimeSubscription(user.uid, (payload) => {
       setLastUpdate(new Date());
       fetchProducts(); // Refresh data when price changes
     });
@@ -49,7 +54,7 @@ const RealtimeMonitoringCard = () => {
       unsubscribe();
       clearInterval(interval);
     };
-  }, []);
+  }, [user]);
 
   const getDaysUntilExpiry = (expirationDate: string) => {
     const expiry = new Date(expirationDate);
@@ -154,11 +159,7 @@ const RealtimeMonitoringCard = () => {
                   <tr key={product.id} className="border-b border-border hover:bg-muted/50">
                     <td className="py-3">
                       <div className="flex items-center gap-2">
-                        <img
-                          src={product.image || '/placeholder.svg'}
-                          alt={product.name}
-                          className="h-10 w-10 rounded object-cover"
-                        />
+
                         <div>
                           <p className="font-medium text-sm">{product.name}</p>
                           <p className="text-xs text-muted-foreground">{product.category}</p>

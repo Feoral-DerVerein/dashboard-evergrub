@@ -37,9 +37,10 @@ interface DonationDialogProps {
         price: number;
         expirationDate?: string;
     };
+    onSuccess?: () => void;
 }
 
-export function DonationDialog({ open, onOpenChange, product }: DonationDialogProps) {
+export function DonationDialog({ open, onOpenChange, product, onSuccess }: DonationDialogProps) {
     const [quantity, setQuantity] = useState<number>(1);
     const [observations, setObservations] = useState("");
     const [selectedNgo, setSelectedNgo] = useState("");
@@ -84,16 +85,20 @@ export function DonationDialog({ open, onOpenChange, product }: DonationDialogPr
                 value_eur: productPrice * quantity,
                 kg: quantity * 0.5,
                 expiration_date: product?.expirationDate
-            }, user?.id || 'demo-user');
+            }, user?.uid || 'demo-user');
 
             toast.success("¡Propuesta de donación creada!", {
-                description: "Se ha enviado a la página de Donation Management.",
+                description: "La donación se ha registrado correctamente.",
                 duration: 5000,
             });
 
-            // Close dialog and navigate to donations page
+            // Close dialog
             onOpenChange(false);
-            navigate("/donate?tab=donations");
+
+            // Trigger success callback if provided
+            if (onSuccess) {
+                onSuccess();
+            }
         } catch (error) {
             console.error("Error creating donation proposal:", error);
             toast.error("Error al crear la propuesta de donación");
@@ -206,7 +211,7 @@ export function DonationDialog({ open, onOpenChange, product }: DonationDialogPr
                     <Button
                         onClick={handleSubmit}
                         disabled={isSubmitting || quantity <= 0}
-                        className="bg-pink-600 hover:bg-pink-700"
+                        className="bg-green-600 hover:bg-green-700"
                     >
                         {isSubmitting ? (
                             <span className="animate-spin mr-2">⏳</span>

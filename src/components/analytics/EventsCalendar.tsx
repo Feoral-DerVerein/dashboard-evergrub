@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { HelpTooltip } from '@/components/dashboard/HelpTooltip';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -7,6 +8,7 @@ import { Calendar, TrendingUp, Package } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const EventsCalendar = () => {
+  const { t } = useTranslation();
   const [events, setEvents] = useState<EventData[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -46,11 +48,11 @@ const EventsCalendar = () => {
         <div className="flex items-center gap-2">
           <Calendar className="h-5 w-5 text-primary" />
           <CardTitle className="flex items-center gap-2">
-            Events Calendar
+            {t('events.title', 'Calendario de Eventos')}
             <HelpTooltip kpiName="Calendario de Eventos" />
           </CardTitle>
         </div>
-        <CardDescription>Holidays and events that affect demand</CardDescription>
+        <CardDescription>{t('events.subtitle', 'Días festivos y eventos que afectan la demanda')}</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="space-y-3">
@@ -63,7 +65,7 @@ const EventsCalendar = () => {
                 <div className="space-y-1">
                   <p className="font-semibold text-foreground">{event.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {new Date(event.date).toLocaleDateString('en-US', {
+                    {new Date(event.date).toLocaleDateString('es-MX', {
                       weekday: 'long',
                       year: 'numeric',
                       month: 'long',
@@ -72,7 +74,7 @@ const EventsCalendar = () => {
                   </p>
                 </div>
                 <Badge variant={getImpactColor(event.impact)}>
-                  +{event.impact}% demand
+                  +{event.impact}% {t('events.demand', 'demanda')}
                 </Badge>
               </div>
 
@@ -80,7 +82,7 @@ const EventsCalendar = () => {
                 <Package className="h-4 w-4 text-primary mt-0.5 flex-shrink-0" />
                 <div className="space-y-1">
                   <p className="text-xs font-medium text-foreground">
-                    Suggested Stock
+                    {t('events.suggested_stock', 'Stock Sugerido')}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {event.suggestedStock}
@@ -93,7 +95,7 @@ const EventsCalendar = () => {
           {events.length === 0 && (
             <div className="text-center py-8 text-muted-foreground">
               <Calendar className="h-12 w-12 mx-auto mb-2 opacity-50" />
-              <p className="text-sm">No upcoming events registered</p>
+              <p className="text-sm">{t('events.no_events', 'No hay eventos próximos registrados')}</p>
             </div>
           )}
         </div>

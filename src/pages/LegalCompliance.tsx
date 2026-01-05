@@ -27,7 +27,7 @@ const LegalCompliance = () => {
         try {
             const { complianceService } = await import('@/services/complianceService');
             if (!user?.id) return;
-            const data = await complianceService.getDocuments(user.id);
+            const data = await complianceService.getDocuments(user.uid);
             setDocuments(data);
         } catch (error) {
             console.error("Error fetching documents:", error);
@@ -40,7 +40,7 @@ const LegalCompliance = () => {
         try {
             const { complianceService } = await import('@/services/complianceService');
             if (!user?.id) return;
-            await complianceService.generatePlan(user.id);
+            await complianceService.generatePlan(user.uid);
 
             toast.success("Prevention Plan generation started", {
                 description: "You will be notified when it is ready."

@@ -8,6 +8,7 @@ import Sales from "@/pages/Sales";
 import Orders from "@/pages/Orders";
 import Notifications from "@/pages/Notifications";
 import KPI from "@/pages/KPI";
+import Dashboard from "@/components/Dashboard";
 import Ads from "@/pages/Ads";
 import CreateAd from "@/pages/CreateAd";
 import DonationsPage from "@/pages/DonationsPage";
@@ -62,7 +63,7 @@ const MainRoutes = () => {
 
       {/* Protected routes - only accessible when logged in */}
       <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
-        <Route path="/dashboard" element={<KPI />} />
+        <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/docs" element={<Documentation />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/sales" element={<Sales />} />

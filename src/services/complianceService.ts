@@ -78,27 +78,6 @@ export class ComplianceService {
             const snapshot = await getDocs(q);
             const sessions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as TrainingSession));
 
-            // Fallback for demo if empty
-            if (sessions.length === 0) {
-                return [
-                    {
-                        id: 'protocol',
-                        tenant_id: userId,
-                        date: '15/11/2024',
-                        topic: 'Protocolo de Donación y Ley 1/2025',
-                        attendees: 12,
-                        created_at: new Date().toISOString()
-                    },
-                    {
-                        id: 'waste',
-                        tenant_id: userId,
-                        date: '10/09/2024',
-                        topic: 'Gestión de Mermas y Residuos',
-                        attendees: 8,
-                        created_at: new Date().toISOString()
-                    }
-                ];
-            }
             return sessions;
         } catch (error) {
             console.error("Error fetching training sessions:", error);
@@ -108,11 +87,6 @@ export class ComplianceService {
 
     async updateTrainingSession(sessionId: string, data: Partial<TrainingSession>): Promise<void> {
         try {
-            // If ID is 'protocol' or 'waste' (mocks), we can't update real DB unless we migrate them.
-            // For proper migration, we should create them in DB first. 
-            // Assuming real UUIDs for new records.
-            if (sessionId === 'protocol' || sessionId === 'waste') return;
-
             const docRef = doc(db, "training_sessions", sessionId);
             await updateDoc(docRef, data);
         } catch (error) {

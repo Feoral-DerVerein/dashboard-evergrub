@@ -52,7 +52,34 @@
             "return_rate": "Taxa de Devolució",
             "retention_rate": "Taxa de Retenció",
             "avg_order_value": "Valor Mitjà Comanda",
-            "conversion_rate": "Taxa de Conversió"
+            "conversion_rate": "Taxa de Conversió",
+            "title": "Insights de Clients"
+        },
+        "surprise_bags": {
+            "performance_title": "Rendiment de Bosses Sorpresa",
+            "active": "Bosses Sorpresa Actives",
+            "revenue": "Ingressos Bosses Sorpresa",
+            "waste_prevented": "Malbaratament Evitat",
+            "environmental_impact": "Impacte Ambiental",
+            "total_created": "Total creades: {{count}}",
+            "sales_percentage": "15% del total de vendes",
+            "through_bags": "Mitjançant bosses sorpresa",
+            "emissions_saved": "Emissions estalviades"
+        },
+        "customer_satisfaction": {
+            "title": "Satisfacció del Client i Rendiment",
+            "surprise_bag_rating": "Valoració bossa sorpresa",
+            "store_rating": "Valoració experiència botiga",
+            "cancellations": "Cancel·lacions",
+            "refunds": "Reemborsaments"
+        },
+        "status": {
+            "looks_good": "Tot bé"
+        },
+        "savings_waste": {
+            "title": "Estalvis i Malbaratament",
+            "cost_savings": "Estalvi de Costos",
+            "waste_reduced": "Malbaratament Reduït"
         }
     },
     "predictive": {
@@ -259,7 +286,10 @@
                 "risk": "Nivell de Risc",
                 "suggestion": "Suggeriment de Comanda"
             },
-            "explanation": "L'optimitzador calcula l'inventari ideal integrant previsions de demanda, temps d'entrega de proveïdors i projeccions de risc de malbaratament per mantenir nivells òptims i minimitzar costos."
+            "explanation": "L'optimitzador calcula l'inventari ideal integrant previsions de demanda, temps d'entrega de proveïdors i projeccions de risc de malbaratament per mantenir nivells òptims i minimitzar costos.",
+            "suggestion": {
+                "order": "Demanar {{count}} unitats"
+            }
         },
         "alert_center": {
             "title": "Alertes",
@@ -381,5 +411,59 @@
             "send_btn": "Enviar Missatge",
             "success_toast": "Gràcies! Ens posarem en contacte amb tu aviat."
         }
-    }
+    },
+    "risk": {
+        "high": "Alt",
+        "medium": "Mitjà",
+        "low": "Baix",
+        "overstock": "Excés"
+    },
+    "recommendation": {
+        "maintain": "Mantenir nivells",
+        "restock_urgent": "Urgent: Reabastar",
+        "promote": "Promocionar article"
+    },
+    "impact": {
+        "positive": "Positiu",
+        "negative": "Negatiu",
+        "neutral": "Neutre"
+    },
+    "severity": {
+        "critical": "Crític",
+        "warning": "Advertència",
+        "info": "Informació"
+    },
+    "alert": {
+        "low_stock": {
+            "title": "Alerta d'Estoc Baix",
+            "description": "{{productName}} s'està esgotant (queden {{quantity}})"
+        },
+        "expiry": {
+            "title": "Avís de Caducitat",
+            "warning_description": "{{productName}} caduca en {{days}} dies"
+        },
+        "expired": {
+            "title": "Producte Caducat",
+            "description": "{{productName}} ha caducat!"
+        },
+        "system_healthy": {
+            "title": "Sistema Saludable",
+            "description": "No hi ha alertes crítiques en aquest moment."
+        }
+    },
+    "influencing_factors": {
+        "seasonality": {
+            "title": "Estacionalitat",
+            "description": "Demanda estacional estàndard"
+        },
+        "weather": {
+            "title": "Clima",
+            "description": "Sense alertes meteorològiques significatives"
+        },
+        "local_trends": {
+            "title": "Tendències Locals",
+            "description": "S'espera tràfic estable de clients"
+        }
+    },
+    "units": "unitats"
 }

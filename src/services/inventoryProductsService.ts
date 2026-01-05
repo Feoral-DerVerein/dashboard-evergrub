@@ -1,3 +1,6 @@
+import { db } from "@/lib/firebase";
+import { collection, query, where, getDocs, deleteDoc, doc } from "firebase/firestore";
+
 export interface InventoryProduct {
   id: string;
   product_id: string;
@@ -25,23 +28,7 @@ const getMockInventory = (): InventoryProduct[] => {
 
   // Seed data from previous hardcoded values
   const seedData = [
-    {
-      id: '1',
-      product_id: '1',
-      product_name: 'Croissant de Almendra',
-      category: 'Panadería',
-      price: 4.50,
-      cost: 2.25,
-      stock_quantity: 45,
-      supplier: 'Panadería Local',
-      barcode: '8412345678901',
-      arrival_date: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-      expiration_date: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
-      location: { zone: 'A', shelf: 1 },
-      user_id: 'user-1',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    },
+
     {
       id: '2',
       product_id: '2',
@@ -58,75 +45,7 @@ const getMockInventory = (): InventoryProduct[] => {
       user_id: 'user-1',
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
-    },
-    {
-      id: '3',
-      product_id: '3',
-      product_name: 'Ensalada César Fresca',
-      category: 'Comida',
-      price: 12.00,
-      cost: 5.50,
-      stock_quantity: 15,
-      supplier: 'Vegetales Frescos',
-      barcode: '8412345678903',
-      arrival_date: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
-      expiration_date: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString(),
-      location: { zone: 'C', shelf: 2 },
-      user_id: 'user-1',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    },
-    {
-      id: '4',
-      product_id: '4',
-      product_name: 'Yogurt Natural Orgánico',
-      category: 'Lácteos',
-      price: 3.50,
-      cost: 1.50,
-      stock_quantity: 35,
-      supplier: 'Lácteos del Campo',
-      barcode: '8412345678904',
-      arrival_date: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-      expiration_date: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
-      location: { zone: 'D', shelf: 1 },
-      user_id: 'user-1',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    },
-    {
-      id: '5',
-      product_id: '5',
-      product_name: 'Sandwich Vegetal',
-      category: 'Comida',
-      price: 8.00,
-      cost: 3.00,
-      stock_quantity: 22,
-      supplier: 'Cocina Central',
-      barcode: '8412345678905',
-      arrival_date: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-      expiration_date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
-      location: { zone: 'A', shelf: 2 },
-      user_id: 'user-1',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    },
-    {
-      id: '6',
-      product_id: '6',
-      product_name: 'Tarta de Manzana',
-      category: 'Postres',
-      price: 6.50,
-      cost: 2.80,
-      stock_quantity: 8,
-      supplier: 'Pastelería Artesanal',
-      barcode: '8412345678906',
-      arrival_date: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
-      expiration_date: new Date(Date.now() + 4 * 24 * 60 * 60 * 1000).toISOString(),
-      location: { zone: 'E', shelf: 1 },
-      user_id: 'user-1',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    },
+    }
   ];
   localStorage.setItem(STORAGE_KEY_INVENTORY, JSON.stringify(seedData));
   return seedData;
@@ -134,18 +53,112 @@ const getMockInventory = (): InventoryProduct[] => {
 
 export const inventoryProductsService = {
   async getInventoryProducts(userId: string): Promise<InventoryProduct[]> {
-    return getMockInventory().filter(p => p.user_id === userId);
+    try {
+      // 1. Try to fetch from Firestore first
+      const q = query(collection(db, "products"), where("tenant_id", "==", userId));
+      const snapshot = await getDocs(q);
+
+      if (!snapshot.empty) {
+        return snapshot.docs.map(doc => {
+          const data = doc.data();
+          // Map Firestore Product to InventoryProduct
+          return {
+            id: doc.id,
+            product_id: doc.id,
+            product_name: data.product_name || data.name || "Unknown Product",
+            category: data.category || "General",
+            price: Number(data.price) || 0,
+            cost: Number(data.cost) || Number(data.price) * 0.5 || 0,
+            stock_quantity: Number(data.stock_quantity) || Number(data.quantity) || 0,
+            supplier: data.brand || data.source || "Unknown",
+            barcode: data.barcode || data.sku || "",
+            arrival_date: data.created_at?.toDate?.()?.toISOString() || data.created_at || new Date().toISOString(),
+            expiration_date: data.expiration_date || data.expiryDate || data.expirationDate || "",
+            user_id: data.tenant_id || data.user_id,
+            created_at: data.created_at?.toDate?.()?.toISOString() || data.created_at || new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          } as InventoryProduct;
+        });
+      }
+
+      // 2. Fallback to mock data if Firestore is empty (useful for demo)
+      return getMockInventory().filter(p => p.user_id === userId || userId === 'user-1');
+    } catch (error) {
+      console.error("Error fetching products from Firestore:", error);
+      // Fallback
+      return getMockInventory().filter(p => p.user_id === userId || userId === 'user-1');
+    }
   },
 
   async getInventoryProductById(id: string): Promise<InventoryProduct | null> {
-    const products = getMockInventory();
+    const products = await this.getInventoryProducts("any"); // This is just for finding anyway
     return products.find(p => p.id === id) || null;
   },
 
   async deleteInventoryProduct(id: string): Promise<boolean> {
-    const products = getMockInventory();
-    const newProducts = products.filter(p => p.id !== id);
-    localStorage.setItem(STORAGE_KEY_INVENTORY, JSON.stringify(newProducts));
-    return true;
+    try {
+      await deleteDoc(doc(db, "products", id));
+      return true;
+    } catch (error) {
+      console.error("Error deleting product:", error);
+      return false;
+    }
+  },
+
+  async cleanupDuplicateInventory(userId: string): Promise<number> {
+    try {
+      if (!userId) return 0;
+      console.log('🧹 Starting inventory cleanup for user:', userId);
+
+      // 1. Fetch all products
+      const q = query(collection(db, "products"), where("tenant_id", "==", userId));
+      const snapshot = await getDocs(q);
+
+      if (snapshot.empty) return 0;
+
+      const products = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const nameGroups = new Map<string, any[]>();
+
+      // 2. Group by normalized name
+      products.forEach((p: any) => {
+        const name = (p.product_name || p.name || "").trim();
+        if (!name) return;
+
+        if (!nameGroups.has(name)) {
+          nameGroups.set(name, []);
+        }
+        nameGroups.get(name)!.push(p);
+      });
+
+      let deletedCount = 0;
+
+      // 3. Process duplicates
+      for (const [name, items] of nameGroups.entries()) {
+        if (items.length > 1) {
+          // Sort by updated_at or created_at (keep the most recent)
+          items.sort((a, b) => {
+            const dateA = new Date(a.updated_at || a.created_at || 0).getTime();
+            const dateB = new Date(b.updated_at || b.created_at || 0).getTime();
+            return dateB - dateA; // Descending
+          });
+
+          // Keep the first one (index 0), delete the rest
+          const toDelete = items.slice(1);
+
+          for (const item of toDelete) {
+            console.log(`Deleting duplicate: ${item.product_name} (${item.id})`);
+            await deleteDoc(doc(db, "products", item.id));
+            deletedCount++;
+          }
+        }
+      }
+
+      console.log(`✅ Cleanup complete. Deleted ${deletedCount} duplicates.`);
+      return deletedCount;
+
+    } catch (error) {
+      console.error("Error cleaning up inventory:", error);
+      return 0;
+    }
   },
 };

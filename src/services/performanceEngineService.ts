@@ -27,9 +27,13 @@ export interface InventoryItem {
   productName: string;
   currentStock: number;
   recommendedStock: number;
-  riskLevel: "High" | "Medium" | "Low";
-  orderSuggestion: string;
+  riskLevel: "high" | "medium" | "low";
+  suggestedOrderQuantity: number;
 }
+
+// Service to calculate performance metrics from real product data
+import { salesService } from "./salesService";
+import { productService } from "./productService";
 
 // Service to calculate performance metrics from real product data
 export const performanceEngineService = {
@@ -37,45 +41,127 @@ export const performanceEngineService = {
     forecastData: ForecastItem[];
     chartData: ForecastChartData[];
   }> {
-    // Return hardcoded mock data
-    const forecastData: ForecastItem[] = [
-      { sku: "SKU-001", productName: "Croissants", demandForecast: 120, confidence: 92, drivers: "Seasonality, Weekend" },
-      { sku: "SKU-002", productName: "Bagels", demandForecast: 85, confidence: 88, drivers: "Historical pattern" },
-      { sku: "SKU-003", productName: "Muffins", demandForecast: 60, confidence: 75, drivers: "Promotion" },
-      { sku: "SKU-004", productName: "Sourdough", demandForecast: 45, confidence: 82, drivers: "Stable demand" },
-      { sku: "SKU-005", productName: "Donuts", demandForecast: 150, confidence: 65, drivers: "High volatility" },
-    ];
+    try {
+      const sales = await salesService.getSales(userId);
+      const today = new Date();
+      const lastWeek = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
 
-    const chartData: ForecastChartData[] = [
-      { day: "Mon", demand: 280 },
-      { day: "Tue", demand: 310 },
-      { day: "Wed", demand: 290 },
-      { day: "Thu", demand: 350 },
-      { day: "Fri", demand: 420 },
-      { day: "Sat", demand: 480 },
-      { day: "Sun", demand: 390 },
-    ];
+      // 1. Chart Data: Daily Sales last 7 days
+      const dailyMap = new Map<string, number>();
+      const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-    return { forecastData, chartData };
+      // Initialize last 7 days
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(today.getTime() - i * 24 * 60 * 60 * 1000);
+        const dayName = days[d.getDay()];
+        dailyMap.set(dayName, 0);
+      }
+
+      sales.forEach(sale => {
+        const saleDate = new Date(sale.sale_date);
+        if (saleDate >= lastWeek) {
+          const dayName = days[saleDate.getDay()];
+          const current = dailyMap.get(dayName) || 0;
+          dailyMap.set(dayName, current + sale.amount);
+        }
+      });
+
+      const chartData: ForecastChartData[] = Array.from(dailyMap.entries()).map(([day, demand]) => ({
+        day,
+        demand
+      }));
+
+      // 2. Forecast Data: Top products + simple projection
+      const productSales = new Map<string, { name: string, qty: number }>();
+      sales.forEach(sale => {
+        sale.products.forEach(item => {
+          // Use name as ID since we don't have product_id in SaleProduct
+          const id = item.name;
+          const current = productSales.get(id) || { name: item.name, qty: 0 };
+          productSales.set(id, { name: item.name, qty: current.qty + item.quantity });
+        });
+      });
+
+      const forecastData: ForecastItem[] = Array.from(productSales.entries())
+        .map(([id, data]) => ({
+          sku: id,
+          productName: data.name,
+          demandForecast: Math.ceil(data.qty * 1.1), // Simple +10% forecast
+          confidence: 85, // Static high confidence for real data
+          drivers: "Historical Trend"
+        }))
+        .sort((a, b) => b.demandForecast - a.demandForecast)
+        .slice(0, 5);
+
+      if (forecastData.length === 0) {
+        // Return empty structure instead of DEMO data
+        return {
+          forecastData: [],
+          chartData: chartData.length > 0 ? chartData : []
+        };
+      }
+
+      return { forecastData, chartData };
+
+    } catch (e) {
+      console.error("Error generating forecast:", e);
+      return { forecastData: [], chartData: [] };
+    }
   },
 
   async getPricingData(userId: string): Promise<PricingItem[]> {
-    return [
-      { sku: "SKU-101", productName: "Milk 2L", currentPrice: 3.50, recommendedPrice: 3.80, marginImpact: "+8%", demandImpact: "-2%", direction: "up" },
-      { sku: "SKU-102", productName: "Eggs 12pk", currentPrice: 5.20, recommendedPrice: 4.90, marginImpact: "-5%", demandImpact: "+12%", direction: "down" },
-      { sku: "SKU-103", productName: "Cheese Block", currentPrice: 8.50, recommendedPrice: 8.50, marginImpact: "0%", demandImpact: "0%", direction: "neutral" },
-      { sku: "SKU-104", productName: "Yogurt Tub", currentPrice: 4.20, recommendedPrice: 3.50, marginImpact: "-15%", demandImpact: "+25%", direction: "down" },
-      { sku: "SKU-105", productName: "Butter", currentPrice: 6.00, recommendedPrice: 6.50, marginImpact: "+8%", demandImpact: "-3%", direction: "up" },
-    ];
+    try {
+      const products = await productService.getProductsByUser(userId);
+
+      // Filter for products that might need repricing (e.g. expiring soon or low turn)
+      // For now, simplify: return top 5 products with pricing info
+      return products.slice(0, 5).map(p => {
+        const price = Number((p as any).current_price || p.price || 0);
+        // Mock recommendation logic: +/- 5% random
+        const change = Math.random() > 0.5 ? 1.05 : 0.95;
+        const recommended = Number((price * change).toFixed(2));
+        const direction = recommended > price ? "up" : "down";
+
+        return {
+          sku: p.id as string,
+          productName: p.name,
+          currentPrice: price,
+          recommendedPrice: recommended,
+          marginImpact: direction === "up" ? "+5%" : "-5%",
+          demandImpact: direction === "down" ? "+10%" : "-2%",
+          direction: direction
+        };
+      });
+    } catch (e) {
+      console.error("Error generating pricing data:", e);
+      return [];
+    }
   },
 
   async getInventoryData(userId: string): Promise<InventoryItem[]> {
-    return [
-      { sku: "SKU-201", productName: "Apples (kg)", currentStock: 15, recommendedStock: 45, riskLevel: "High", orderSuggestion: "Order 30 units" },
-      { sku: "SKU-202", productName: "Bananas (kg)", currentStock: 25, recommendedStock: 30, riskLevel: "Low", orderSuggestion: "Optimal level" },
-      { sku: "SKU-203", productName: "Org. Milk", currentStock: 8, recommendedStock: 24, riskLevel: "High", orderSuggestion: "Order 16 units" },
-      { sku: "SKU-204", productName: "Bread Loaf", currentStock: 18, recommendedStock: 20, riskLevel: "Low", orderSuggestion: "Optimal level" },
-      { sku: "SKU-205", productName: "Cheddar", currentStock: 40, recommendedStock: 25, riskLevel: "Medium", orderSuggestion: "Reduce stock" },
-    ];
+    try {
+      const products = await productService.getProductsByUser(userId);
+
+      // Identify risks: Low stock, Expiring soon
+      return products
+        .filter(p => (Number(p.quantity) || 0) < 20) // Low stock threshold
+        .slice(0, 5)
+        .map(p => {
+          const stock = Number(p.quantity) || 0;
+          const recStock = Math.max(stock * 2, 20); // Heuristic reorder
+
+          return {
+            sku: p.id as string,
+            productName: p.name,
+            currentStock: stock,
+            recommendedStock: recStock,
+            riskLevel: stock < 5 ? "high" : "medium",
+            suggestedOrderQuantity: recStock - stock
+          };
+        });
+    } catch (e) {
+      console.error("Error generating inventory data:", e);
+      return [];
+    }
   },
 };

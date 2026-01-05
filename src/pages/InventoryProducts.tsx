@@ -6,7 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { inventoryProductsService, type InventoryProduct } from '@/services/inventoryProductsService';
 import { useToast } from '@/hooks/use-toast';
 import { InventoryProductCard } from '@/components/inventory/InventoryProductCard';
-import DemoProductCard from '@/components/inventory/DemoProductCard';
+
 import { ProductDetailsDialog } from '@/components/inventory/ProductDetailsDialog';
 import { useTranslation } from 'react-i18next';
 
@@ -21,14 +21,14 @@ export default function InventoryProducts() {
 
   useEffect(() => {
     const loadProducts = async () => {
-      if (!user?.id) {
+      if (!user?.uid) {
         setLoading(false);
         return;
       }
 
       try {
         setLoading(true);
-        const data = await inventoryProductsService.getInventoryProducts(user.id);
+        const data = await inventoryProductsService.getInventoryProducts(user.uid);
         setProducts(data);
       } catch (error) {
         console.error('Error loading inventory products:', error);
@@ -43,7 +43,7 @@ export default function InventoryProducts() {
     };
 
     loadProducts();
-  }, [user?.id, toast]);
+  }, [user?.uid, toast]);
 
   const getDaysUntilExpiration = (expirationDate: string | null) => {
     if (!expirationDate) return null;
@@ -96,7 +96,7 @@ export default function InventoryProducts() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {/* Demo Product Card - Always shown first */}
-        <DemoProductCard />
+
 
         {/* Real Products */}
         {products.map((product) => {

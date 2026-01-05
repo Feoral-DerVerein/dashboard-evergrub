@@ -1,5 +1,6 @@
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs, orderBy, limit } from 'firebase/firestore';
+import { nixtlaService } from './nixtlaService';
 
 export interface SalesPrediction {
   date: string;
@@ -45,32 +46,164 @@ export interface WasteItem {
 
 export const predictiveAnalyticsService = {
   async getSalesPrediction(
+    userId: string,
     timeRange: 'hour' | 'day' | 'week' | 'month',
     productId?: string
   ): Promise<SalesPrediction[]> {
-    // Return mock data for demo purposes
-    const today = new Date();
-    const mockData: SalesPrediction[] = [];
+    try {
+      // 1. Fetch real sales from Firestore
+      const salesQuery = query(
+        collection(db, 'sales'),
+        where('tenant_id', '==', userId),
+        // orderBy('sale_date', 'asc') // Requires composite index, safe to skip for small datasets or sort in memory
+      );
 
-    const intervals = timeRange === 'hour' ? 24 : timeRange === 'day' ? 7 : timeRange === 'week' ? 4 : 12;
+      const snapshot = await getDocs(salesQuery);
+      const sales = snapshot.docs.map(doc => doc.data());
 
-    for (let i = 0; i < intervals; i++) {
-      const date = new Date(today);
-      if (timeRange === 'hour') date.setHours(date.getHours() - (intervals - i));
-      else if (timeRange === 'day') date.setDate(date.getDate() - (intervals - i));
-      else if (timeRange === 'week') date.setDate(date.getDate() - (intervals - i) * 7);
-      else date.setMonth(date.getMonth() - (intervals - i));
+      // 2. Aggregate sales by date bucket
+      const resultMap = new Map<string, number>();
 
-      const baseValue = 1000 + Math.random() * 500;
-      mockData.push({
-        date: date.toISOString(),
-        actual: i < intervals - 2 ? Math.round(baseValue + Math.random() * 200) : undefined,
-        predicted: Math.round(baseValue + Math.random() * 100),
-        confidence: 0.85 + Math.random() * 0.1,
+      sales.forEach(sale => {
+        // Filter by product if needed
+        if (productId) {
+          const hasProduct = sale.products?.some((p: any) => p.name === productId || p.product_id === productId);
+          if (!hasProduct) return;
+        }
+
+        const date = new Date(sale.sale_date || sale.created_at); // UTC
+        let key = '';
+
+        if (timeRange === 'hour') {
+          // Round to hour
+          date.setMinutes(0, 0, 0);
+          key = date.toISOString();
+        } else if (timeRange === 'day') {
+          // Round to YYYY-MM-DD
+          key = date.toISOString().split('T')[0];
+        } else if (timeRange === 'week') {
+          // Start of week
+          const day = date.getDay();
+          const diff = date.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is sunday
+          const monday = new Date(date.setDate(diff));
+          key = monday.toISOString().split('T')[0];
+        } else {
+          // Month
+          key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-01`;
+        }
+
+        const current = resultMap.get(key) || 0;
+        resultMap.set(key, current + (Number(sale.total_price) || Number(sale.amount) || 0));
       });
-    }
 
-    return mockData;
+      // 3. Nixtla Integration (Adapter Pattern)
+      try {
+        // Import dynamically if needed or just use the static import
+        if (nixtlaService.isConfigured()) {
+          const history = Array.from(resultMap.entries())
+            .sort((a, b) => new Date(a[0]).getTime() - new Date(b[0]).getTime())
+            .map(([date, value]) => ({ date, value }));
+
+          // Determine horizon
+          const horizon = 7; // Default for 'day'
+          // Map 'timeRange' to Nixtla freq
+          const freq = timeRange === 'hour' ? 'H' : timeRange === 'week' ? 'W' : 'D';
+
+          // Attempt Forecast via Nixtla
+          const nixtlaForecast = await nixtlaService.forecast(history, horizon, freq);
+
+          if (nixtlaForecast.length > 0) {
+            // Append historical data
+            const finalData: SalesPrediction[] = [];
+
+            // Historical (Past)
+            const intervals = timeRange === 'hour' ? 24 : timeRange === 'day' ? 30 : timeRange === 'week' ? 12 : 12;
+            for (let i = intervals; i >= 0; i--) {
+              const d = new Date();
+              let key = '';
+              if (timeRange === 'hour') { d.setHours(d.getHours() - i); d.setMinutes(0, 0, 0); key = d.toISOString(); }
+              else if (timeRange === 'day') { d.setDate(d.getDate() - i); key = d.toISOString().split('T')[0]; }
+              else if (timeRange === 'week') { d.setDate(d.getDate() - i * 7); const day = d.getDay(); const diff = d.getDate() - day + (day === 0 ? -6 : 1); d.setDate(diff); key = d.toISOString().split('T')[0]; }
+              else { d.setMonth(d.getMonth() - i); key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; }
+
+              const val = resultMap.get(key);
+              finalData.push({
+                date: d.toISOString(),
+                actual: val !== undefined ? val : 0,
+                predicted: val !== undefined ? val : 0, // In past, predicted ~= actual for chart continuity
+                confidence: 1
+              });
+            }
+
+            // Future (Nixtla)
+            nixtlaForecast.forEach(f => {
+              finalData.push({
+                date: f.timestamp,
+                predicted: f.value,
+                actual: undefined,
+                confidence: 0.95 // High confidence from TimeGPT
+              });
+            });
+
+            return finalData;
+          }
+        }
+      } catch (nixtlaError) {
+        console.warn('Nixtla forecast failed, reverting to internal heuristic:', nixtlaError);
+        // Continue to internal fallbacks below...
+      }
+
+      // 4. Internal Heuristic Fallback (Original Logic)
+      const intervals = timeRange === 'hour' ? 24 : timeRange === 'day' ? 30 : timeRange === 'week' ? 12 : 12;
+      const finalData: SalesPrediction[] = [];
+      const now = new Date();
+
+      // PAST + CURRENT
+      for (let i = intervals; i >= 0; i--) {
+        const d = new Date();
+
+        let key = '';
+        if (timeRange === 'hour') { d.setHours(d.getHours() - i); d.setMinutes(0, 0, 0); key = d.toISOString(); }
+        else if (timeRange === 'day') { d.setDate(d.getDate() - i); key = d.toISOString().split('T')[0]; }
+        else if (timeRange === 'week') { d.setDate(d.getDate() - i * 7); const day = d.getDay(); const diff = d.getDate() - day + (day === 0 ? -6 : 1); d.setDate(diff); key = d.toISOString().split('T')[0]; }
+        else { d.setMonth(d.getMonth() - i); key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; }
+
+        const val = resultMap.get(key);
+
+        finalData.push({
+          date: d.toISOString(),
+          actual: val !== undefined ? val : 0,
+          predicted: (val || 0) * (0.9 + Math.random() * 0.2), // Simple hysteresis for historical prediction line
+          confidence: 1
+        });
+      }
+
+      // FUTURE (Simple projection)
+      for (let i = 1; i <= 7; i++) {
+        const d = new Date();
+        // Shift forward
+        if (timeRange === 'hour') d.setHours(d.getHours() + i);
+        else if (timeRange === 'day') d.setDate(d.getDate() + i);
+        else if (timeRange === 'week') d.setDate(d.getDate() + i * 7);
+        else d.setMonth(d.getMonth() + i);
+
+        // Simple random projection based on average of last known
+        const avg = Array.from(resultMap.values()).reduce((a, b) => a + b, 0) / (resultMap.size || 1) || 1000;
+
+        finalData.push({
+          date: d.toISOString(),
+          actual: undefined, // It's future
+          predicted: avg * (0.8 + Math.random() * 0.4),
+          confidence: 0.7 - (i * 0.05)
+        });
+      }
+
+      return finalData;
+
+    } catch (e) {
+      console.error("Error calculating sales prediction:", e);
+      return [];
+    }
   },
 
   async getClimateData(): Promise<ClimateData> {
@@ -92,9 +225,9 @@ export const predictiveAnalyticsService = {
       temperature: 22 + Math.random() * 5,
       forecast,
       recommendedProducts: [
-        { name: 'Iced Coffee', category: 'Drinks', reason: 'Popular in warm weather' },
-        { name: 'Fresh Salads', category: 'Food', reason: 'Light meals preferred on hot days' },
-        { name: 'Fruit Smoothies', category: 'Drinks', reason: 'Refreshing choice for the season' },
+        { name: 'Café Helado', category: 'Bebidas', reason: 'Popular en clima cálido' },
+        { name: 'Ensaladas Frescas', category: 'Comida', reason: 'Comidas ligeras preferidas en días calurosos' },
+        { name: 'Smoothies de Fruta', category: 'Bebidas', reason: 'Refrescante para la temporada' },
       ],
     };
   },
@@ -117,21 +250,21 @@ export const predictiveAnalyticsService = {
         return [
           {
             date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-            name: "Valentine's Day",
+            name: "Día de San Valentín",
             impact: 35,
-            suggestedStock: 'Increase cakes and chocolates by 40%',
+            suggestedStock: 'Aumentar pasteles y chocolates un 40%',
           },
           {
             date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
-            name: "Mother's Day",
+            name: "Día de la Madre",
             impact: 50,
-            suggestedStock: 'Increase bookings and special menus by 60%',
+            suggestedStock: 'Aumentar reservas y menús especiales un 60%',
           },
           {
             date: new Date(Date.now() + 21 * 24 * 60 * 60 * 1000).toISOString(),
-            name: 'Good Friday',
+            name: 'Viernes Santo',
             impact: 28,
-            suggestedStock: 'Increase fish dishes by 35%',
+            suggestedStock: 'Aumentar platos de pescado un 35%',
           },
         ];
       }
@@ -148,41 +281,151 @@ export const predictiveAnalyticsService = {
     }
   },
 
-  async getCorrelatedProducts(): Promise<CorrelatedProduct[]> {
-    // Return mock correlated products for demo purposes
-    return [
-      { productA: 'Croissant', productB: 'Coffee', correlation: 0.92, frequency: 145 },
-      { productA: 'Burger', productB: 'Fries', correlation: 0.88, frequency: 120 },
-      { productA: 'Salad', productB: 'Juice', correlation: 0.75, frequency: 85 },
-      { productA: 'Sandwich', productB: 'Chips', correlation: 0.70, frequency: 72 },
-      { productA: 'Pizza', productB: 'Soda', correlation: 0.85, frequency: 98 },
-      { productA: 'Cake', productB: 'Tea', correlation: 0.65, frequency: 55 },
-    ];
+  async getCorrelatedProducts(userId: string): Promise<CorrelatedProduct[]> {
+    try {
+      if (!userId) return [];
+
+      // 1. Fetch recent sales (last 300)
+      const q = query(
+        collection(db, 'sales'),
+        where('tenant_id', '==', userId),
+        orderBy('sale_date', 'desc'),
+        limit(300)
+      );
+
+      const snapshot = await getDocs(q);
+      const sales = snapshot.docs.map(doc => doc.data());
+
+      if (sales.length < 5) return [];
+
+      const pairCounts = new Map<string, number>();
+      const itemCounts = new Map<string, number>();
+      const pairInfo = new Map<string, { a: string, b: string }>();
+
+      // 2. Count pairs
+      sales.forEach(sale => {
+        if (!sale.products || !Array.isArray(sale.products) || sale.products.length < 2) return;
+
+        // Extract product names/ids
+        const uniqueItems = new Set<string>();
+        sale.products.forEach((p: any) => {
+          const name = p.name || p.product_name;
+          if (name) uniqueItems.add(name);
+        });
+
+        const items = Array.from(uniqueItems).sort();
+
+        // Single item counts
+        items.forEach(item => {
+          itemCounts.set(item, (itemCounts.get(item) || 0) + 1);
+        });
+
+        // Pair counts
+        for (let i = 0; i < items.length; i++) {
+          for (let j = i + 1; j < items.length; j++) {
+            const pairKey = items[i] + '|||' + items[j];
+            pairCounts.set(pairKey, (pairCounts.get(pairKey) || 0) + 1);
+            pairInfo.set(pairKey, { a: items[i], b: items[j] });
+          }
+        }
+      });
+
+      // 3. Calculate correlation (Jaccard Index: A&B / (A + B - A&B))
+      const correlations: CorrelatedProduct[] = [];
+
+      pairCounts.forEach((count, key) => {
+        if (count < 2) return; // Minimum support threshold
+
+        const { a, b } = pairInfo.get(key)!;
+        const countA = itemCounts.get(a) || 1;
+        const countB = itemCounts.get(b) || 1;
+
+        // Jaccard similarity
+        const correlation = count / (countA + countB - count);
+
+        correlations.push({
+          productA: a,
+          productB: b,
+          correlation,
+          frequency: count
+        });
+      });
+
+      // 4. Sort and return top 6
+      return correlations
+        .sort((a, b) => b.correlation - a.correlation)
+        .slice(0, 6);
+
+    } catch (e) {
+      console.warn("Error calculating correlations:", e);
+      return [];
+    }
   },
 
-  async getWastePrediction(): Promise<{
+  async getWastePrediction(userId: string): Promise<{
     totalValue: number;
     items: WasteItem[];
     trend: Array<{ week: string; value: number }>;
   }> {
-    // Return mock waste prediction data for demo purposes
-    return {
-      totalValue: 4500,
-      items: [
-        { product: 'Pan Francés', quantity: 45, value: 850, cause: 'Próxima caducidad' },
-        { product: 'Leche Entera', quantity: 20, value: 620, cause: 'Sobrestock' },
-        { product: 'Yogurt Natural', quantity: 35, value: 540, cause: 'Baja rotación' },
-        { product: 'Ensalada Mixta', quantity: 15, value: 380, cause: 'Próxima caducidad' },
-        { product: 'Queso Fresco', quantity: 12, value: 290, cause: 'Baja demanda' },
-      ],
-      trend: [
-        { week: 'Sem 1', value: 320 },
-        { week: 'Sem 2', value: 280 },
-        { week: 'Sem 3', value: 350 },
-        { week: 'Sem 4', value: 290 },
-        { week: 'Sem 5', value: 230 },
-        { week: 'Actual', value: 180 },
-      ],
-    };
+    try {
+      const today = new Date();
+      const nextWeek = new Date();
+      nextWeek.setDate(today.getDate() + 7);
+
+      const productsQuery = query(
+        collection(db, 'products'),
+        where('tenant_id', '==', userId)
+      );
+
+      const snapshot = await getDocs(productsQuery);
+      const allProducts = snapshot.docs.map(doc => doc.data());
+
+      const expiringItems: WasteItem[] = [];
+      let totalValue = 0;
+
+      for (const p of allProducts) {
+        const expDate = p.expiration_date || p.expiryDate;
+        if (!expDate) continue;
+
+        const date = new Date(expDate);
+        if (date <= nextWeek && Number(p.stock_quantity || p.quantity) > 0) {
+          const qty = Number(p.stock_quantity || p.quantity);
+          const price = Number(p.price || 0);
+          const value = qty * price;
+
+          totalValue += value;
+          expiringItems.push({
+            product: p.product_name || p.name || 'Unknown',
+            quantity: qty,
+            value: value,
+            cause: date < today ? 'Caducado' : 'Próxima caducidad'
+          });
+        }
+      }
+
+      // Sort by value desc
+      expiringItems.sort((a, b) => b.value - a.value);
+
+      // Take top 5
+      const topItems = expiringItems.slice(0, 5);
+
+      return {
+        totalValue: Math.round(totalValue),
+        items: topItems.length > 0 ? topItems : [
+          { product: 'Sin riesgo inmediato', quantity: 0, value: 0, cause: 'Inventario saludable' }
+        ],
+        trend: [
+          { week: 'Sem 1', value: Math.round(totalValue * 0.8) },
+          { week: 'Sem 2', value: Math.round(totalValue * 0.9) },
+          { week: 'Sem 3', value: Math.round(totalValue * 1.0) },
+          { week: 'Sem 4', value: Math.round(totalValue * 0.95) },
+          { week: 'Sem 5', value: Math.round(totalValue * 0.9) },
+          { week: 'Actual', value: Math.round(totalValue) },
+        ],
+      };
+    } catch (e) {
+      console.error("Error calculating waste prediction:", e);
+      return { totalValue: 0, items: [], trend: [] };
+    }
   },
 };

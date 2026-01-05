@@ -52,7 +52,7 @@ const ComplianceReportGenerator = ({ businessName }: ComplianceReportGeneratorPr
                 businessName
             };
 
-            const response = await complianceReportService.generateReport(user.id, request);
+            const response = await complianceReportService.generateReport(user.uid, request);
 
             if (!response.success || !response.report) {
                 throw new Error(response.error || "Error generating report");

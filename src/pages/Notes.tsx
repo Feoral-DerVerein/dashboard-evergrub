@@ -53,11 +53,11 @@ const Notes = () => {
 
   const fetchNotes = async () => {
     try {
-      if (!user?.id) return;
+      if (!user?.uid) return;
 
       const q = query(
         collection(db, 'notes'),
-        where('user_id', '==', user.id),
+        where('user_id', '==', user.uid),
         orderBy('updated_at', 'desc')
       );
 
@@ -94,7 +94,7 @@ const Notes = () => {
       return;
     }
 
-    if (!user?.id) return;
+    if (!user?.uid) return;
 
     const noteData = {
       title,
@@ -119,7 +119,7 @@ const Notes = () => {
         // Create new note
         const newNoteData = {
           ...noteData,
-          user_id: user.id,
+          user_id: user.uid,
           created_at: new Date().toISOString()
         };
 

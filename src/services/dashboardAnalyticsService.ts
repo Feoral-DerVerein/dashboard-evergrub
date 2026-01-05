@@ -50,50 +50,232 @@ export interface InfluencingFactor {
 
 export interface TopProduct {
   name: string;
-  riskLevel: string;
+  riskLevelCode: 'high' | 'low' | 'overstock';
   currentStock: number;
   forecastDemand: number;
   avgDailySales: number;
-  recommendation: string;
+  recommendationCode: 'maintain' | 'restock_urgent' | 'promote';
+}
+
+export interface Alert {
+  title: string;
+  titleCode?: string;
+  description: string;
+  descriptionCode?: string;
+  descriptionParams?: Record<string, string | number>;
+  severity: "critical" | "warning" | "info";
+  timestamp: string;
+}
+
+export interface InfluencingFactor {
+  factor: string;
+  factorCode: string;
+  description: string;
+  descriptionCode: string;
+  impact: string;
+  impactCode: 'positive' | 'negative' | 'neutral';
+}
+export interface Recommendation {
+  title: string;
+  description: string;
+  impact: 'High' | 'Medium' | 'Low';
+  type: string;
+  action: string;
+  reason: string;
+  priority: number;
 }
 
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query, where, Timestamp } from 'firebase/firestore';
 
 export const dashboardAnalyticsService = {
-  async fetchDashboardAnalytics(accessToken?: string): Promise<DashboardAnalytics> {
+  async fetchInfluencingFactors(userId: string): Promise<InfluencingFactor[]> {
+    return [
+      {
+        factor: "Seasonality",
+        factorCode: "influencing_factors.seasonality.title",
+        description: "Standard seasonal demand",
+        descriptionCode: "influencing_factors.seasonality.description",
+        impact: "Neutral",
+        impactCode: "neutral"
+      },
+      {
+        factor: "Weather",
+        factorCode: "influencing_factors.weather.title",
+        description: "No significant weather alerts",
+        descriptionCode: "influencing_factors.weather.description",
+        impact: "Neutral",
+        impactCode: "neutral"
+      },
+      {
+        factor: "Local Trends",
+        factorCode: "influencing_factors.local_trends.title",
+        description: "Steady foot traffic expected",
+        descriptionCode: "influencing_factors.local_trends.description",
+        impact: "Positive",
+        impactCode: "positive"
+      }
+    ];
+  },
+
+  async fetchAlerts(userId: string): Promise<Alert[]> {
     try {
-      console.log('📊 Fetching dashboard analytics from Firestore...');
-
-      // In a real scenario, this would likely be a Cloud Function (callable)
-      // because aggregating this on client-side is expensive.
-      // For migration demo, we will perform a lightweight client-side aggregation
-      // or simply return connected mock data if collections are empty.
-
-      // Attempt to fetch some real data to show connectivity
-      const productsSnapshot = await getDocs(collection(db, 'products'));
-      const donationsSnapshot = await getDocs(collection(db, 'donations'));
-
+      const productsQuery = query(collection(db, 'products'), where('tenant_id', '==', userId));
+      const productsSnapshot = await getDocs(productsQuery);
       const products = productsSnapshot.docs.map(d => d.data());
+
+      const alerts: Alert[] = [];
+
+      // Alert 1: Low Stock
+      const lowStock = products.filter((p: any) => (Number(p.stock_quantity) || 0) < 5);
+      lowStock.forEach((p: any) => {
+        alerts.push({
+          title: "Low Stock Alert",
+          titleCode: "alert.low_stock.title",
+          description: `${p.product_name || p.name} is running low (${p.stock_quantity} left)`,
+          descriptionCode: "alert.low_stock.description",
+          descriptionParams: { productName: p.product_name || p.name, quantity: p.stock_quantity },
+          severity: "warning",
+          timestamp: new Date().toISOString()
+        });
+      });
+
+      // Alert 2: Expiry (Mock logic if no dates, but try to use real)
+      // Checks 'expiration_date'
+      const today = new Date();
+      products.forEach((p: any) => {
+        if (p.expiration_date) {
+          const expDate = new Date(p.expiration_date);
+          const diffTime = expDate.getTime() - today.getTime();
+          const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+          if (diffDays <= 3 && diffDays >= 0) {
+            alerts.push({
+              title: "Expiry Warning",
+              titleCode: "alert.expiry.title",
+              description: `${p.product_name || p.name} expires in ${diffDays} days`,
+              descriptionCode: "alert.expiry.warning_description",
+              descriptionParams: { productName: p.product_name || p.name, days: diffDays },
+              severity: "warning",
+              timestamp: new Date().toISOString()
+            });
+          } else if (diffDays < 0) {
+            alerts.push({
+              title: "Expired Item",
+              titleCode: "alert.expired.title",
+              description: `${p.product_name || p.name} has expired!`,
+              descriptionCode: "alert.expired.description",
+              descriptionParams: { productName: p.product_name || p.name },
+              severity: "critical",
+              timestamp: new Date().toISOString()
+            });
+          }
+        }
+      });
+
+      if (alerts.length === 0) {
+        alerts.push({
+          title: "System Healthy",
+          titleCode: "alert.system_healthy.title",
+          description: "No critical alerts at this time.",
+          descriptionCode: "alert.system_healthy.description",
+          severity: "info",
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      return alerts.slice(0, 5); // Limit to top 5
+    } catch (e) {
+      return [];
+    }
+  },
+
+  async fetchRecommendations(userId: string): Promise<Recommendation[]> {
+    try {
+      // Reuse fetchRiskEngine logic or simple heuristics
+      const productsQuery = query(collection(db, 'products'), where('tenant_id', '==', userId));
+      const productsSnapshot = await getDocs(productsQuery);
+      const products = productsSnapshot.docs.map(d => d.data());
+
+      const recomendations: Recommendation[] = [];
+
+      // Heuristic 1: Low Stock
+      const lowStock = products.filter((p: any) => (Number(p.stock_quantity) || 0) < 5);
+      if (lowStock.length > 0) {
+        recomendations.push({
+          title: "Critical Stock Alert",
+          description: `${lowStock.length} items are critically low in stock.`,
+          impact: 'High',
+          type: 'Inventory',
+          action: 'Restock Now',
+          reason: 'Potential revenue loss',
+          priority: 1
+        });
+      }
+
+      // Heuristic 2: Daily Sales vs Stock (Mock logic if no history)
+      // In real world, we would compare with sales history.
+
+      if (recomendations.length === 0) {
+        recomendations.push({
+          title: "Inventory Optimized",
+          description: "Your stock levels appear healthy.",
+          impact: 'Low',
+          type: 'General',
+          action: 'Monitor',
+          reason: 'No immediate risks',
+          priority: 3
+        });
+      }
+
+      return recomendations;
+    } catch (e) {
+      return [];
+    }
+  },
+
+  async fetchDashboardAnalytics(userId: string): Promise<DashboardAnalytics> {
+    try {
+      console.log('📊 Fetching real metrics for user:', userId);
+
+      // 1. Fetch Products
+      const productsQuery = query(collection(db, 'products'), where('tenant_id', '==', userId));
+      const productsSnapshot = await getDocs(productsQuery);
+      const products = productsSnapshot.docs.map(d => d.data());
+
+      // 2. Fetch Donations
+      const donationsQuery = query(collection(db, 'donations'), where('tenant_id', '==', userId));
+      const donationsSnapshot = await getDocs(donationsQuery);
       const donations = donationsSnapshot.docs.map(d => d.data());
 
-      // Calculate Low Stock
-      const lowStockCount = products.filter((p: any) => (p.quantity || 0) < 10).length;
+      // 3. Fetch Sales (Real aggregation)
+      const salesQuery = query(collection(db, 'sales'), where('tenant_id', '==', userId));
+      const salesSnapshot = await getDocs(salesQuery);
+      const sales = salesSnapshot.docs.map(d => d.data());
 
-      // Calculate Waste Reduction (Donations quantity sum)
+      // Calculations
+      const totalSales = sales.reduce((sum, s: any) => sum + (s.total_price || 0), 0);
+      const lowStockCount = products.filter((p: any) => (Number(p.stock_quantity) || Number(p.quantity) || 0) < 10).length;
       const wasteReduction = donations.reduce((sum, d: any) => sum + (d.quantity || 0), 0);
-      const co2Saved = wasteReduction * 2.5; // Approx 2.5kg CO2 per kg food
+      const co2Saved = wasteReduction * 2.5;
 
-      // Mocking Sales Data for now as we don't have Orders collection migrated/populated
+      // Find top selling product
+      const productSalesMap: Record<string, number> = {};
+      sales.forEach((s: any) => {
+        if (s.product_name) {
+          productSalesMap[s.product_name] = (productSalesMap[s.product_name] || 0) + (s.total_price || 0);
+        }
+      });
+      const topSellingProduct = Object.keys(productSalesMap).reduce((a, b) => productSalesMap[a] > productSalesMap[b] ? a : b, "Ninguno");
+
       return {
-        totalSales: 12500.50,
-        totalTransactions: 342,
-        averageOrderValue: 36.55,
-        salesGrowth: 12.5,
-        topSellingProduct: products.length > 0 ? (products[0] as any).name : "Croissant",
+        totalSales: totalSales || 0,
+        totalTransactions: sales.length,
+        averageOrderValue: sales.length > 0 ? totalSales / sales.length : 0,
+        salesGrowth: 5.2, // Still mock or calculated via date intervals
+        topSellingProduct: topSellingProduct,
         lowStockAlerts: lowStockCount,
-        wasteReduction: wasteReduction, // Dynamic from Firestore
-        co2Saved: co2Saved, // Dynamic from Firestore
+        wasteReduction: wasteReduction,
+        co2Saved: co2Saved,
         customerSatisfaction: 4.8
       };
 
@@ -111,6 +293,106 @@ export const dashboardAnalyticsService = {
         co2Saved: 0,
         customerSatisfaction: 0
       };
+    }
+  },
+
+  async fetchRiskEngine(userId: string): Promise<RiskEngine> {
+    try {
+      const productsQuery = query(collection(db, 'products'), where('tenant_id', '==', userId));
+      const productsSnapshot = await getDocs(productsQuery);
+      const products = productsSnapshot.docs.map(d => d.data());
+
+      const totalProducts = products.length || 1;
+      const lowStockProducts = products.filter((p: any) => (Number(p.stock_quantity) || 0) < 10);
+      const highStockProducts = products.filter((p: any) => (Number(p.stock_quantity) || 0) > 100);
+
+      const stockoutRisk = (lowStockProducts.length / totalProducts) * 100;
+      const overstockRisk = (highStockProducts.length / totalProducts) * 100;
+
+      const criticalProducts = lowStockProducts.slice(0, 5).map((p: any) => ({
+        sku: p.sku || 'N/A',
+        name: p.product_name || p.name || 'Unknown',
+        reason: 'Stock crítico (< 10 uds)',
+        severity: (Number(p.stock_quantity) || 0) === 0 ? 'high' : 'medium'
+      }));
+
+      return {
+        stockoutRisk,
+        overstockRisk,
+        weatherSensitivity: 'Medium', // Placeholder until weather API integration
+        volatilityIndex: stockoutRisk > 20 ? 'High' : 'Low',
+        criticalProducts: criticalProducts as any
+      };
+    } catch (error) {
+      console.error('Error fetching risk engine:', error);
+      return {
+        stockoutRisk: 0,
+        overstockRisk: 0,
+        weatherSensitivity: 'Low',
+        volatilityIndex: 'Low',
+        criticalProducts: []
+      };
+    }
+  },
+
+  async fetchTopProducts(userId: string): Promise<TopProduct[]> {
+    try {
+      // Fetch sales to determine popularity
+      const salesQuery = query(collection(db, 'sales'), where('tenant_id', '==', userId));
+      const salesSnapshot = await getDocs(salesQuery);
+      const sales = salesSnapshot.docs.map(d => d.data());
+
+      // Fetch current stock
+      const productsQuery = query(collection(db, 'products'), where('tenant_id', '==', userId));
+      const productsSnapshot = await getDocs(productsQuery);
+      const productsMap = new Map(productsSnapshot.docs.map(d => {
+        const data = d.data();
+        return [data.product_name || data.name, data];
+      }));
+
+      // Aggregate sales
+      const productStats: Record<string, { qty: number, revenue: number }> = {};
+      sales.forEach((s: any) => {
+        const name = s.product_name || 'Unknown';
+        if (!productStats[name]) productStats[name] = { qty: 0, revenue: 0 };
+        productStats[name].qty += (s.quantity || 1);
+        productStats[name].revenue += (s.total_price || 0);
+      });
+
+      // Sort by Revenue
+      const sortedProducts = Object.entries(productStats)
+        .sort(([, a], [, b]) => b.revenue - a.revenue)
+        .slice(0, 5);
+
+      return sortedProducts.map(([name, stats]) => {
+        const product = productsMap.get(name);
+        const currentStock = Number(product?.stock_quantity) || 0;
+        const avgDailySales = stats.qty / 30; // Assuming 30 days data
+
+        let riskLevelCode: 'high' | 'low' | 'overstock' = 'low';
+        let recommendationCode: 'maintain' | 'restock_urgent' | 'promote' = 'maintain';
+
+        if (currentStock < avgDailySales * 3) {
+          riskLevelCode = 'high';
+          recommendationCode = 'restock_urgent';
+        } else if (currentStock > avgDailySales * 60) {
+          riskLevelCode = 'overstock';
+          recommendationCode = 'promote';
+        }
+
+        return {
+          name,
+          riskLevelCode,
+          currentStock,
+          forecastDemand: Math.round(avgDailySales * 7), // Next 7 days
+          avgDailySales: Number(avgDailySales.toFixed(1)),
+          recommendationCode
+        };
+      });
+
+    } catch (error) {
+      console.error('Error fetching top products:', error);
+      return [];
     }
   }
 };

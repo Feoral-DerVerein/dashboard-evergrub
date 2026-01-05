@@ -91,6 +91,7 @@ export const syncManager = {
                 await updateDoc(doc(db, "products", docId), {
                     price: price,
                     quantity: quantity,
+                    stock_quantity: quantity,
                     location_nick: location_nick,
                     updated_at: new Date().toISOString()
                 });
@@ -98,15 +99,63 @@ export const syncManager = {
                 // Create new
                 await addDoc(productsRef, {
                     name,
+                    product_name: name,
                     price,
                     quantity,
+                    stock_quantity: quantity,
                     category,
                     tenant_id: userId,
                     user_id: userId,
                     location_nick: location_nick,
                     status: 'active',
-                    expiration_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // Default 7 days
+                    expiration_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+                    expiryDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
                     created_at: new Date().toISOString()
+                });
+            }
+        }
+    },
+
+    /**
+     * Map and upsert sales data into 'sales' collection
+     */
+    async mapExternalSales(userId: string, platform: string, rawOrders: any[]): Promise<void> {
+        const salesRef = collection(db, "sales");
+
+        for (const order of rawOrders) {
+            const amount = (order.total_money?.amount || 0) / 100;
+            const saleDate = order.closed_at || order.created_at || new Date().toISOString();
+            const customerName = order.customer_id || "Square Customer";
+
+            const lineItems = order.line_items || [];
+            const products = lineItems.map((li: any) => ({
+                name: li.name || "Unknown Item",
+                quantity: parseInt(li.quantity || "1"),
+                price: (li.total_money?.amount || 0) / 100 / parseInt(li.quantity || "1"),
+                category: "Square Import"
+            }));
+
+            // Using order.id as a basis for avoiding duplicates if we had a field for it
+            // For now, we'll just addDoc unless we want to query by a custom square_order_id field.
+            // Let's add square_order_id for idempotency.
+            const q = query(salesRef,
+                where("tenant_id", "==", userId),
+                where("square_order_id", "==", order.id)
+            );
+            const snap = await getDocs(q);
+
+            if (snap.empty) {
+                await addDoc(salesRef, {
+                    tenant_id: userId,
+                    user_id: userId,
+                    amount: amount,
+                    total_price: amount, // Compatibility with dashboardAnalyticsService
+                    sale_date: saleDate,
+                    customer_name: customerName,
+                    products: products,
+                    payment_method: 'Square',
+                    square_order_id: order.id,
+                    created_at: serverTimestamp()
                 });
             }
         }
@@ -125,6 +174,12 @@ export const syncManager = {
                     const squareResult = await squareService.getProducts(credentials);
                     if (squareResult.success && squareResult.products) {
                         await this.mapExternalProducts(userId, 'square', squareResult.products, credentials);
+                        success = true;
+                    }
+
+                    const squareOrders = await squareService.getOrders(credentials);
+                    if (squareOrders.success && squareOrders.orders) {
+                        await this.mapExternalSales(userId, 'square', squareOrders.orders);
                         success = true;
                     }
                     break;

@@ -12,7 +12,7 @@ export interface Donation {
     quantity: number;
     ngo: string;
     pickup_time?: string | null;
-    status: 'pending' | 'accepted' | 'rejected' | 'picked_up' | 'completed';
+    status: 'pending' | 'accepted' | 'rejected' | 'picked_up' | 'completed' | 'scheduled';
     observations?: string | null;
     document_url?: string;
     expiration_date?: string | null;

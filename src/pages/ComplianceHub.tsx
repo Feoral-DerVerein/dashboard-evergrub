@@ -54,11 +54,20 @@ const ComplianceHub = () => {
     const [isModel182Open, setIsModel182Open] = useState(false);
 
     const [isGeneratorOpen, setIsGeneratorOpen] = useState(false);
-    const [generatorType, setGeneratorType] = useState('prevention_plan');
+    const [generatorType, setGeneratorType] = useState('donation_register');
+    const [reportDonation, setReportDonation] = useState<any>(null); // Track single donation report
+
     const [isMonthlyReportOpen, setIsMonthlyReportOpen] = useState(false);
 
     const openGenerator = (type: string) => {
         setGeneratorType(type);
+        setReportDonation(null); // Reset single mode
+        setIsGeneratorOpen(true);
+    };
+
+    const handleSingleDownload = (donation: any) => {
+        setGeneratorType('delivery_note');
+        setReportDonation(donation);
         setIsGeneratorOpen(true);
     };
 
@@ -77,6 +86,42 @@ const ComplianceHub = () => {
         };
         setSelectedCandidate(productForDialog);
         setIsDonationDialogOpen(true);
+    };
+
+    const downloadFile = async (url: string, filename: string) => {
+        if (!url) {
+            toast.error("URL no válida");
+            return;
+        }
+
+        try {
+            console.log(`🔵 Descargando archivo: ${filename} desde ${url}`);
+            // Fetch the file as a blob to bypass some browser naming restrictions
+            const response = await fetch(url);
+            if (!response.ok) throw new Error('Network response was not ok');
+
+            const blob = await response.blob();
+            const blobUrl = URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            link.href = blobUrl;
+            link.setAttribute('download', filename);
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+
+            setTimeout(() => {
+                document.body.removeChild(link);
+                URL.revokeObjectURL(blobUrl);
+            }, 150);
+
+            toast.success("Archivo descargado correctamente");
+        } catch (error) {
+            console.warn("⚠️ Error en descarga directa, usando fallback:", error);
+            // Fallback for CORS or other issues
+            window.open(url, '_blank');
+            toast.info("Abriendo en nueva pestaña...");
+        }
     };
 
     useEffect(() => {
@@ -128,6 +173,11 @@ const ComplianceHub = () => {
         uploadAgreement,
         generateDocument: generateDonationDocument,
     } = useDonations();
+
+    // Combine pending and history for display
+    const allDonations = [...pendingProposals, ...donations].sort((a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
 
     // Upload Logic for Evidence
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -322,12 +372,12 @@ const ComplianceHub = () => {
     };
 
     // Metrics for Donations
-    const thisMonthDonations = donations.filter((d) => {
+    const thisMonthDonations = allDonations.filter((d) => {
         const donationDate = new Date(d.created_at);
         const now = new Date();
         return donationDate.getMonth() === now.getMonth() && donationDate.getFullYear() === now.getFullYear();
     });
-    const totalKg = donations.reduce((sum, d) => sum + (d.kg || 0), 0);
+    const totalKg = allDonations.reduce((sum, d) => sum + (d.kg || 0), 0);
     const totalValue = donations.reduce((sum, d) => sum + (d.value_eur || 0), 0);
 
     return (
@@ -438,8 +488,8 @@ const ComplianceHub = () => {
                                             <Download className="h-4 w-4 mr-2" />
                                             Descargar Reporte Mensual (PDF)
                                         </Button>
-                                        <Button variant="outline" onClick={() => openGenerator('prevention_plan')}>
-                                            <Plus className="mr-2 h-4 w-4" /> Crear Nuevo Plan
+                                        <Button variant="outline" onClick={() => openGenerator('donation_register')}>
+                                            <Plus className="mr-2 h-4 w-4" /> Crear Nuevo Registro
                                         </Button>
                                     </div>
                                 </div>
@@ -477,7 +527,17 @@ const ComplianceHub = () => {
                                                             <TableCell><Badge variant={doc.status === 'ready' ? 'default' : 'secondary'}>{doc.status}</Badge></TableCell>
                                                             <TableCell>{new Date(doc.generated_at).toLocaleDateString()}</TableCell>
                                                             <TableCell className="text-right">
-                                                                <Button variant="ghost" size="sm" disabled={doc.status !== 'ready'}>
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    disabled={doc.status !== 'ready'}
+                                                                    onClick={() => {
+                                                                        const timestamp = new Date(doc.generated_at).toISOString().split('T')[0];
+                                                                        const cleanType = doc.document_type.replace('_', ' ');
+                                                                        const filename = `${cleanType}_${timestamp}.pdf`;
+                                                                        downloadFile(doc.document_url, filename);
+                                                                    }}
+                                                                >
                                                                     <Download className="h-4 w-4" />
                                                                 </Button>
                                                             </TableCell>
@@ -584,7 +644,7 @@ const ComplianceHub = () => {
                                                         Registros de Donación
                                                         <HelpTooltip kpiName="Registros de Donación" />
                                                     </CardTitle>
-                                                    <Button size="sm" variant="outline" onClick={() => openGenerator('compliance_cert')}><Upload className="h-4 w-4 mr-2" />Generar Certificado</Button>
+                                                    <Button size="sm" variant="outline" onClick={() => openGenerator('donation_register')}><Upload className="h-4 w-4 mr-2" />Generar Certificado</Button>
                                                 </div>
                                                 <CardDescription>Historial y certificados de entrega</CardDescription>
                                             </CardHeader>
@@ -596,30 +656,61 @@ const ComplianceHub = () => {
                                                                 <TableHead>Fecha</TableHead>
                                                                 <TableHead>ONG</TableHead>
                                                                 <TableHead>Cant.</TableHead>
-                                                                <TableHead>Estado</TableHead>
-                                                                <TableHead className="text-right">Evidencia</TableHead>
+                                                                <TableHead className="text-center">Estado</TableHead>
+                                                                <TableHead className="text-center">Evidencia</TableHead>
                                                             </TableRow>
                                                         </TableHeader>
                                                         <TableBody>
-                                                            {donations.length === 0 ? (
+                                                            {allDonations.length === 0 ? (
                                                                 <TableRow><TableCell colSpan={5} className="text-center py-4">Sin registros</TableCell></TableRow>
                                                             ) : (
-                                                                donations.map((donation) => (
+                                                                allDonations.map((donation) => (
                                                                     <TableRow key={donation.id}>
                                                                         <TableCell>{new Date(donation.created_at).toLocaleDateString()}</TableCell>
                                                                         <TableCell className="font-medium">{donation.ngo}</TableCell>
                                                                         <TableCell>{donation.quantity}</TableCell>
-                                                                        <TableCell><Badge variant="outline">{donation.status}</Badge></TableCell>
-                                                                        <TableCell className="text-right">
-                                                                            {donation.document_url ? (
-                                                                                <Button variant="ghost" size="sm" onClick={() => window.open(donation.document_url, '_blank')} title={donation.evidence_name || "Ver evidencia"}>
-                                                                                    <FileCheck className="h-4 w-4 text-green-600" />
+                                                                        <TableCell className="text-center">
+                                                                            <Badge
+                                                                                variant="outline"
+                                                                                className={
+                                                                                    donation.status === 'completed' ? 'bg-green-50 text-green-700 border-green-200' :
+                                                                                        donation.status === 'scheduled' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                                                                                            'bg-yellow-50 text-yellow-700 border-yellow-200'
+                                                                                }
+                                                                            >
+                                                                                {donation.status === 'completed' ? 'Verificada' :
+                                                                                    donation.status === 'scheduled' ? 'Programada' :
+                                                                                        'Pendiente'}
+                                                                            </Badge>
+                                                                        </TableCell>
+                                                                        <TableCell className="text-center">
+                                                                            <div className="flex justify-center gap-2">
+                                                                                <Button
+                                                                                    variant="ghost"
+                                                                                    size="sm"
+                                                                                    onClick={() => handleSingleDownload(donation)}
+                                                                                    title="Descargar Albarán de Entrega (PDF)"
+                                                                                    className="text-blue-600 hover:bg-blue-50"
+                                                                                >
+                                                                                    <Download className="h-4 w-4 mr-1" />
+                                                                                    <span className="text-xs hidden md:inline">Descargar</span>
                                                                                 </Button>
-                                                                            ) : (
-                                                                                <Button variant="ghost" size="sm" onClick={() => handleUploadClick(donation.id)}>
-                                                                                    <Upload className="h-4 w-4 text-blue-600" />
-                                                                                </Button>
-                                                                            )}
+                                                                                {donation.document_url && (
+                                                                                    <Button
+                                                                                        variant="ghost"
+                                                                                        size="sm"
+                                                                                        onClick={() => {
+                                                                                            const timestamp = new Date(donation.created_at).toISOString().split('T')[0];
+                                                                                            const filename = `Evidencia_Donacion_${timestamp}.pdf`;
+                                                                                            downloadFile(donation.document_url, filename);
+                                                                                        }}
+                                                                                        title={donation.evidence_name || "Ver evidencia"}
+                                                                                    >
+                                                                                        <FileCheck className="h-4 w-4 text-green-600 mr-2" />
+                                                                                        <span className="text-xs">Verificado</span>
+                                                                                    </Button>
+                                                                                )}
+                                                                            </div>
                                                                         </TableCell>
                                                                     </TableRow>
                                                                 ))
@@ -646,7 +737,7 @@ const ComplianceHub = () => {
                                                     Registro de Pérdidas y Mermas
                                                     <HelpTooltip kpiName="Registro de Pérdidas y Mermas" />
                                                 </CardTitle>
-                                                <Button size="sm" onClick={() => openGenerator('management_report')}><Plus className="h-4 w-4 mr-2" />Registrar/Generar Informe</Button>
+                                                <Button size="sm" onClick={() => openGenerator('donation_register')}><Plus className="h-4 w-4 mr-2" />Registrar/Generar Informe</Button>
                                             </div>
                                             <CardDescription>Obligación de medición interna</CardDescription>
                                         </CardHeader>
@@ -919,8 +1010,9 @@ const ComplianceHub = () => {
             <ComplianceDocumentGenerator
                 open={isGeneratorOpen}
                 onOpenChange={setIsGeneratorOpen}
-                donations={donations as any}
                 defaultType={generatorType}
+                donations={allDonations}
+                singleDonation={reportDonation}
             />
 
             {/* Hidden File Input for Evidence Upload */}
@@ -937,6 +1029,11 @@ const ComplianceHub = () => {
                 open={isDonationDialogOpen}
                 onOpenChange={setIsDonationDialogOpen}
                 product={selectedCandidate}
+                onSuccess={() => {
+                    fetchDonationHistory();
+                    fetchPendingProposals();
+                    toast.success("Registro actualizado");
+                }}
             />
 
             {/* Hidden File Input for Agreement Upload */}

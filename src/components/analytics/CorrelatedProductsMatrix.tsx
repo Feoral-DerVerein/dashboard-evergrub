@@ -1,24 +1,29 @@
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { HelpTooltip } from '@/components/dashboard/HelpTooltip';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { predictiveAnalyticsService, CorrelatedProduct } from '@/services/predictiveAnalyticsService';
-import { Network, TrendingUp, ShoppingBag } from 'lucide-react';
+import { Network, ShoppingBag } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useAuth } from '@/context/AuthContext';
 
 const CorrelatedProductsMatrix = () => {
+  const { t } = useTranslation();
+  const { user } = useAuth();
   const [products, setProducts] = useState<CorrelatedProduct[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
+      if (!user?.uid) return;
       setIsLoading(true);
-      const correlatedData = await predictiveAnalyticsService.getCorrelatedProducts();
+      const correlatedData = await predictiveAnalyticsService.getCorrelatedProducts(user.uid);
       setProducts(correlatedData);
       setIsLoading(false);
     };
     fetchData();
-  }, []);
+  }, [user?.uid]);
 
   if (isLoading) {
     return (
@@ -52,12 +57,12 @@ const CorrelatedProductsMatrix = () => {
         <div className="flex items-center gap-2">
           <Network className="h-5 w-5 text-primary" />
           <CardTitle className="flex items-center gap-2">
-            Correlated Products
+            {t('correlated.title', 'Productos Correlacionados')}
             <HelpTooltip kpiName="Matriz de Correlación" />
           </CardTitle>
         </div>
         <CardDescription>
-          Products frequently purchased together - Create smart combos
+          {t('correlated.subtitle', 'Productos comprados frecuentemente juntos - Crea combos inteligentes')}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -83,11 +88,11 @@ const CorrelatedProductsMatrix = () => {
 
               <div className="flex items-center justify-between text-xs">
                 <div className="space-y-1">
-                  <p className="text-muted-foreground">Purchase frequency</p>
-                  <p className="font-semibold text-foreground">{item.frequency} times</p>
+                  <p className="text-muted-foreground">{t('correlated.frequency', 'Frecuencia de compra')}</p>
+                  <p className="font-semibold text-foreground">{item.frequency} {t('correlated.times', 'veces')}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-muted-foreground">Correlation</p>
+                  <p className="text-muted-foreground">{t('correlated.correlation', 'Correlación')}</p>
                   <p className={`font-bold ${getCorrelationColor(item.correlation)}`}>
                     {item.correlation.toFixed(2)}
                   </p>
@@ -96,7 +101,7 @@ const CorrelatedProductsMatrix = () => {
 
               <div className="pt-2 border-t border-border">
                 <p className="text-xs text-primary font-medium">
-                  💡 Suggestion: Create combo "{item.productA} + {item.productB}"
+                  💡 {t('correlated.suggestion', 'Sugerencia')}: {t('correlated.create_combo', 'Crear combo')} "{item.productA} + {item.productB}"
                 </p>
               </div>
             </div>
@@ -106,7 +111,7 @@ const CorrelatedProductsMatrix = () => {
         {products.length === 0 && (
           <div className="text-center py-8 text-muted-foreground">
             <Network className="h-12 w-12 mx-auto mb-2 opacity-50" />
-            <p className="text-sm">No correlations detected yet</p>
+            <p className="text-sm">{t('correlated.no_data', 'No se han detectado correlaciones suficientes aún')}</p>
           </div>
         )}
       </CardContent>

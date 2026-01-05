@@ -39,15 +39,15 @@ const InventoryOptimizerCard = ({ isLoading: externalLoading }: InventoryOptimiz
 
   const isLoading = externalLoading || loading;
 
-  const getRiskBadgeVariant = (risk: "High" | "Medium" | "Low") => {
-    if (risk === "High") return "destructive";
-    if (risk === "Medium") return "secondary";
+  const getRiskBadgeVariant = (risk: "high" | "medium" | "low") => {
+    if (risk === "high") return "destructive";
+    if (risk === "medium") return "secondary";
     return "default";
   };
 
-  const getRiskIcon = (risk: "High" | "Medium" | "Low") => {
-    if (risk === "High") return <AlertTriangle className="h-4 w-4 text-destructive" />;
-    if (risk === "Medium") return <AlertCircle className="h-4 w-4 text-orange-500" />;
+  const getRiskIcon = (risk: "high" | "medium" | "low") => {
+    if (risk === "high") return <AlertTriangle className="h-4 w-4 text-destructive" />;
+    if (risk === "medium") return <AlertCircle className="h-4 w-4 text-orange-500" />;
     return <CheckCircle className="h-4 w-4 text-green-600" />;
   };
 
@@ -109,21 +109,21 @@ const InventoryOptimizerCard = ({ isLoading: externalLoading }: InventoryOptimiz
                       </div>
                     </TableCell>
                     <TableCell className={`text-right font-medium ${getStockComparison(item.currentStock, item.recommendedStock)}`}>
-                      {item.currentStock} units
+                      {item.currentStock} {t('units', 'units')}
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground">
-                      {item.recommendedStock} units
+                      {item.recommendedStock} {t('units', 'units')}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         {getRiskIcon(item.riskLevel)}
                         <Badge variant={getRiskBadgeVariant(item.riskLevel)}>
-                          {item.riskLevel}
+                          {t(`risk.${item.riskLevel}`, item.riskLevel.charAt(0).toUpperCase() + item.riskLevel.slice(1))}
                         </Badge>
                       </div>
                     </TableCell>
                     <TableCell className="text-sm">
-                      {item.orderSuggestion}
+                      {t('cards.inventory_optimizer.suggestion.order', { count: item.suggestedOrderQuantity, defaultValue: `Order ${item.suggestedOrderQuantity} units` })}
                     </TableCell>
                   </TableRow>
                 ))

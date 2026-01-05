@@ -173,13 +173,15 @@ export const smartBagService = {
 
   // AI Suggestions
   async generateAISuggestions(category: string, userId: string): Promise<any> {
-    // Mocking AI suggestions for now or call Cloud Function if available
-    console.log("Generating AI suggestions (Mocked)", category);
+    // Placeholder for actual AI integration (e.g. Gemini API via Cloud Functions)
+    console.log("Generating AI suggestions for category:", category);
+
+    // In a real implementation, we would call:
+    // const response = await functions.httpsCallable('generateBagSuggestions')({ category, userId });
+    // return response.data;
+
     return {
-      suggestions: [
-        { name: "Suggested Item 1", reason: "Popular" },
-        { name: "Suggested Item 2", reason: "Complimentary" }
-      ]
+      suggestions: []
     };
   },
 

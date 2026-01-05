@@ -31,12 +31,12 @@ class PurchaseRequest(BaseModel):
     min_stock: int
     max_stock: int
 
+# Import synchronizer instance
+from sync import synchronizer
+
 # Initialize core services
 from forecasting import Forecaster
 forecaster = Forecaster()
-# synchronizer would need a separate import if it exists, for now I'll comment out the sync endpoint trigger if it's missing, or assume it's imported.
-# It seems 'synchronizer' is used in line 89 but not imported.
-# For safety, I will define a mock synchronizer if not present, but let's just make sure imports are clean.
 
 # Initialize external data manager
 external_data_manager = ExternalDataManager()
@@ -69,8 +69,10 @@ async def predict_scenario(request: ForecastRequest):
         
         if not regressors:
             logger.info("Fetching external regressors (Weather/Holidays)...")
-            # Default location: Madrid (todo: make configurable)
-            regressors = external_data_manager.get_regressors(min_date, max_date_str)
+            # Get location from environment or default to Madrid
+            lat = float(os.environ.get("DEFAULT_LAT", 40.4168))
+            lon = float(os.environ.get("DEFAULT_LON", -3.7038))
+            regressors = external_data_manager.get_regressors(min_date, max_date_str, lat=lat, lon=lon)
             
         if regressors:
             logger.info(f"Using {len(regressors)} external regressor data points")
@@ -109,14 +111,13 @@ async def predict_scenario(request: ForecastRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/sync/forecasts")
-async def trigger_forecast_sync(background_tasks: BackgroundTasks):
+async def trigger_forecast_sync(tenant_id: str, background_tasks: BackgroundTasks):
     """
-    Triggers a background full synchronization of forecasts.
-    Fetches latest sales data, re-trains models, and updates 'demand_forecasts' table.
+    Triggers a background full synchronization of forecasts for a specific tenant.
     """
-    logger.info("Received request to trigger forecast sync")
-    background_tasks.add_task(synchronizer.run_sync)
-    return {"status": "accepted", "message": "Forecast synchronization started in background"}
+    logger.info(f"Received request to trigger forecast sync for {tenant_id}")
+    background_tasks.add_task(synchronizer.run_sync, tenant_id=tenant_id)
+    return {"status": "accepted", "message": f"Forecast synchronization for {tenant_id} started in background"}
 
 @app.post("/macro/update")
 async def update_macro_data(indicators: List[dict]):

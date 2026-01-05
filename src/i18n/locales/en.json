@@ -332,7 +332,10 @@
                 "risk": "Risk Level",
                 "suggestion": "Order Suggestion"
             },
-            "explanation": "The optimizer calculates ideal inventory by integrating demand forecasts, supplier lead times, and waste risk projections to maintain optimal stock levels while minimizing holding costs and preventing stockouts."
+            "explanation": "The optimizer calculates ideal inventory by integrating demand forecasts, supplier lead times, and waste risk projections to maintain optimal stock levels while minimizing holding costs and preventing stockouts.",
+            "suggestion": {
+                "order": "Order {{count}} units"
+            }
         },
         "alert_center": {
             "title": "Alerts",
@@ -453,6 +456,93 @@
             "message_label": "Message",
             "send_btn": "Send Message",
             "success_toast": "Thank you! We'll get in touch with you soon."
+        }
+    },
+    "risk": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low",
+        "overstock": "Overstock"
+    },
+    "recommendation": {
+        "maintain": "Maintain levels",
+        "restock_urgent": "Urgent: Restock",
+        "promote": "Promote item"
+    },
+    "impact": {
+        "positive": "Positive",
+        "negative": "Negative",
+        "neutral": "Neutral"
+    },
+    "severity": {
+        "critical": "Critical",
+        "warning": "Warning",
+        "info": "Info"
+    },
+    "alert": {
+        "low_stock": {
+            "title": "Low Stock Alert",
+            "description": "{{productName}} is running low ({{quantity}} left)"
+        },
+        "expiry": {
+            "title": "Expiry Warning",
+            "warning_description": "{{productName}} expires in {{days}} days"
+        },
+        "expired": {
+            "title": "Expired Item",
+            "description": "{{productName}} has expired!"
+        },
+        "system_healthy": {
+            "title": "System Healthy",
+            "description": "No critical alerts at this time."
+        }
+    },
+    "influencing_factors": {
+        "seasonality": {
+            "title": "Seasonality",
+            "description": "Standard seasonal demand"
+        },
+        "weather": {
+            "title": "Weather",
+            "description": "No significant weather alerts"
+        },
+        "local_trends": {
+            "title": "Local Trends",
+            "description": "Steady foot traffic expected"
+        }
+    },
+    "units": "units",
+    "kpi": {
+        "surprise_bags": {
+            "performance_title": "Surprise Bags Performance",
+            "active": "Active Surprise Bags",
+            "revenue": "Surprise Bag Revenue",
+            "waste_prevented": "Food Waste Prevented",
+            "environmental_impact": "Environmental Impact",
+            "total_created": "Total created: {{count}}",
+            "sales_percentage": "15% of total sales",
+            "through_bags": "Through surprise bags",
+            "emissions_saved": "Emissions saved"
+        },
+        "customer_satisfaction": {
+            "title": "Customer Satisfaction & Performance",
+            "surprise_bag_rating": "Surprise Bag rating",
+            "store_rating": "Store experience rating",
+            "cancellations": "Cancellations",
+            "refunds": "Refunds"
+        },
+        "status": {
+            "looks_good": "Looks good"
+        },
+        "insights": {
+            "title": "Customer Insights",
+            "conversion_rate": "Conversion Rate",
+            "return_rate": "Return Rate"
+        },
+        "savings_waste": {
+            "title": "Savings & Food Waste",
+            "cost_savings": "Cost Savings",
+            "waste_reduced": "Food Waste Reduced"
         }
     }
 }

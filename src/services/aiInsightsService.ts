@@ -64,12 +64,12 @@ export interface AIInsights {
 }
 
 class AIInsightsService {
-  async fetchRealTimeData(): Promise<RealTimeData> {
+  async fetchRealTimeData(userId: string): Promise<RealTimeData> {
     try {
       // Fetch data from new services
-      const products = await productService.getAllProducts();
-      const orders = await getUserOrders();
-      const sales = await salesService.getSales();
+      const products = await productService.getProductsByUser(userId);
+      const orders = await getUserOrders(); // Pending migration to real DB
+      const sales = await salesService.getSales(userId);
 
       // Calculate metrics
       const totalProducts = products?.length || 0;

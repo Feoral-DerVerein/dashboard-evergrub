@@ -73,7 +73,7 @@ const TestDataInjector = () => {
                 description: 'This may take a few moments',
             });
 
-            const result = await injectCompleteTestData(user.id, config);
+            const result = await injectCompleteTestData(user.uid, config);
 
             setLastResult(result);
 
@@ -105,7 +105,7 @@ const TestDataInjector = () => {
         setIsInjecting(true);
 
         try {
-            const result = await injectTestSales(user.id, config.salesCount, config.daysBack);
+            const result = await injectTestSales(user.uid, config.salesCount, config.daysBack);
 
             if (result.success) {
                 toast.success(`Injected ${result.count} sales`);
@@ -130,7 +130,7 @@ const TestDataInjector = () => {
         setIsInjecting(true);
 
         try {
-            const result = await injectTestProducts(user.id, config.productsCount);
+            const result = await injectTestProducts(user.uid, config.productsCount);
 
             if (result.success) {
                 toast.success(`Injected ${result.count} products`);
@@ -162,7 +162,7 @@ const TestDataInjector = () => {
         try {
             toast.info('Clearing test data...');
 
-            const result = await clearTestData(user.id);
+            const result = await clearTestData(user.uid);
 
             if (result.success) {
                 toast.success('Test data cleared successfully');

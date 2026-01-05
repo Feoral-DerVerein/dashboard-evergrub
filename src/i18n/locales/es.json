@@ -123,7 +123,34 @@
             "return_rate": "Tasa de Devolución",
             "retention_rate": "Tasa de Retención",
             "avg_order_value": "Valor Promedio Pedido",
-            "conversion_rate": "Tasa de Conversión"
+            "conversion_rate": "Tasa de Conversión",
+            "title": "Insights de Clientes"
+        },
+        "surprise_bags": {
+            "performance_title": "Rendimiento de Bolsas Sorpresa",
+            "active": "Bolsas Sorpresa Activas",
+            "revenue": "Ingresos Bolsas Sorpresa",
+            "waste_prevented": "Desperdicio Evitado",
+            "environmental_impact": "Impacto Ambiental",
+            "total_created": "Total creadas: {{count}}",
+            "sales_percentage": "15% del total de ventas",
+            "through_bags": "Mediante bolsas sorpresa",
+            "emissions_saved": "Emisiones ahorradas"
+        },
+        "customer_satisfaction": {
+            "title": "Satisfacción del Cliente y Rendimiento",
+            "surprise_bag_rating": "Valoración bolsa sorpresa",
+            "store_rating": "Valoración experiencia tienda",
+            "cancellations": "Cancelaciones",
+            "refunds": "Reembolsos"
+        },
+        "status": {
+            "looks_good": "Todo bien"
+        },
+        "savings_waste": {
+            "title": "Ahorros y Desperdicio",
+            "cost_savings": "Ahorro de Costes",
+            "waste_reduced": "Desperdicio Reducido"
         }
     },
     "predictive": {
@@ -330,7 +357,10 @@
                 "risk": "Nivel de Riesgo",
                 "suggestion": "Sugerencia de Pedido"
             },
-            "explanation": "El optimizador calcula el inventario ideal integrando previsiones de demanda, tiempos de entrega de proveedores y proyecciones de riesgo de desperdicio para mantener niveles óptimos y minimizar costos."
+            "explanation": "El optimizador calcula el inventario ideal integrando previsiones de demanda, tiempos de entrega de proveedores y proyecciones de riesgo de desperdicio para mantener niveles óptimos y minimizar costos.",
+            "suggestion": {
+                "order": "Pedir {{count}} unidades"
+            }
         },
         "alert_center": {
             "title": "Alertas",
@@ -452,5 +482,59 @@
             "send_btn": "Enviar Mensaje",
             "success_toast": "¡Gracias! Nos pondremos en contacto contigo pronto."
         }
-    }
+    },
+    "risk": {
+        "high": "Alto",
+        "medium": "Medio",
+        "low": "Bajo",
+        "overstock": "Exceso"
+    },
+    "recommendation": {
+        "maintain": "Mantener niveles",
+        "restock_urgent": "Urgente: Reabastecer",
+        "promote": "Promocionar artículo"
+    },
+    "impact": {
+        "positive": "Positivo",
+        "negative": "Negativo",
+        "neutral": "Neutro"
+    },
+    "severity": {
+        "critical": "Crítico",
+        "warning": "Advertencia",
+        "info": "Información"
+    },
+    "alert": {
+        "low_stock": {
+            "title": "Alerta de Stock Bajo",
+            "description": "{{productName}} se está agotando (quedan {{quantity}})"
+        },
+        "expiry": {
+            "title": "Aviso de Caducidad",
+            "warning_description": "{{productName}} caduca en {{days}} días"
+        },
+        "expired": {
+            "title": "Producto Caducado",
+            "description": "¡{{productName}} ha caducado!"
+        },
+        "system_healthy": {
+            "title": "Sistema Saludable",
+            "description": "No hay alertas críticas en este momento."
+        }
+    },
+    "influencing_factors": {
+        "seasonality": {
+            "title": "Estacionalidad",
+            "description": "Demanda estacional estándar"
+        },
+        "weather": {
+            "title": "Clima",
+            "description": "Sin alertas meteorológicas significativas"
+        },
+        "local_trends": {
+            "title": "Tendencias Locales",
+            "description": "Se espera tráfico estable de clientes"
+        }
+    },
+    "units": "unidades"
 }

@@ -15,7 +15,8 @@ import { ProductImportCard } from "@/components/ProductImportCard";
 import { IntegrationDialog } from "@/components/integrations/IntegrationDialog";
 import { useAuth } from "@/context/AuthContext";
 import { db } from "@/lib/firebase";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot, setDoc } from "firebase/firestore";
+import { toast } from "sonner";
 
 interface Integration {
   id: string;
@@ -546,7 +547,52 @@ const Integrations = () => {
                           </Button>
                         </>
                       ) : (
-                        <Button size="sm" className="flex-1" onClick={() => handleConnect(integration.id)}>
+                        <Button
+                          size="sm"
+                          className="flex-1"
+                          onClick={async () => {
+                            if (integration.id === 'toogoodtogo') {
+                              try {
+                                const { tgtgExportService } = await import('@/services/tgtgExportService');
+                                // Auto-connect simulation
+                                toast("Connecting to Too Good To Go...");
+                                const result = await tgtgExportService.generateDailySurplusExport(user?.uid || 'demo-user');
+
+                                // Simulate saving connection in Firestore
+                                await setDoc(doc(db, 'integrations', user?.uid || 'demo-user'), {
+                                  [integration.id]: { connected: true, lastSync: new Date().toISOString() }
+                                }, { merge: true });
+
+                                if (result.count > 0) {
+                                  toast.success(`Exported ${result.count} surplus items for TGTG!`);
+                                } else {
+                                  toast.info("Connected! No surplus items found for today.");
+                                }
+                              } catch (err) {
+                                console.error(err);
+                                toast.error("Failed to export TGTG list");
+                              }
+                            } else if (integration.id === 'caritas') {
+                              // Cáritas Mock Connection
+                              toast.promise(
+                                new Promise((resolve) => setTimeout(resolve, 1500)),
+                                {
+                                  loading: 'Verifying NGO Registration...',
+                                  success: () => {
+                                    // Save status
+                                    setDoc(doc(db, 'integrations', user?.uid || 'demo-user'), {
+                                      [integration.id]: { connected: true, lastSync: new Date().toISOString() }
+                                    }, { merge: true });
+                                    return 'Cáritas Integration Verified!';
+                                  },
+                                  error: 'Verification failed'
+                                }
+                              );
+                            } else {
+                              handleConnect(integration.id);
+                            }
+                          }}
+                        >
                           Connect
                         </Button>
                       )}

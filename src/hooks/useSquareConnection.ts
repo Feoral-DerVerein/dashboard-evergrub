@@ -43,7 +43,7 @@ export const useSquareConnection = () => {
       // For simplicity in migration, let's use userId as the doc ID for square_connections
       // This enforces 1 per user which is typical for this app
 
-      const docRef = doc(db, 'square_connections', user.id);
+      const docRef = doc(db, 'square_connections', user.uid);
       const docSnap = await getDoc(docRef);
 
       if (docSnap.exists()) {
@@ -70,10 +70,10 @@ export const useSquareConnection = () => {
     if (!user) throw new Error('User not authenticated');
 
     try {
-      const docRef = doc(db, 'square_connections', user.id);
+      const docRef = doc(db, 'square_connections', user.uid);
 
       const newConnectionData = {
-        user_id: user.id,
+        user_id: user.uid,
         application_id: credentials.application_id,
         access_token: credentials.access_token,
         location_id: credentials.location_id,
@@ -105,7 +105,7 @@ export const useSquareConnection = () => {
     if (!connection || !user) return;
 
     try {
-      const docRef = doc(db, 'square_connections', user.id);
+      const docRef = doc(db, 'square_connections', user.uid);
 
       const updateData: any = {
         connection_status: status,
@@ -136,7 +136,7 @@ export const useSquareConnection = () => {
     if (!connection || !user) throw new Error('No connection found');
 
     try {
-      const docRef = doc(db, 'square_connections', user.id);
+      const docRef = doc(db, 'square_connections', user.uid);
 
       const settingsWithTime = {
         ...settings,
@@ -157,7 +157,7 @@ export const useSquareConnection = () => {
     if (!connection || !user) return;
 
     try {
-      const docRef = doc(db, 'square_connections', user.id);
+      const docRef = doc(db, 'square_connections', user.uid);
       await deleteDoc(docRef);
       setConnection(null);
     } catch (err) {

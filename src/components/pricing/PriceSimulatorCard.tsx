@@ -9,20 +9,24 @@ import { Calculator, DollarSign, TrendingUp, Package } from 'lucide-react';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 
+import { useAuth } from '@/context/AuthContext';
+
 const PriceSimulatorCard = () => {
+  const { user } = useAuth();
   const [products, setProducts] = useState<ProductWithPricing[]>([]);
   const [selectedProductId, setSelectedProductId] = useState<string>('');
   const [proposedPrice, setProposedPrice] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    loadProducts();
-  }, []);
+    if (user) loadProducts();
+  }, [user]);
 
   const loadProducts = async () => {
+    if (!user) return;
     setIsLoading(true);
     try {
-      const data = await pricingEngineService.getProductsWithPricing();
+      const data = await pricingEngineService.getProductsWithPricing(user.uid);
       setProducts(data);
     } catch (error) {
       console.error('Error loading products:', error);

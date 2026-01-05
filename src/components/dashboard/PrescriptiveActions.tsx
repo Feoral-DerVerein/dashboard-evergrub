@@ -36,7 +36,7 @@ export const PrescriptiveActions: React.FC<PrescriptiveActionsProps> = ({
         if (!user) return;
         try {
             setLoading(true);
-            const realActions = await smartInventoryService.generatePrescriptiveActions(user.id);
+            const realActions = await smartInventoryService.generatePrescriptiveActions(user.uid);
 
             // If no real actions found, maybe fallback to some scenario-based mocks or show empty state?
             // For demo purposes, we can mix in scenario actions if list is empty

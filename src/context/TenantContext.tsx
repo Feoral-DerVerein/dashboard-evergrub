@@ -22,7 +22,7 @@ export const TenantProvider = ({ children }: { children: React.ReactNode }) => {
             // Phase 1: Simple Multi-Tenancy
             // We assume the User ID is the Tenant ID for now (Single User Tenant)
             // In Phase 2, we will fetch this from a 'tenants' table or 'profiles.tenant_id'
-            setTenantId(user.id);
+            setTenantId(user.uid);
         } else {
             setTenantId(null);
         }

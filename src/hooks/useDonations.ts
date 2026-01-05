@@ -40,7 +40,7 @@ export function useDonations() {
   // Fetch NGOs
   const fetchNgos = async () => {
     try {
-      const data = await donationService.getNgos(user?.id || 'demo-user');
+      const data = await donationService.getNgos(user?.uid || 'demo-user');
       setNgos(data);
     } catch (error) {
       console.error("Error fetching NGOs:", error);
@@ -51,7 +51,7 @@ export function useDonations() {
   // Fetch donation history (completed/picked_up)
   const fetchDonationHistory = async () => {
     try {
-      const history = await donationService.getHistory(user?.id || 'demo-user');
+      const history = await donationService.getHistory(user?.uid || 'demo-user');
       setDonations(history);
     } catch (error) {
       console.error("Error fetching donation history:", error);
@@ -62,7 +62,7 @@ export function useDonations() {
   // Fetch pending donation proposals
   const fetchPendingProposals = async () => {
     try {
-      const proposals = await donationService.getPendingProposals(user?.id || 'demo-user');
+      const proposals = await donationService.getPendingProposals(user?.uid || 'demo-user');
       setPendingProposals(proposals);
     } catch (error) {
       console.error("Error fetching pending proposals:", error);
@@ -72,7 +72,7 @@ export function useDonations() {
   // Fetch products close to expiration (candidates for donation)
   const fetchDonationCandidates = async () => {
     try {
-      const candidates = await donationService.getCandidates(user?.id || 'demo-user');
+      const candidates = await donationService.getCandidates(user?.uid || 'demo-user');
       setDonationCandidates(candidates as DonationCandidate[]);
     } catch (error) {
       console.error("Error fetching donation candidates:", error);
@@ -84,7 +84,7 @@ export function useDonations() {
   const createDonation = async (data: CreateDonationDTO): Promise<boolean> => {
     try {
       setLoading(true);
-      await donationService.createProposal(data, user?.id || 'demo-user');
+      await donationService.createProposal(data, user?.uid || 'demo-user');
       toast.success("Donación creada correctamente");
       await fetchDonationHistory();
       await fetchPendingProposals();
@@ -119,7 +119,7 @@ export function useDonations() {
         pickup_time: pickupTime,
         observations: observations,
         expiration_date: candidate.expiration_date
-      }, user?.id || 'demo-user');
+      }, user?.uid || 'demo-user');
 
       toast.success("Donación programada correctamente");
       await fetchDonationHistory();
@@ -139,7 +139,7 @@ export function useDonations() {
   const createNgo = async (ngoData: Omit<Ngo, "id" | "created_at" | "status">): Promise<boolean> => {
     try {
       setLoading(true);
-      await donationService.createNgo(ngoData, user?.id || 'demo-user');
+      await donationService.createNgo(ngoData, user?.uid || 'demo-user');
 
       toast.success("ONG registrada correctamente");
       await fetchNgos();
@@ -209,7 +209,8 @@ export function useDonations() {
       // Persist to Firestore
       await donationService.updateProposal(donationId, {
         document_url: downloadUrl,
-        evidence_name: file.name
+        evidence_name: file.name,
+        status: 'completed'
       });
 
       toast.success("Evidencia subida correctamente");

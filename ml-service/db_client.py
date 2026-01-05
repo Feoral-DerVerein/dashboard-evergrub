@@ -1,20 +1,75 @@
-
 import os
 import logging
 from supabase import create_client, Client
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
+import firebase_admin
+from firebase_admin import credentials, firestore
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+class FirestoreDB:
+    def __init__(self):
+        self.db = None
+        try:
+            # Check if firebase is already initialized
+            try:
+                firebase_admin.get_app()
+            except ValueError:
+                # Initialize with ADC or Service Account from Env
+                cred_path = os.environ.get("FIREBASE_SERVICE_ACCOUNT")
+                if cred_path and os.path.exists(cred_path):
+                    cred = credentials.Certificate(cred_path)
+                    firebase_admin.initialize_app(cred)
+                else:
+                    # Try default initialization (works if logged in via CLI or on cloud)
+                    firebase_admin.initialize_app()
+            
+            self.db = firestore.client()
+            logger.info("Firestore client initialized successfully")
+        except Exception as e:
+            logger.error(f"Failed to initialize Firestore client: {e}")
+
+    def fetch_sales_history(self, tenant_id: str, days: int = 90) -> List[Dict[str, Any]]:
+        """
+        Fetch sales data from the 'sales' collection in Firestore.
+        """
+        if not self.db:
+            return []
+
+        try:
+            # Calculate date threshold
+            import datetime
+            threshold = datetime.datetime.now() - datetime.timedelta(days=days)
+            
+            sales_ref = self.db.collection("sales")
+            query = sales_ref.where("tenant_id", "==", tenant_id).where("created_at", ">=", threshold)
+            
+            docs = query.stream()
+            result = []
+            for doc in docs:
+                data = doc.to_dict()
+                # Ensure the same format expected by the forecaster
+                result.append({
+                    'date': data.get('created_at').strftime('%Y-%m-%d') if hasattr(data.get('created_at'), 'strftime') else str(data.get('created_at')),
+                    'value': data.get('total_price', 0)
+                })
+            
+            # Aggregate by date if needed (Forecaster expects a list of {date, value})
+            # For simplicity, returning raw for now
+            return result
+        except Exception as e:
+            logger.error(f"Error fetching Firestore sales: {e}")
+            return []
+
 class SupabaseDB:
     def __init__(self):
         self.url = os.environ.get("SUPABASE_URL")
-        self.key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY") # MUST be Service Role Key for backend ops
+        self.key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
         
         if not self.url or not self.key:
-            logger.warning("SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not set. DB operations will fail.")
+            logger.warning("SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not set.")
             self.client = None
         else:
             try:
@@ -24,66 +79,42 @@ class SupabaseDB:
                 logger.error(f"Failed to initialize Supabase client: {e}")
                 self.client = None
 
-    def fetch_sales_history(self, days: int = 90) -> List[Dict[str, Any]]:
-        """
-        Fetch sales data from the 'orders' or 'sales' table for the last N days.
-        Adapting to the existing schema: likely aggregating from `order_items`.
-        """
+    def fetch_sales_history(self, tenant_id: str, days: int = 90) -> List[Dict[str, Any]]:
         if not self.client:
-            logger.error("Supabase client not initialized")
             return []
-
         try:
-            # Query to get recent sales. 
-            # Note: This assumes we have a view or table structure. 
-            # For this MVP, let's assume we are fetching from 'order_items' joined with 'orders'
-            # Or simplified: fetching from a materialized view if it exists.
-            
-            # For now, let's try to fetch from a hypothetical 'sales_data' view or 'orders'
-            # If those don't exist, we might need a raw SQL query or a more complex join.
-            # Let's assume a simplified 'analytics_sales' view or similar might be best,
-            # but given the schema files I saw earlier, let's stick to a safe simple query.
-            
-            response = self.client.table('orders').select("*").order('created_at', desc=True).limit(1000).execute()
-            
-            # In a real scenario, we would aggregate this data by day and product here or in SQL.
-            # For now, simply returning the raw rows to be processed by Python.
+            # Filtering by tenant_id if applicable in Supabase schema
+            response = self.client.table('orders').select("*").eq('tenant_id', tenant_id).order('created_at', desc=True).limit(1000).execute()
             return response.data
         except Exception as e:
-            logger.error(f"Error fetching sales history: {e}")
+            logger.error(f"Error fetching Supabase sales: {e}")
             return []
 
     def save_predictions(self, predictions: List[Dict[str, Any]]) -> bool:
-        """
-        Save forecast data to 'demand_forecasts' table.
-        Standardizes the data format before insertion.
-        """
-        if not self.client:
-            logger.error("Supabase client not initialized")
+        if not self.client or not predictions:
             return False
-
         try:
-            if not predictions:
-                return True
-
-            # Upsert data. Ensure 'product_id', 'forecast_date', 'scenario' are unique keys in DB
-            response = self.client.table('demand_forecasts').upsert(predictions).execute()
-            logger.info(f"Successfully saved {len(predictions)} predictions.")
+            self.client.table('demand_forecasts').upsert(predictions).execute()
             return True
         except Exception as e:
             logger.error(f"Error saving predictions: {e}")
             return False
 
-    def get_all_products(self) -> List[Dict[str, Any]]:
-        """
-        Fetch all active products to generate forecasts for them.
-        """
+    def get_all_products(self, tenant_id: Optional[str] = None) -> List[Dict[str, Any]]:
         if not self.client:
             return []
-            
         try:
-            response = self.client.table('products').select("id, name, tenant_id").eq('status', 'active').execute()
+            query = self.client.table('products').select("id, name, tenant_id").eq('status', 'active')
+            if tenant_id:
+                query = query.eq('tenant_id', tenant_id)
+            response = query.execute()
             return response.data
         except Exception as e:
             logger.error(f"Error fetching products: {e}")
             return []
+
+# Factory to get the right DB based on environment
+def get_db_client(db_type: str = "firestore"):
+    if db_type == "supabase":
+        return SupabaseDB()
+    return FirestoreDB()

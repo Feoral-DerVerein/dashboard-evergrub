@@ -129,7 +129,7 @@ export function NegentropyChatPanel({ className }: NegentropyChatPanelProps) {
                     }`}
             >
                 <img
-                    src="/lovable-uploads/negentropy-icon-blue-sparkles.png"
+                    src="/negentropy-chat-logo.png"
                     alt="Negentropy AI"
                     className={`transition-all duration-700 ease-in-out object-contain ${!isChatStarted
                         ? 'h-16 opacity-100 drop-shadow-sm'
@@ -142,7 +142,7 @@ export function NegentropyChatPanel({ className }: NegentropyChatPanelProps) {
 
                 {/* Messages Area */}
                 {isChatStarted && (
-                    <ScrollArea className="flex-1 w-full p-4 max-h-[400px] overflow-y-auto" ref={scrollAreaRef}>
+                    <ScrollArea className="flex-1 w-full p-4 overflow-y-auto" ref={scrollAreaRef}>
                         <div className="space-y-6 pb-4">
                             {messages.map((message, index) => (
                                 <div
@@ -159,7 +159,7 @@ export function NegentropyChatPanel({ className }: NegentropyChatPanelProps) {
                                             <User className="h-4 w-4 text-gray-700" />
                                         ) : (
                                             <img
-                                                src="/lovable-uploads/negentropy-icon-blue-sparkles.png"
+                                                src="/negentropy-chat-logo.png"
                                                 alt="AI"
                                                 className="h-5 w-auto object-contain"
                                             />
@@ -222,7 +222,7 @@ export function NegentropyChatPanel({ className }: NegentropyChatPanelProps) {
 
                 {/* Input Area */}
                 <div className={`w-full max-w-3xl px-4 ${isChatStarted ? 'mb-4' : 'mb-0'}`}>
-                    <div className="relative flex items-center bg-white rounded-full shadow-lg border border-gray-100 p-2 transition-shadow hover:shadow-xl focus-within:shadow-xl focus-within:border-gray-200">
+                    <div className="relative flex items-center bg-gray-100 rounded-full p-2 transition-all">
 
                         <input
                             type="file"

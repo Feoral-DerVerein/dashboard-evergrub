@@ -8,7 +8,10 @@ import { pricingEngineService, PricingRule } from '@/services/pricingEngineServi
 import { Play, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { useAuth } from '@/context/AuthContext';
+
 const ExpirationAutomationCard = () => {
+  const { user } = useAuth();
   const [rules, setRules] = useState<PricingRule[]>([]);
   const [isRunning, setIsRunning] = useState(false);
   const [lastRun, setLastRun] = useState<{ updated: number; products: string[] } | null>(null);
@@ -21,12 +24,13 @@ const ExpirationAutomationCard = () => {
   ];
 
   useEffect(() => {
-    loadRules();
-  }, []);
+    if (user) loadRules();
+  }, [user]);
 
   const loadRules = async () => {
+    if (!user) return;
     try {
-      const allRules = await pricingEngineService.getPricingRules();
+      const allRules = await pricingEngineService.getPricingRules(user.uid);
       const expirationRules = allRules.filter(r => r.rule_type === 'expiration');
       setRules(expirationRules);
     } catch (error) {
@@ -65,6 +69,7 @@ const ExpirationAutomationCard = () => {
   };
 
   const initializeRules = async () => {
+    if (!user) return;
     try {
       for (const rule of defaultRules) {
         await createRuleIfNotExists(rule);
@@ -78,9 +83,10 @@ const ExpirationAutomationCard = () => {
   };
 
   const runAutomation = async () => {
+    if (!user) return;
     setIsRunning(true);
     try {
-      const result = await pricingEngineService.checkExpirationPricing();
+      const result = await pricingEngineService.checkExpirationPricing(user.uid);
       setLastRun(result);
 
       if (result.updated > 0) {

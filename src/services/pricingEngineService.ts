@@ -62,19 +62,15 @@ export interface ProductWithPricing {
 
 class PricingEngineService {
   // ============= PRICING RULES =============
-  async getPricingRules(): Promise<PricingRule[]> {
-    // Returning mock data for demo, similar to original but could fetch from Firestore
-    // To fetch from Firestore:
-    // const q = query(collection(db, 'pricing_rules'));
-    // const snapshot = await getDocs(q);
-    // return snapshot.docs.map(d => ({id: d.id, ...d.data()})) as PricingRule[];
-
-    return [
-      { id: 'rule-1', rule_name: 'Productos con 7+ días', rule_type: 'expiration', conditions: { minDays: 7, maxDays: undefined }, discount_percentage: 0, is_active: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
-      { id: 'rule-2', rule_name: 'Productos con 4-7 días', rule_type: 'expiration', conditions: { minDays: 4, maxDays: 7 }, discount_percentage: 10, is_active: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
-      { id: 'rule-3', rule_name: 'Productos con 2-3 días', rule_type: 'expiration', conditions: { minDays: 2, maxDays: 3 }, discount_percentage: 25, is_active: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
-      { id: 'rule-4', rule_name: 'Productos con 1 día o menos', rule_type: 'expiration', conditions: { minDays: 0, maxDays: 1 }, discount_percentage: 40, is_active: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
-    ];
+  async getPricingRules(userId: string): Promise<PricingRule[]> {
+    try {
+      const q = query(collection(db, 'pricing_rules'), where('user_id', '==', userId));
+      const snapshot = await getDocs(q);
+      return snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as PricingRule[];
+    } catch (e) {
+      console.error("Error fetching rules:", e);
+      return [];
+    }
   }
 
   async createPricingRule(rule: Omit<PricingRule, 'id' | 'created_at' | 'updated_at'>): Promise<PricingRule> {
@@ -107,12 +103,15 @@ class PricingEngineService {
   }
 
   // ============= ZONE MULTIPLIERS =============
-  async getZoneMultipliers(): Promise<ZoneMultiplier[]> {
-    return [
-      { id: 'zone-1', zone_name: 'Centro Comercial', zone_code: 'ZONA-A', price_multiplier: 1.15, demand_level: 'high', created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
-      { id: 'zone-2', zone_name: 'Zona Residencial', zone_code: 'ZONA-B', price_multiplier: 1.00, demand_level: 'medium', created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
-      { id: 'zone-3', zone_name: 'Zona Industrial', zone_code: 'ZONA-C', price_multiplier: 0.90, demand_level: 'low', created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
-    ];
+  async getZoneMultipliers(userId: string): Promise<ZoneMultiplier[]> {
+    try {
+      const q = query(collection(db, 'zone_multipliers'), where('user_id', '==', userId));
+      const snapshot = await getDocs(q);
+      return snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as ZoneMultiplier[];
+    } catch (e) {
+      console.error("Error fetching zones:", e);
+      return [];
+    }
   }
 
   async createZoneMultiplier(zone: Omit<ZoneMultiplier, 'id' | 'created_at' | 'updated_at'>): Promise<ZoneMultiplier> {
@@ -140,19 +139,20 @@ class PricingEngineService {
   }
 
   // ============= PRICE HISTORY =============
-  async getPriceHistory(productId?: number | string): Promise<PriceHistory[]> {
-    // Mock data
-    const mockHistory: PriceHistory[] = [
-      { id: 'hist-1', product_id: 1, old_price: 4.50, new_price: 3.60, reason: 'Descuento automático por expiración', changed_by: 'automatic', changed_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString() },
-      { id: 'hist-2', product_id: 3, old_price: 12.00, new_price: 9.60, reason: 'Descuento automático por expiración', changed_by: 'automatic', changed_at: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString() },
-      { id: 'hist-3', product_id: 4, old_price: 3.50, new_price: 2.80, reason: 'Ajuste manual de precio', changed_by: 'manual', changed_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString() },
-      { id: 'hist-4', product_id: 2, old_price: 4.50, new_price: 5.00, reason: 'Ajuste de precio por zona', changed_by: 'automatic', changed_at: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString() },
-    ];
+  async getPriceHistory(userId: string, productId?: number | string): Promise<PriceHistory[]> {
+    try {
+      let q = query(collection(db, 'price_history'), where('user_id', '==', userId));
 
-    if (productId) {
-      return mockHistory.filter(h => String(h.product_id) === String(productId));
+      if (productId) {
+        q = query(q, where('product_id', '==', productId)); // Assuming product_id matches what's stored
+      }
+
+      const snapshot = await getDocs(q);
+      return snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as PriceHistory[];
+    } catch (e) {
+      console.error("Error fetching price history:", e);
+      return [];
     }
-    return mockHistory;
   }
 
   async createPriceHistory(history: Omit<PriceHistory, 'id' | 'changed_at'>): Promise<PriceHistory> {
@@ -170,15 +170,32 @@ class PricingEngineService {
   }
 
   // ============= PRODUCTS WITH PRICING =============
-  async getProductsWithPricing(): Promise<ProductWithPricing[]> {
-    // Return mock data for demo purposes
-    return [
-      { id: 1, name: 'Croissant de Almendra', category: 'Panadería', base_price: 4.50, current_price: 3.60, quantity: 45, expirationdate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(), location_zone: 'ZONA-A', last_price_update: new Date().toISOString(), image: '/placeholder.svg' },
-      { id: 2, name: 'Café Latte', category: 'Bebidas', base_price: 5.00, current_price: 5.00, quantity: 120, expirationdate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), location_zone: 'ZONA-B', image: '/placeholder.svg' },
-      { id: 3, name: 'Ensalada César', category: 'Comida', base_price: 12.00, current_price: 9.60, quantity: 15, expirationdate: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString(), location_zone: 'ZONA-A', last_price_update: new Date().toISOString(), image: '/placeholder.svg' },
-      { id: 4, name: 'Yogurt Natural', category: 'Lácteos', base_price: 3.50, current_price: 2.80, quantity: 35, expirationdate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(), location_zone: 'ZONA-C', image: '/placeholder.svg' },
-      { id: 5, name: 'Sandwich Vegetal', category: 'Comida', base_price: 8.00, current_price: 8.00, quantity: 22, expirationdate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(), location_zone: 'ZONA-B', image: '/placeholder.svg' },
-    ];
+  async getProductsWithPricing(userId: string): Promise<ProductWithPricing[]> {
+    try {
+      // Query products collection directly
+      const q = query(collection(db, 'products'), where('tenant_id', '==', userId));
+      const snapshot = await getDocs(q);
+
+      return snapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          name: data.product_name || data.name,
+          category: data.category || 'Uncategorized',
+          base_price: Number(data.price || 0),
+          current_price: Number(data.current_price || data.price || 0),
+          cost: Number(data.cost || 0),
+          quantity: Number(data.stock_quantity || data.quantity || 0),
+          expirationdate: data.expiration_date || data.expiryDate || '',
+          location_zone: data.location_zone,
+          last_price_update: data.last_price_update,
+          image: data.image_url || '/placeholder.svg'
+        } as ProductWithPricing;
+      });
+    } catch (e) {
+      console.error("Error fetching products:", e);
+      return [];
+    }
   }
 
   async updateProductPrice(
@@ -222,9 +239,10 @@ class PricingEngineService {
   }
 
   // ============= AUTOMATION FUNCTIONS =============
-  async checkExpirationPricing(): Promise<{ updated: number; products: string[] }> {
-    const products = await this.getProductsWithPricing();
-    const rules = await this.getPricingRules();
+  // ============= AUTOMATION FUNCTIONS =============
+  async checkExpirationPricing(userId: string): Promise<{ updated: number; products: string[] }> {
+    const products = await this.getProductsWithPricing(userId);
+    const rules = await this.getPricingRules(userId);
     const expirationRules = rules.filter(r => r.is_active && r.rule_type === 'expiration');
 
     if (expirationRules.length === 0) {
@@ -277,8 +295,8 @@ class PricingEngineService {
     return { updated: updatedCount, products: updatedProducts };
   }
 
-  async applyZonePricing(zoneCode: string, newMultiplier: number): Promise<{ updated: number; products: string[] }> {
-    const products = await this.getProductsWithPricing();
+  async applyZonePricing(userId: string, zoneCode: string, newMultiplier: number): Promise<{ updated: number; products: string[] }> {
+    const products = await this.getProductsWithPricing(userId);
     const zoneProducts = products.filter(p => p.location_zone === zoneCode);
 
     let updatedCount = 0;
@@ -307,8 +325,8 @@ class PricingEngineService {
   }
 
   // ============= REALTIME SUBSCRIPTION =============
-  setupRealtimeSubscription(onPriceChange: (payload: any) => void) {
-    const q = query(collection(db, 'products'));
+  setupRealtimeSubscription(userId: string, onPriceChange: (payload: any) => void) {
+    const q = query(collection(db, 'products'), where('tenant_id', '==', userId));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       snapshot.docChanges().forEach((change) => {
         if (change.type === 'modified') {

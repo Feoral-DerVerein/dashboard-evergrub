@@ -59,12 +59,13 @@ export class DonationService implements IDonationService {
             const q = query(
                 collection(db, "donations"),
                 where("tenant_id", "==", userId),
-                where("status", "in", ["pending", "scheduled"]),
-                orderBy("created_at", "desc")
+                where("status", "in", ["pending", "scheduled"])
             );
 
             const querySnapshot = await getDocs(q);
-            return querySnapshot.docs.map(this.mapDoc);
+            return querySnapshot.docs
+                .map((doc) => this.mapDoc(doc))
+                .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
         } catch (error) {
             console.error("Error getting pending proposals:", error);
             return [];
@@ -76,12 +77,13 @@ export class DonationService implements IDonationService {
             const q = query(
                 collection(db, "donations"),
                 where("tenant_id", "==", userId),
-                where("status", "in", ["completed", "picked_up", "rejected"]),
-                orderBy("created_at", "desc")
+                where("status", "in", ["completed", "picked_up", "rejected"])
             );
 
             const querySnapshot = await getDocs(q);
-            return querySnapshot.docs.map(this.mapDoc);
+            return querySnapshot.docs
+                .map((doc) => this.mapDoc(doc))
+                .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
         } catch (error) {
             console.error("Error getting history:", error);
             return [];
@@ -94,15 +96,19 @@ export class DonationService implements IDonationService {
 
     async getNgos(userId: string): Promise<any[]> {
         try {
-            // Ideally we fetch from 'ngos' collection. 
-            // For now, if empty, we return mocks but structured as if fetched.
-            // In a real scenario, you would have a separate 'ngos' management section.
-
-            const q = query(collection(db, "ngos"));
+            // Fetch NGOs for this tenant
+            const q = query(
+                collection(db, "ngos"),
+                where("tenant_id", "==", userId),
+                where("status", "==", "active")
+            );
             const querySnapshot = await getDocs(q);
 
+            // If empty, we can return defaults or empty list.
+            // For migration, let's seed defaults WITH tenant_id if empty to avoid confusion?
+            // Or just return defaults as memory-only if DB is empty.
+            // Let's return defaults but mapped so UI works, without Saving them yet.
             if (querySnapshot.empty) {
-                // Return default NGOs so the UI isn't empty on first load
                 return [
                     { id: 'ngo-1', name: 'Banco de Alimentos', status: 'active', contact_email: 'contact@banco.org' },
                     { id: 'ngo-2', name: 'Caritas', status: 'active', contact_email: 'info@caritas.org' },
@@ -122,21 +128,50 @@ export class DonationService implements IDonationService {
     }
 
     async getCandidates(userId: string): Promise<any[]> {
-        // This simulates "Inventory" which might come from an ERP integration.
-        // Keeping it mocked for now as requested to prioritize Documents/Compliance.
-        return new Promise((resolve) => {
-            resolve([
-                { id: 101, product_id: 101, name: 'Leche Desnatada', quantity_available: 50, expiration_date: new Date(Date.now() + 86400000).toISOString() },
-                { id: 102, product_id: 102, name: 'Pan Molde', quantity_available: 20, expiration_date: new Date(Date.now() + 172800000).toISOString() },
-                { id: 103, product_id: 103, name: 'Tomates Canarios', quantity_available: 15, expiration_date: new Date(Date.now() + 43200000).toISOString() },
-            ]);
-        });
+        try {
+            console.log("🔍 Fetching real donation candidates for user:", userId);
+
+            // Fetch products where quantity > 0 and expiration_date is soon (or just products for now)
+            const q = query(
+                collection(db, "products"),
+                where("tenant_id", "==", userId),
+                where("status", "==", "active")
+            );
+
+            const querySnapshot = await getDocs(q);
+            const products = querySnapshot.docs.map(doc => ({
+                id: doc.id,
+                ...doc.data()
+            }));
+
+            // Filter for items expiring in the next 7 days or low quantity
+            const now = new Date();
+            const nextWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+            return products
+                .filter((p: any) => {
+                    const expDate = p.expiration_date ? new Date(p.expiration_date) : null;
+                    return (expDate && expDate <= nextWeek) || (p.quantity > 0 && p.quantity < 20);
+                })
+                .map((p: any) => ({
+                    id: p.id,
+                    product_id: p.id,
+                    name: p.name,
+                    quantity_available: p.quantity,
+                    expiration_date: p.expiration_date
+                }));
+
+        } catch (error) {
+            console.error("Error fetching candidates:", error);
+            return [];
+        }
     }
 
     async createNgo(data: any, userId: string): Promise<boolean> {
         try {
             await addDoc(collection(db, "ngos"), {
                 ...data,
+                tenant_id: userId,
                 created_at: new Date().toISOString(),
                 status: 'active'
             });

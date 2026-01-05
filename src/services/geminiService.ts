@@ -96,13 +96,18 @@ export const geminiService = {
 
             // Basic RAG
             if (lowerMsg.includes('dashboard') || lowerMsg.includes('sales') || lowerMsg.includes('ventas')) {
-                const analytics = await dashboardAnalyticsService.fetchDashboardAnalytics();
+                const analytics = await dashboardAnalyticsService.fetchDashboardAnalytics(userId || 'demo-user');
                 context += `\n[System Data: Total Sales $${analytics.totalSales}, Transactions: ${analytics.totalTransactions}, Top: ${analytics.topSellingProduct}]`;
             }
 
             // Products RAG + GenUI Trigger
             if (lowerMsg.includes('producto') || lowerMsg.includes('product') || lowerMsg.includes('stock')) {
-                context += `\n[System Data: Available Products: Organic Avocados (ID: prod_1), Sourdough Bread (ID: prod_2). If user asks for details of a specific product, reply with the details AND append the token [SHOW_PRODUCT: <id>] at the end.]`;
+                const productsQuery = query(collection(db, 'products'), where('tenant_id', '==', userId || 'demo-user'), limit(10));
+                const productsSnapshot = await getDocs(productsQuery);
+                const products = productsSnapshot.docs.map(d => ({ id: d.id, name: d.data().name }));
+                const productList = products.map(p => `${p.name} (ID: ${p.id})`).join(', ');
+
+                context += `\n[System Data: Available Products: ${productList || 'Ninguno encontrado'}. If user asks for details of a specific product, reply with the details AND append the token [SHOW_PRODUCT: <id>] at the end.]`;
             }
 
             if (lowerMsg.includes('discount') || lowerMsg.includes('descuento')) {
@@ -135,23 +140,22 @@ export const geminiService = {
                 const productId = productMatch[1];
                 const cleanText = responseText.replace(productMatch[0], '').trim();
 
-                const productData = {
-                    id: productId,
-                    name: productId === 'prod_1' ? 'Organic Avocados' : 'Sourdough Bread',
-                    price: productId === 'prod_1' ? 4.99 : 3.50,
-                    stock: productId === 'prod_1' ? 15 : 8,
-                    expiryDate: new Date(Date.now() + 86400000 * 2).toISOString(),
-                    discount: 30,
-                    imageUrl: "https://images.unsplash.com/photo-1590004987778-bece5c9adab6?q=80&w=260"
-                };
+                const productDoc = await getDoc(doc(db, "products", productId));
+                const productData = productDoc.exists() ? {
+                    id: productDoc.id,
+                    ...productDoc.data(),
+                    imageUrl: (productDoc.data() as any).imageUrl || "https://images.unsplash.com/photo-1590004987778-bece5c9adab6?q=80&w=260"
+                } : null;
 
-                return {
-                    text: cleanText,
-                    component: {
-                        type: 'product_card',
-                        data: productData
-                    }
-                };
+                if (productData) {
+                    return {
+                        text: cleanText,
+                        component: {
+                            type: 'product_card',
+                            data: productData
+                        }
+                    };
+                }
             }
 
             if (actionMatch) {

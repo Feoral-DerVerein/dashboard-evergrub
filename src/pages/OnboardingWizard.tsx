@@ -21,10 +21,10 @@ const OnboardingWizard = () => {
     // Load existing onboarding state
     useEffect(() => {
         const loadOnboardingStatus = async () => {
-            if (!user?.id) return;
+            if (!user?.uid) return;
 
             try {
-                const status = await onboardingService.getOnboardingStatus(user.id);
+                const status = await onboardingService.getOnboardingStatus(user.uid);
 
                 if (status.completed) {
                     // Already completed, ensure context is synced then redirect
@@ -44,17 +44,17 @@ const OnboardingWizard = () => {
         };
 
         loadOnboardingStatus();
-    }, [user?.id, navigate]);
+    }, [user?.uid, navigate]);
 
     const handleStepComplete = async (stepData: Partial<OnboardingData>) => {
-        if (!user?.id) return;
+        if (!user?.uid) return;
 
         const newData = { ...onboardingData, ...stepData };
         setOnboardingData(newData);
 
         try {
             if (currentStep < TOTAL_STEPS - 1) {
-                await onboardingService.saveStepData(user.id, currentStep + 1, newData);
+                await onboardingService.saveStepData(user.uid, currentStep + 1, newData);
                 setCurrentStep((prev) => prev + 1);
             }
         } catch (error) {
@@ -67,10 +67,10 @@ const OnboardingWizard = () => {
     };
 
     const handleSkipOnboarding = async () => {
-        if (!user?.id) return;
+        if (!user?.uid) return;
 
         try {
-            await onboardingService.skipOnboarding(user.id);
+            await onboardingService.skipOnboarding(user.uid);
             navigate("/dashboard", { replace: true });
         } catch (error) {
             console.error("Error skipping onboarding:", error);
@@ -79,10 +79,10 @@ const OnboardingWizard = () => {
 
 
     const handleComplete = async () => {
-        if (!user?.id) return;
+        if (!user?.uid) return;
 
         try {
-            await onboardingService.completeOnboarding(user.id, onboardingData);
+            await onboardingService.completeOnboarding(user.uid, onboardingData);
             await refreshProfile(); // Force refresh to update context state
             navigate("/dashboard", { replace: true });
         } catch (error) {

@@ -8,8 +8,11 @@ export const testSquareConnection = async (
   credentials: SquareCredentials
 ): Promise<{ success: boolean; locationName?: string; error?: string }> => {
   try {
+    // Use local proxy in development to bypass CORS, or direct URL in production if using a backend
+    const baseUrl = import.meta.env.DEV ? '/square-api' : 'https://connect.squareup.com';
+
     const response = await fetch(
-      `https://connect.squareup.com/v2/locations/${credentials.location_id}`,
+      `${baseUrl}/v2/locations/${credentials.location_id}`,
       {
         method: 'GET',
         headers: {
@@ -50,7 +53,8 @@ export const squareService = {
     error?: string;
   }> => {
     try {
-      const response = await fetch('https://connect.squareup.com/v2/catalog/list?types=ITEM', {
+      const baseUrl = import.meta.env.DEV ? '/square-api' : 'https://connect.squareup.com';
+      const response = await fetch(`${baseUrl}/v2/catalog/list?types=ITEM`, {
         headers: {
           'Square-Version': '2024-12-18',
           'Authorization': `Bearer ${credentials.access_token}`,
@@ -74,6 +78,66 @@ export const squareService = {
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Failed to fetch Square products',
+      };
+    }
+  },
+  getOrders: async (credentials: SquareCredentials): Promise<{
+    success: boolean;
+    orders?: any[];
+    error?: string;
+  }> => {
+    try {
+      const baseUrl = import.meta.env.DEV ? '/square-api' : 'https://connect.squareup.com';
+      // Search orders in the last 30 days is better for dashboard
+      const endAt = new Date().toISOString();
+      const startAt = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+
+      const response = await fetch(`${baseUrl}/v2/orders/search`, {
+        method: 'POST',
+        headers: {
+          'Square-Version': '2024-12-18',
+          'Authorization': `Bearer ${credentials.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          location_ids: [credentials.location_id],
+          query: {
+            filter: {
+              date_time_filter: {
+                closed_at: {
+                  start_at: startAt,
+                  end_at: endAt
+                }
+              },
+              state_filter: {
+                states: ["COMPLETED"]
+              }
+            },
+            sort: {
+              sort_field: "CLOSED_AT",
+              sort_order: "DESC"
+            }
+          }
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        return {
+          success: false,
+          error: errorData.errors?.[0]?.detail || `HTTP ${response.status}: ${response.statusText}`,
+        };
+      }
+
+      const data = await response.json();
+      return {
+        success: true,
+        orders: data.orders || [],
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch Square orders',
       };
     }
   }

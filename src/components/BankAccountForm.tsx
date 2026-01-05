@@ -51,8 +51,8 @@ export const BankAccountForm = () => {
     
     setLoading(true);
     try {
-      console.log("Loading payment details for user:", user.id);
-      const storeProfile = await storeProfileService.getStoreProfile(user.id);
+      console.log("Loading payment details for user:", user.uid);
+      const storeProfile = await storeProfileService.getStoreProfile(user.uid);
       
       console.log("Store profile loaded:", storeProfile);
       
@@ -156,14 +156,14 @@ export const BankAccountForm = () => {
       console.log("Starting to save payment details...");
       
       // Get existing profile or create minimal one
-      let storeProfile = await storeProfileService.getStoreProfile(user.id);
+      let storeProfile = await storeProfileService.getStoreProfile(user.uid);
       
       console.log("Retrieved store profile:", storeProfile);
       
       if (!storeProfile) {
         // Create a basic profile with payment details
         storeProfile = {
-          userId: user.id,
+          userId: user.uid,
           name: "",
           description: "",
           location: "",
@@ -234,7 +234,7 @@ export const BankAccountForm = () => {
     
     try {
       // Get existing profile
-      let storeProfile = await storeProfileService.getStoreProfile(user.id);
+      let storeProfile = await storeProfileService.getStoreProfile(user.uid);
       
       if (storeProfile) {
         // Reset payment details

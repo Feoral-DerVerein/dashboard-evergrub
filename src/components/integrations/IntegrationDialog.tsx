@@ -5,15 +5,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { db } from "@/lib/firebase";
-import { doc, setDoc, getDoc } from "firebase/firestore";
+import { doc, setDoc, getDoc, collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { useAuth } from "@/context/AuthContext";
-import { Loader2, ShieldCheck, Info } from "lucide-react";
+import { Loader2, ShieldCheck, Info, RefreshCw } from "lucide-react";
 
 import { toastService } from "@/services/toastService";
 import { lightspeedService } from "@/services/lightspeedService";
 import { shopifyService } from "@/services/shopifyService";
 import { testSquareConnection } from "@/services/squareService";
 import deliverectService from "@/services/deliverectService";
+import { syncManager } from "@/services/syncManager";
 
 export type IntegrationType = 'pos' | 'erp' | 'delivery' | 'foodbank';
 
@@ -352,7 +353,7 @@ export const IntegrationDialog = ({ id, open, onOpenChange, onSuccess }: Integra
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[450px]">
+            <DialogContent className="sm:max-w-[600px]">
                 <DialogHeader>
                     <div className="flex items-center gap-3 mb-2">
                         {config.logoUrl ? (
@@ -399,16 +400,55 @@ export const IntegrationDialog = ({ id, open, onOpenChange, onSuccess }: Integra
                 </form>
 
                 <DialogFooter className="flex-col sm:flex-row gap-2">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={handleTest}
-                        disabled={testing || loading}
-                        className="w-full sm:w-auto"
-                    >
-                        {testing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                        Probar Conexión
-                    </Button>
+                    <div className="flex gap-2 w-full sm:w-auto">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={handleTest}
+                            disabled={testing || loading}
+                            className="flex-1 sm:flex-none"
+                        >
+                            {testing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                            Probar Conexión
+                        </Button>
+                        {id === 'square' && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={async () => {
+                                    if (!user) return;
+                                    setLoading(true);
+                                    try {
+                                        toast.info("Iniciando sincronización completa...");
+
+                                        // Use unified sync manager to pull both products and orders
+                                        const success = await syncManager.syncPlatform(user.uid, 'square', {
+                                            application_id: credentials.application_id,
+                                            access_token: credentials.access_token,
+                                            location_id: credentials.location_id,
+                                            location_nick: credentials.location_nick
+                                        });
+
+                                        if (success) {
+                                            toast.success("Sincronización de catálogo y ventas completada");
+                                            onSuccess?.();
+                                        } else {
+                                            toast.error("La sincronización falló. Revisa la consola para más detalles.");
+                                        }
+                                    } catch (e: any) {
+                                        toast.error(e.message || "Error de sincronización");
+                                    } finally {
+                                        setLoading(false);
+                                    }
+                                }}
+                                disabled={loading || testing}
+                                className="flex-1 sm:flex-none"
+                            >
+                                <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+                                Sincronizar
+                            </Button>
+                        )}
+                    </div>
                     <div className="flex gap-2 w-full sm:w-auto">
                         <Button
                             type="button"

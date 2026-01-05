@@ -108,7 +108,7 @@ export default function BulkImportProductsDialog({ open, onOpenChange, onImporte
       quantity,
       expirationDate,
       image,
-      userId: user.id,
+      userId: user.uid,
       barcode,
     };
     return product;
@@ -178,7 +178,7 @@ export default function BulkImportProductsDialog({ open, onOpenChange, onImporte
           if (!imageToUse || imageToUse === '/placeholder.svg') {
             const suggested = await productImageSuggestService.suggestImage(p.barcode, p.name);
             if (suggested && user?.id) {
-              const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
+              const path = `${user.uid}/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
               try {
                 imageToUse = await productImageService.uploadImageFromUrl(suggested, path);
               } catch (e) {

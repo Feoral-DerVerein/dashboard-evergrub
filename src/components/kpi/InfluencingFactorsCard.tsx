@@ -83,21 +83,21 @@ const InfluencingFactorsCard = ({ data, isLoading }: InfluencingFactorsCardProps
             <div className="flex items-start gap-3 mb-2">
               {getFactorIcon(factor.factor)}
               <div className="flex-1">
-                <div className="font-medium text-foreground mb-1">{factor.factor}</div>
-                <div className="text-sm text-muted-foreground mb-2">{factor.description}</div>
+                <div className="font-medium text-foreground mb-1">{t(factor.factorCode, factor.factor)}</div>
+                <div className="text-sm text-muted-foreground mb-2">{t(factor.descriptionCode, factor.description)}</div>
                 <div className={`text-sm font-medium ${getImpactColor(factor.impact)}`}>
-                  {factor.impact.toLowerCase().includes('positivo') || factor.impact.toLowerCase().includes('positive') ? (
+                  {factor.impactCode === 'positive' ? (
                     <div className="flex items-center gap-1">
                       <TrendingUp className="w-4 h-4" />
-                      <span>{factor.impact}</span>
+                      <span>{t(`impact.${factor.impactCode}`, factor.impact)}</span>
                     </div>
-                  ) : factor.impact.toLowerCase().includes('negativo') || factor.impact.toLowerCase().includes('negative') ? (
+                  ) : factor.impactCode === 'negative' ? (
                     <div className="flex items-center gap-1">
                       <TrendingDown className="w-4 h-4" />
-                      <span>{factor.impact}</span>
+                      <span>{t(`impact.${factor.impactCode}`, factor.impact)}</span>
                     </div>
                   ) : (
-                    <span>{factor.impact}</span>
+                    <span>{t(`impact.${factor.impactCode}`, factor.impact)}</span>
                   )}
                 </div>
               </div>

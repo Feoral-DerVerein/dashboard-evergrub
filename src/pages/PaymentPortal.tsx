@@ -74,7 +74,7 @@ const PaymentPortal = () => {
     if (!user?.id) return;
     
     try {
-      const storeProfile = await storeProfileService.getStoreProfile(user.id);
+      const storeProfile = await storeProfileService.getStoreProfile(user.uid);
       
       if (storeProfile && storeProfile.paymentDetails) {
         // If the profile has payment details, load them
@@ -213,12 +213,12 @@ const PaymentPortal = () => {
     
     try {
       // Get current profile or create a new one
-      let storeProfile = await storeProfileService.getStoreProfile(user.id);
+      let storeProfile = await storeProfileService.getStoreProfile(user.uid);
       
       if (!storeProfile) {
         // Create a basic profile with payment details
         storeProfile = {
-          userId: user.id,
+          userId: user.uid,
           name: "",
           description: "",
           location: "",

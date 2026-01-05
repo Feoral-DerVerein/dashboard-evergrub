@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { Camera, MapPin, Clock, Phone, Mail, Facebook, Instagram, Plus, X, Loader2, Save, Building, CreditCard, Globe, Trash2, CheckCircle2 } from "lucide-react";
+import { Camera, MapPin, Clock, Phone, Mail, Facebook, Instagram, Plus, X, Loader2, Save, Building, CreditCard, Globe, Trash2, CheckCircle2, ArrowLeft } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -17,24 +17,34 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-type BusinessHourRowProps = {
-  day: string;
-  open: string;
-  close: string;
-  onOpenChange: (value: string) => void;
-  onCloseChange: (value: string) => void;
+const dayNamesMap: Record<string, string> = {
+  "Monday": "Lunes",
+  "Tuesday": "Martes",
+  "Wednesday": "Miércoles",
+  "Thursday": "Jueves",
+  "Friday": "Viernes",
+  "Saturday": "Sábado",
+  "Sunday": "Domingo",
+  "Lunes": "Lunes",
+  "Martes": "Martes",
+  "Miércoles": "Miércoles",
+  "Jueves": "Jueves",
+  "Viernes": "Viernes",
+  "Sábado": "Sábado",
+  "Domingo": "Domingo"
 };
+
 const BusinessHourRow = ({
   day,
   open,
   close,
   onOpenChange,
   onCloseChange
-}: BusinessHourRowProps) => <div className="flex items-center gap-4 mb-4">
-    <span className="w-24 text-sm text-gray-600">{day}</span>
-    <Input type="time" value={open} onChange={e => onOpenChange(e.target.value)} className="w-24" />
-    <span className="text-gray-400">-</span>
-    <Input type="time" value={close} onChange={e => onCloseChange(e.target.value)} className="w-24" />
+}: BusinessHourRowProps) => <div className="grid grid-cols-[100px_1fr_auto_1fr] items-center gap-3 mb-3">
+    <span className="text-sm text-gray-600 font-medium">{dayNamesMap[day] || day}</span>
+    <Input type="time" value={open} onChange={e => onOpenChange(e.target.value)} className="w-full border-gray-200" />
+    <span className="text-gray-400 px-1">-</span>
+    <Input type="time" value={close} onChange={e => onCloseChange(e.target.value)} className="w-full border-gray-200" />
   </div>;
 const ServiceTag = ({
   name,
@@ -59,16 +69,15 @@ const Profile = () => {
   const [saving, setSaving] = useState<boolean>(false);
   const [deleting, setDeleting] = useState<boolean>(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
-  const [uploadingCover, setUploadingCover] = useState(false);
   const [showAddCategoryDialog, setShowAddCategoryDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showSuccessCard, setShowSuccessCard] = useState(false);
   const [newCategory, setNewCategory] = useState("");
-  const [activeTab, setActiveTab] = useState<'profile' | 'payment'>('profile');
-  
+  const [activeTab, setActiveTab] = useState<'profile' | 'payment' | 'compliance'>('profile');
+
   // Store profile data
   const [profile, setProfile] = useState<StoreProfile>({
-    userId: user?.id || '',
+    userId: user.uid,
     name: '',
     description: '',
     location: '',
@@ -80,23 +89,23 @@ const Profile = () => {
     coverUrl: '',
     categories: [],
     businessHours: [{
-      day: "Monday",
+      day: "Lunes",
       open: "09:00",
       close: "18:00"
     }, {
-      day: "Tuesday",
+      day: "Martes",
       open: "09:00",
       close: "18:00"
     }, {
-      day: "Wednesday",
+      day: "Miércoles",
       open: "09:00",
       close: "18:00"
     }, {
-      day: "Thursday",
+      day: "Jueves",
       open: "09:00",
       close: "18:00"
     }, {
-      day: "Friday",
+      day: "Viernes",
       open: "09:00",
       close: "18:00"
     }],
@@ -108,18 +117,36 @@ const Profile = () => {
       paymentMethod: "bank",
       paypalEmail: "",
       currency: "USD"
+    },
+    compliance: {
+      legalName: "",
+      cif: "",
+      entityType: "SL",
+      fiscalAddress: "",
+      city: "",
+      country: "España",
+      representativeName: "",
+      representativeCargo: "Administrador",
+      representativeNif: "",
+      fiscalRegime: "General",
+      valuationMethod: "Valor contable / Coste de adquisición",
+      isGratuitous: true,
+      defaultCategory: "Alimentación",
+      defaultSanitaryState: "Apto para consumo humano",
+      defaultUnit: "kg",
+      defaultWeight: 0
     }
   });
 
   // Load profile on start
   useEffect(() => {
     const fetchProfile = async () => {
-      if (!user?.id) {
+      if (!user?.uid) {
         setLoading(false);
         return;
       }
       try {
-        const data = await storeProfileService.getStoreProfile(user.id);
+        const data = await storeProfileService.getStoreProfile(user.uid);
         if (data) {
           setProfile(data);
         }
@@ -173,6 +200,17 @@ const Profile = () => {
       paymentDetails: {
         ...profile.paymentDetails!,
         [name]: value
+      }
+    });
+  };
+
+  // Handle changes in compliance fields
+  const handleComplianceInputChange = (field: string, value: any) => {
+    setProfile({
+      ...profile,
+      compliance: {
+        ...profile.compliance!,
+        [field]: value
       }
     });
   };
@@ -233,36 +271,9 @@ const Profile = () => {
       setUploadingLogo(false);
     }
   };
-  const handleCoverUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (!files || files.length === 0) return;
-    const file = files[0];
-    setUploadingCover(true);
-    try {
-      const url = await profileImageService.uploadProfileImage(file, 'cover');
-      if (url) {
-        setProfile({
-          ...profile,
-          coverUrl: url
-        });
-        toast({
-          title: "Success",
-          description: "Cover image updated successfully"
-        });
-      }
-    } catch (error) {
-      console.error("Error uploading cover image:", error);
-      toast({
-        title: "Error",
-        description: "Could not upload cover image",
-        variant: "destructive"
-      });
-    } finally {
-      setUploadingCover(false);
-    }
-  };
+
   const handleSaveProfile = async () => {
-    if (!user?.id) {
+    if (!user?.uid) {
       toast({
         title: "Error",
         description: "You must be logged in to save your profile",
@@ -275,17 +286,17 @@ const Profile = () => {
       // Save the profile
       const result = await storeProfileService.saveStoreProfile({
         ...profile,
-        userId: user.id
+        userId: user.uid
       });
       if (result) {
         toast({
           title: "Success",
           description: "Changes saved successfully"
         });
-        
+
         // Show success card
         setShowSuccessCard(true);
-        
+
         // Auto hide after 5 seconds
         setTimeout(() => {
           setShowSuccessCard(false);
@@ -305,7 +316,7 @@ const Profile = () => {
     }
   };
   const handleDeletePaymentDetails = async () => {
-    if (!user?.id) {
+    if (!user?.uid) {
       toast({
         title: "Error",
         description: "You must be logged in to delete payment details",
@@ -318,7 +329,7 @@ const Profile = () => {
       // Make a copy of the profile without the payment details
       const updatedProfile = {
         ...profile,
-        userId: user.id,
+        userId: user.uid,
         paymentDetails: {
           bankName: "",
           accountNumber: "",
@@ -355,89 +366,88 @@ const Profile = () => {
   };
   if (loading) {
     return <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <Loader2 className="w-8 h-8 text-primary animate-spin" />
-        <span className="ml-2">Loading profile...</span>
-      </div>;
+      <Loader2 className="w-8 h-8 text-primary animate-spin" />
+      <span className="ml-2">Loading profile...</span>
+    </div>;
   }
-  return <div className="min-h-screen bg-gray-50 pb-20">
-      <div className="max-w-md mx-auto bg-white min-h-screen">
-        <header className="px-6 py-4 border-b sticky top-0 bg-white z-10 flex items-center justify-between">
-          <h1 className="text-xl font-semibold">Store Profile</h1>
-        </header>
-
-        <div className="flex border-b">
-          <button className={`flex-1 py-3 text-center ${activeTab === 'profile' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-500'}`} onClick={() => setActiveTab('profile')}>
-            Store Profile
-          </button>
-          <button className={`flex-1 py-3 text-center ${activeTab === 'payment' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-500'}`} onClick={() => setActiveTab('payment')}>Payment </button>
+  return <div className="min-h-screen bg-gray-50 pb-20 md:pb-0 md:flex md:items-start md:justify-center md:pt-8">
+    <div className="max-w-md md:max-w-6xl mx-auto bg-white min-h-screen md:min-h-0 md:rounded-xl md:shadow-sm md:mb-8 w-full overflow-hidden">
+      <header className="px-6 py-4 border-b sticky top-0 bg-white z-10 flex items-center justify-between md:rounded-t-xl">
+        <div className="flex items-center">
+          <Link to="/dashboard" className="mr-3 text-gray-500 hover:text-gray-700">
+            <ArrowLeft className="h-5 w-5" />
+          </Link>
+          <h1 className="text-xl font-semibold">Perfil de la Tienda</h1>
         </div>
+      </header>
 
-        {activeTab === 'profile' ? <main className="p-6 space-y-6">
-            <div className="flex flex-col items-center gap-2">
-              <div className="relative">
-                <Avatar className="w-24 h-24">
-                  <AvatarImage src={profile.logoUrl || "/lovable-uploads/c3d68019-76c1-4a73-baa5-34a0faf8881c.png"} />
-                  <AvatarFallback>
-                    <Camera className="w-8 h-8 text-gray-400" />
-                  </AvatarFallback>
-                </Avatar>
+      <div className="flex border-b bg-gray-50/50">
+        <button className={`flex-1 py-3 text-center transition-all ${activeTab === 'profile' ? 'bg-white border-b-2 border-blue-600 text-blue-600 font-medium' : 'text-gray-500 hover:text-gray-700'}`} onClick={() => setActiveTab('profile')}>
+          Perfil de Tienda
+        </button>
+        <button className={`flex-1 py-3 text-center transition-all ${activeTab === 'payment' ? 'bg-white border-b-2 border-blue-600 text-blue-600 font-medium' : 'text-gray-500 hover:text-gray-700'}`} onClick={() => setActiveTab('payment')}>Cobros</button>
+        <button className={`flex-1 py-3 text-center transition-all ${activeTab === 'compliance' ? 'bg-white border-b-2 border-blue-600 text-blue-600 font-medium' : 'text-gray-500 hover:text-gray-700'}`} onClick={() => setActiveTab('compliance')}>
+          Cumplimiento
+        </button>
+      </div>
+
+      {activeTab === 'profile' ? <main className="p-6 space-y-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="md:col-span-1 space-y-6">
+            <div className="flex flex-col items-center gap-4 p-6 bg-gray-50 rounded-xl border border-dashed">
+              <div className="relative group">
+                {profile.logoUrl ? <img src={profile.logoUrl} alt="Logo" className="w-24 h-24 rounded-full object-cover border-4 border-white shadow-md" /> : <div className="w-24 h-24 rounded-full bg-blue-100 flex items-center justify-center border-4 border-white shadow-md">
+                  <Camera className="w-8 h-8 text-blue-600" />
+                </div>}
                 <label htmlFor="logo-upload" className="absolute bottom-0 right-0 cursor-pointer">
-                  <div className={`rounded-full bg-blue-600 hover:bg-blue-700 w-8 h-8 flex items-center justify-center ${uploadingLogo ? 'opacity-70' : ''}`}>
-                    {uploadingLogo ? <Loader2 className="h-4 w-4 text-white animate-spin" /> : <Plus className="h-4 w-4 text-white" />}
+                  <div className={`rounded-full bg-blue-600 hover:bg-blue-700 p-1.5 shadow-lg border-2 border-white ${uploadingLogo ? 'opacity-70' : ''}`}>
+                    {uploadingLogo ? <Loader2 className="h-3 w-3 text-white animate-spin" /> : <Plus className="h-3 w-3 text-white" />}
                   </div>
                   <input id="logo-upload" type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} disabled={uploadingLogo} />
                 </label>
               </div>
-              <span className="text-sm text-gray-600">Upload Store Logo</span>
+              <div className="text-center">
+                <h3 className="font-semibold text-gray-900">{profile.name || "Tu Tienda"}</h3>
+                <p className="text-xs text-gray-500 mt-1">Logo oficial de la empresa</p>
+              </div>
             </div>
 
-            <div className="relative h-40 bg-gray-100 rounded-lg flex items-center justify-center group overflow-hidden">
-              {profile.coverUrl ? <img src={profile.coverUrl} alt="Cover" className="w-full h-full object-cover" /> : <div className="flex flex-col items-center text-gray-400 group-hover:text-gray-600">
-                  <Camera className="w-8 h-8 mb-2" />
-                  <span className="text-sm">Add Cover Photo</span>
-                </div>}
-              <label htmlFor="cover-upload" className="absolute bottom-4 right-4 cursor-pointer">
-                <div className={`rounded-full bg-blue-600 hover:bg-blue-700 w-8 h-8 flex items-center justify-center ${uploadingCover ? 'opacity-70' : ''}`}>
-                  {uploadingCover ? <Loader2 className="h-4 w-4 text-white animate-spin" /> : <Plus className="h-4 w-4 text-white" />}
-                </div>
-                <input id="cover-upload" type="file" accept="image/*" className="hidden" onChange={handleCoverUpload} disabled={uploadingCover} />
-              </label>
-            </div>
 
-            <div className="space-y-4">
-              <div>
-                <label className="text-sm font-medium text-gray-700">Store Name</label>
-                <Input placeholder="Enter your store name" value={profile.name} onChange={e => handleInputChange('name', e.target.value)} />
+          </div>
+
+          <div className="md:col-span-2 space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-gray-700">Nombre de la Tienda</label>
+                <Input placeholder="Introduce el nombre de tu tienda" value={profile.name} onChange={e => handleInputChange('name', e.target.value)} />
               </div>
-
-              <div>
-                <label className="text-sm font-medium text-gray-700">Description</label>
-                <Textarea placeholder="Tell customers about your business..." className="h-24" value={profile.description} onChange={e => handleInputChange('description', e.target.value)} />
-              </div>
-
-              <div>
-                <label className="text-sm font-medium text-gray-700">Location</label>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-gray-700">Ubicación</label>
                 <div className="relative">
                   <MapPin className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
-                  <Input placeholder="Add your store location" className="pl-10" value={profile.location} onChange={e => handleInputChange('location', e.target.value)} />
+                  <Input placeholder="Añade la ubicación de tu tienda" className="pl-10" value={profile.location} onChange={e => handleInputChange('location', e.target.value)} />
                 </div>
               </div>
+            </div>
 
-              <div>
-                <label className="text-sm font-medium text-gray-700 mb-4 block">Business Hours</label>
-                {profile.businessHours.map((hour, index) => <BusinessHourRow key={hour.day} day={hour.day} open={hour.open} close={hour.close} onOpenChange={value => handleBusinessHourChange(index, 'open', value)} onCloseChange={value => handleBusinessHourChange(index, 'close', value)} />)}
-              </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-gray-700">Descripción</label>
+              <Textarea placeholder="Cuéntales a tus clientes sobre tu negocio..." className="h-28" value={profile.description} onChange={e => handleInputChange('description', e.target.value)} />
+            </div>
 
-              <div>
-                <label className="text-sm font-medium text-gray-700 mb-4 block">Contact Details</label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-4">
+              <div className="space-y-4">
+                <label className="text-sm font-bold text-gray-800 flex items-center gap-2">
+                  <Phone className="h-4 w-4 text-blue-600" /> Datos de Contacto
+                </label>
                 <div className="space-y-4">
                   <div className="relative">
                     <Phone className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
-                    <Input placeholder="Phone number" className="pl-10" value={profile.contactPhone} onChange={e => handleInputChange('contactPhone', e.target.value)} />
+                    <Input placeholder="Número de teléfono" className="pl-10" value={profile.contactPhone} onChange={e => handleInputChange('contactPhone', e.target.value)} />
                   </div>
                   <div className="relative">
                     <Mail className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
-                    <Input placeholder="Email address" className="pl-10" value={profile.contactEmail} onChange={e => handleInputChange('contactEmail', e.target.value)} />
+                    <Input placeholder="Dirección de correo" className="pl-10" value={profile.contactEmail} onChange={e => handleInputChange('contactEmail', e.target.value)} />
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="relative">
@@ -452,71 +462,196 @@ const Profile = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="text-sm font-medium text-gray-700 mb-4 block">Services and Categories</label>
-                <div className="mb-4">
-                  {profile.categories.map(category => <ServiceTag key={category} name={category} onRemove={() => handleRemoveCategory(category)} />)}
+              <div className="space-y-4">
+                <label className="text-sm font-bold text-gray-800 flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-blue-600" /> Horario de Apertura
+                </label>
+                <div className="bg-gray-50/50 p-6 rounded-xl border border-gray-100">
+                  <div className="max-w-[360px]">
+                    {profile.businessHours.map((hour, index) => <BusinessHourRow key={hour.day} day={hour.day} open={hour.open} close={hour.close} onOpenChange={value => handleBusinessHourChange(index, 'open', value)} onCloseChange={value => handleBusinessHourChange(index, 'close', value)} />)}
+                  </div>
                 </div>
-                <Button variant="link" className="text-blue-600 hover:text-blue-700 pl-0" onClick={() => setShowAddCategoryDialog(true)}>
-                  + Add more categories
-                </Button>
               </div>
             </div>
 
-            <Button className="w-full bg-emerald-600 hover:bg-emerald-700" onClick={handleSaveProfile} disabled={saving}>
-              {saving ? <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" /> 
-                  Saving...
-                </> : "Save Profile"}
-            </Button>
-            
-            {/* Success card that appears after saving */}
-            {showSuccessCard && (
-              <div className="mt-4 bg-green-50 border border-green-200 rounded-md p-4 flex items-center">
-                <CheckCircle2 className="h-5 w-5 text-green-500 mr-3" />
+            <div className="pt-4">
+              <label className="text-sm font-medium text-gray-700 mb-3 block">Servicios y Categorías</label>
+              <div className="flex flex-wrap gap-2">
+                {profile.categories.map(category => <ServiceTag key={category} name={category} onRemove={() => handleRemoveCategory(category)} />)}
+                <Button variant="outline" size="sm" className="rounded-full border-dashed" onClick={() => setShowAddCategoryDialog(true)}>
+                  <Plus className="h-3 w-3 mr-1" /> Añadir Categoría
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-6 border-t flex justify-end">
+          <Button className="w-full md:w-auto px-10 bg-emerald-600 hover:bg-emerald-700 shadow-sm" onClick={handleSaveProfile} disabled={saving}>
+            {saving ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Guardando...</> : "Guardar Perfil de Tienda"}
+          </Button>
+        </div>
+      </main> : activeTab === 'compliance' ? <main className="p-6">
+        <div className="space-y-8">
+          <div className="bg-blue-50 p-5 rounded-xl border border-blue-100">
+            <div className="flex items-start gap-4">
+              <CheckCircle2 className="h-6 w-6 text-blue-600 mt-0.5" />
+              <div>
+                <h4 className="font-semibold text-blue-900 mb-1">Configuración Legal Hacienda-Proof</h4>
+                <p className="text-xs text-blue-800 leading-relaxed">
+                  Completa estos datos para que tus PDFs de donación sean totalmente legales.
+                  Los campos marcados son requisitos obligatorios según la <strong>Ley 49/2002</strong>.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
+            <section className="space-y-6">
+              <h3 className="text-sm font-bold flex items-center gap-2 text-gray-800 pb-2 border-b">
+                <Building className="h-4 w-4" /> IDENTIFICACIÓN LEGAL
+              </h3>
+              <div className="space-y-4">
                 <div>
-                  <h3 className="text-sm font-medium text-green-800">Changes Saved Successfully</h3>
-                  <p className="text-xs text-green-700 mt-1">Your profile has been updated.</p>
+                  <Label>Razón Social Completa</Label>
+                  <Input value={profile.compliance?.legalName || ""} onChange={e => handleComplianceInputChange('legalName', e.target.value)} placeholder="Ej: Mi Empresa S.L." className="mt-1" />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label>CIF</Label>
+                    <Input value={profile.compliance?.cif || ""} onChange={e => handleComplianceInputChange('cif', e.target.value)} placeholder="B12345678" className="mt-1" />
+                  </div>
+                  <div>
+                    <Label>Tipo de Entidad</Label>
+                    <Select value={profile.compliance?.entityType || "SL"} onValueChange={v => handleComplianceInputChange('entityType', v)}>
+                      <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="SL">S.L.</SelectItem>
+                        <SelectItem value="SA">S.A.</SelectItem>
+                        <SelectItem value="Autonomo">Autónomo</SelectItem>
+                        <SelectItem value="Fundacion">Fundación / ONG</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div>
+                  <Label>Dirección Fiscal</Label>
+                  <Input value={profile.compliance?.fiscalAddress || ""} onChange={e => handleComplianceInputChange('fiscalAddress', e.target.value)} placeholder="Calle Principal 123" className="mt-1" />
                 </div>
               </div>
-            )}
-          </main> : <main className="p-6 space-y-6">
-            <div className="space-y-4">
-              <div>
-                <Label htmlFor="paymentMethod">Payment Method</Label>
-                <Select value={profile.paymentDetails?.paymentMethod || 'bank'} onValueChange={value => handlePaymentSelectChange("paymentMethod", value)}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select payment method" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="bank">Bank Account</SelectItem>
-                    <SelectItem value="paypal">PayPal</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              
-              <div>
-                <Label htmlFor="currency">Currency</Label>
-                <Select value={profile.paymentDetails?.currency || 'USD'} onValueChange={value => handlePaymentSelectChange("currency", value)}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select currency" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="USD">USD - US Dollar</SelectItem>
-                    <SelectItem value="EUR">EUR - Euro</SelectItem>
-                    <SelectItem value="MXN">MXN - Mexican Peso</SelectItem>
-                    <SelectItem value="AUD">AUD - Australian Dollar</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              
-              {profile.paymentDetails?.paymentMethod === "bank" && <>
+            </section>
+
+            <div className="space-y-8">
+              <section className="space-y-6">
+                <h3 className="text-sm font-bold flex items-center gap-2 text-gray-800 pb-2 border-b">
+                  <Save className="h-4 w-4" /> RESPONSABLE / FIRMANTE
+                </h3>
+                <div className="space-y-4">
                   <div>
-                    <Label htmlFor="bankName">Bank Name</Label>
-                    <div className="relative">
+                    <Label>Nombre y Apellidos</Label>
+                    <Input value={profile.compliance?.representativeName || ""} onChange={e => handleComplianceInputChange('representativeName', e.target.value)} className="mt-1" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label>Cargo</Label>
+                      <Input value={profile.compliance?.representativeCargo || ""} onChange={e => handleComplianceInputChange('representativeCargo', e.target.value)} className="mt-1" />
+                    </div>
+                    <div>
+                      <Label>NIF/DNI</Label>
+                      <Input value={profile.compliance?.representativeNif || ""} onChange={e => handleComplianceInputChange('representativeNif', e.target.value)} className="mt-1" />
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section className="space-y-6">
+                <h3 className="text-sm font-bold flex items-center gap-2 text-gray-800 pb-2 border-b">
+                  <Globe className="h-4 w-4" /> PARÁMETROS FISCALES
+                </h3>
+                <div className="space-y-4">
+                  <div>
+                    <Label>Método de Valoración</Label>
+                    <Select value={profile.compliance?.valuationMethod || ""} onValueChange={v => handleComplianceInputChange('valuationMethod', v)}>
+                      <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Valor contable / Coste de adquisición">Valor contable / Coste de adquisición</SelectItem>
+                        <SelectItem value="Precio de mercado (excedentes)">Precio de mercado (excedentes)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Régimen Fiscal</Label>
+                    <Input value={profile.compliance?.fiscalRegime || ""} onChange={e => handleComplianceInputChange('fiscalRegime', e.target.value)} placeholder="Ley 49/2002" className="mt-1" />
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <div className="pt-8 border-t flex flex-col items-center">
+            <Button className="w-full md:w-auto px-12 bg-emerald-600 hover:bg-emerald-700" onClick={handleSaveProfile} disabled={saving}>
+              {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
+              Guardar Configuración Legal
+            </Button>
+
+            {showSuccessCard && (
+              <div className="mt-4 bg-green-50 border border-green-200 rounded-lg p-4 flex items-center animate-in fade-in slide-in-from-bottom-2">
+                <CheckCircle2 className="h-5 w-5 text-green-500 mr-3" />
+                <p className="text-sm text-green-800">Datos guardados. Tus PDFs se generarán automáticamente.</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </main> : <main className="p-6">
+        <div className="space-y-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="space-y-6">
+              <h3 className="text-sm font-bold flex items-center gap-2 text-gray-800 pb-2 border-b">
+                <CreditCard className="h-4 w-4" /> MÉTODO DE COBRO
+              </h3>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="paymentMethod">Método de Cobro</Label>
+                  <Select value={profile.paymentDetails?.paymentMethod || 'bank'} onValueChange={value => handlePaymentSelectChange("paymentMethod", value)}>
+                    <SelectTrigger className="mt-1">
+                      <SelectValue placeholder="Selecciona un método" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="bank">Cuenta Bancaria</SelectItem>
+                      <SelectItem value="paypal">PayPal</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <Label htmlFor="currency">Moneda</Label>
+                  <Select value={profile.paymentDetails?.currency || 'USD'} onValueChange={value => handlePaymentSelectChange("currency", value)}>
+                    <SelectTrigger className="mt-1">
+                      <SelectValue placeholder="Selecciona la moneda" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="USD">USD - Dólar Estadounidense</SelectItem>
+                      <SelectItem value="EUR">EUR - Euro</SelectItem>
+                      <SelectItem value="MXN">MXN - Peso Mexicano</SelectItem>
+                      <SelectItem value="AUD">AUD - Dólar Australiano</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-6">
+              <h3 className="text-sm font-bold flex items-center gap-2 text-gray-800 pb-2 border-b">
+                <Building className="h-4 w-4" /> DETALLES DE CUENTA
+              </h3>
+              {profile.paymentDetails?.paymentMethod === "bank" ? (
+                <div className="space-y-4">
+                  <div>
+                    <Label htmlFor="bankName">Nombre del Banco</Label>
+                    <div className="relative mt-1">
                       <Select value={profile.paymentDetails.bankName || ''} onValueChange={value => handlePaymentSelectChange("bankName", value)}>
                         <SelectTrigger className="pl-10">
-                          <SelectValue placeholder="Select your bank" />
+                          <SelectValue placeholder="Selecciona tu banco" />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="ANZ">ANZ Bank</SelectItem>
@@ -524,118 +659,123 @@ const Profile = () => {
                           <SelectItem value="Westpac">Westpac</SelectItem>
                           <SelectItem value="NAB">National Australia Bank</SelectItem>
                           <SelectItem value="Bendigo">Bendigo Bank</SelectItem>
-                          <SelectItem value="Other">Other Bank</SelectItem>
+                          <SelectItem value="Other">Otro Banco</SelectItem>
                         </SelectContent>
                       </Select>
                       <Building className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
                     </div>
                   </div>
-                  
+
                   <div>
-                    <Label htmlFor="accountHolder">Account Holder Name</Label>
-                    <Input id="accountHolder" name="accountHolder" placeholder="John Smith" value={profile.paymentDetails.accountHolder || ''} onChange={handlePaymentInputChange} />
+                    <Label htmlFor="accountHolder">Nombre del Titular</Label>
+                    <Input id="accountHolder" name="accountHolder" placeholder="Juan Pérez" value={profile.paymentDetails.accountHolder || ''} onChange={handlePaymentInputChange} className="mt-1" />
                   </div>
-                  
-                  <div>
-                    <Label htmlFor="accountNumber">Account Number</Label>
-                    <div className="relative">
-                      <Input id="accountNumber" name="accountNumber" placeholder="123456789" value={profile.paymentDetails.accountNumber || ''} onChange={handlePaymentInputChange} className="pl-10" />
-                      <CreditCard className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="accountNumber">Número de Cuenta</Label>
+                      <div className="relative mt-1">
+                        <Input id="accountNumber" name="accountNumber" placeholder="123456789" value={profile.paymentDetails.accountNumber || ''} onChange={handlePaymentInputChange} className="pl-10" />
+                        <CreditCard className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                      </div>
+                    </div>
+                    <div>
+                      <Label htmlFor="routingNumber">Código BSB / Sucursal</Label>
+                      <Input id="routingNumber" name="routingNumber" placeholder="123456" value={profile.paymentDetails.routingNumber || ''} onChange={handlePaymentInputChange} className="mt-1" />
                     </div>
                   </div>
-                  
-                  <div>
-                    <Label htmlFor="routingNumber">BSB Number</Label>
-                    <Input id="routingNumber" name="routingNumber" placeholder="123456" value={profile.paymentDetails.routingNumber || ''} onChange={handlePaymentInputChange} />
-                  </div>
-                </>}
-              
-              {profile.paymentDetails?.paymentMethod === "paypal" && <div>
-                  <Label htmlFor="paypalEmail">PayPal Email</Label>
-                  <div className="relative">
-                    <Input id="paypalEmail" name="paypalEmail" placeholder="your-email@example.com" value={profile.paymentDetails.paypalEmail || ''} onChange={handlePaymentInputChange} className="pl-10" />
+                </div>
+              ) : profile.paymentDetails?.paymentMethod === "paypal" ? (
+                <div>
+                  <Label htmlFor="paypalEmail">Email de PayPal</Label>
+                  <div className="relative mt-1">
+                    <Input id="paypalEmail" name="paypalEmail" placeholder="tu-email@ejemplo.com" value={profile.paymentDetails.paypalEmail || ''} onChange={handlePaymentInputChange} className="pl-10" />
                     <Globe className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
                   </div>
-                </div>}
-              
-              <div className="flex gap-4 mt-6">
-                <Button onClick={handleSaveProfile} disabled={saving} className="flex-1 bg-emerald-600 hover:bg-emerald-700 px-[9px] mx-px">
-                  {saving ? <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" /> 
-                      Saving...
-                    </> : "Save"}
-                </Button>
-                
-                <Button className="flex-1 bg-red-600 hover:bg-red-700" variant="destructive" onClick={() => setShowDeleteDialog(true)} disabled={deleting || !profile.paymentDetails?.bankName && !profile.paymentDetails?.paypalEmail}>
-                  {deleting ? <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" /> 
-                      Deleting...
-                    </> : <>
-                      <Trash2 className="w-4 h-4 mr-2" />
-                      Delete
-                    </>}
-                </Button>
-              </div>
-              
-              {/* Success card that appears after saving */}
-              {showSuccessCard && (
-                <div className="mt-4 bg-green-50 border border-green-200 rounded-md p-4 flex items-center">
-                  <CheckCircle2 className="h-5 w-5 text-green-500 mr-3" />
-                  <div>
-                    <h3 className="text-sm font-medium text-green-800">Changes Saved Successfully</h3>
-                    <p className="text-xs text-green-700 mt-1">Your payment details have been updated.</p>
-                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-center p-8 bg-gray-50 rounded-xl border border-dashed text-gray-400 text-sm">
+                  Selecciona un método de cobro para introducir los detalles
                 </div>
               )}
-              
-              <p className="text-xs text-gray-500 text-center mt-2">
-                Your payment information is secure and encrypted. This information will be used to process marketplace payments.
-              </p>
-            </div>
-          </main>}
-
-        <BottomNav />
-      </div>
-
-      {/* Dialog for adding a new category */}
-      <Dialog open={showAddCategoryDialog} onOpenChange={setShowAddCategoryDialog}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Add Category</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="new-category">Category name</Label>
-              <Input id="new-category" placeholder="E.g. Bakery, Dairy, etc." value={newCategory} onChange={e => setNewCategory(e.target.value)} />
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddCategoryDialog(false)}>Cancel</Button>
-            <Button onClick={handleAddCategory}>Add</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      
-      {/* Alert dialog for deleting payment details */}
-      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This action will delete your payment details. You cannot undo this action.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeletePaymentDetails} className="bg-red-600 hover:bg-red-700 text-white">
-              {deleting ? <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" /> 
-                  Deleting...
-                </> : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>;
+
+          <div className="pt-8 border-t flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="flex-1 max-w-lg">
+              <p className="text-xs text-gray-500 leading-relaxed">
+                Tu información de cobro es segura y está encriptada. Esta información se utilizará para procesar los pagos del marketplace.
+              </p>
+            </div>
+            <div className="flex gap-4 w-full md:w-auto">
+              <Button className="flex-1 md:w-48 bg-red-50 text-red-600 hover:bg-red-100 border-red-200" variant="outline" onClick={() => setShowDeleteDialog(true)} disabled={deleting || !profile.paymentDetails?.bankName && !profile.paymentDetails?.paypalEmail}>
+                {deleting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Trash2 className="w-4 h-4 mr-2" />}
+                Eliminar Datos
+              </Button>
+              <Button onClick={handleSaveProfile} disabled={saving} className="flex-1 md:w-48 bg-emerald-600 hover:bg-emerald-700">
+                {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+                Guardar Cobro
+              </Button>
+            </div>
+          </div>
+
+          {showSuccessCard && (
+            <div className="flex justify-center">
+              <div className="bg-green-50 border border-green-200 rounded-lg p-4 flex items-center animate-in fade-in slide-in-from-bottom-2">
+                <CheckCircle2 className="h-5 w-5 text-green-500 mr-3" />
+                <p className="text-sm text-green-800">Detalles de cobro actualizados con éxito.</p>
+              </div>
+            </div>
+          )}
+        </div>
+      </main>}
+
+      <BottomNav />
+    </div>
+
+    {/* Dialog for adding a new category */}
+    <Dialog open={showAddCategoryDialog} onOpenChange={setShowAddCategoryDialog}>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>Añadir Categoría</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div>
+            <Label htmlFor="new-category">Nombre de la categoría</Label>
+            <Input id="new-category" placeholder="Ej: Panadería, Lácteos, etc." value={newCategory} onChange={e => setNewCategory(e.target.value)} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setShowAddCategoryDialog(false)}>Cancelar</Button>
+          <Button onClick={handleAddCategory}>Añadir</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    {/* Alert dialog for deleting payment details */}
+    <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Esta acción eliminará tus datos de cobro. No puedes deshacer esta acción.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <AlertDialogAction onClick={handleDeletePaymentDetails} className="bg-red-600 hover:bg-red-700 text-white">
+            {deleting ? <>
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              Eliminando...
+            </> : <>
+              <Trash2 className="w-4 h-4 mr-2" />
+              Eliminar
+            </>}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  </div>;
 };
+
 export default Profile;

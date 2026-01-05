@@ -84,7 +84,7 @@ export const SurpriseBagForm = ({ onSuccess }: SurpriseBagFormProps) => {
         ...data,
         contents,
         category: "Surprise Bag",
-        userId: user.id,
+        userId: user.uid,
         image: "/lovable-uploads/surprise-bag-placeholder.png", // Default image
         isMarketplaceVisible: true
       };
@@ -99,7 +99,7 @@ export const SurpriseBagForm = ({ onSuccess }: SurpriseBagFormProps) => {
         quantity: data.quantity,
         expirationDate: data.expirationDate,
         image: "/lovable-uploads/surprise-bag-placeholder.png",
-        userId: user.id,
+        userId: user.uid,
         discount: 0,
         isMarketplaceVisible: true,
         isSurpriseBag: true,

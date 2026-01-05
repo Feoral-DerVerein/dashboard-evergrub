@@ -23,21 +23,21 @@ export const POS_API_CONFIG = {
   // Example: 'https://api.yourpos.com/v1'
   // ========================================
   API_URL: 'https://api.yourpos.com/v1',
-  
+
   // ========================================
   // PASTE YOUR API KEY HERE
   // Example: 'sk_live_abc123xyz456'
   // ========================================
   API_KEY: 'your_api_key_here',
-  
+
   // ========================================
   // SET TO FALSE WHEN READY TO USE REAL DATA
   // ========================================
-  USE_MOCK_DATA: true,
-  
+  USE_MOCK_DATA: false,
+
   // Auto-refresh interval in milliseconds (5 minutes = 300000ms)
   AUTO_REFRESH_INTERVAL: 300000,
-  
+
   // API Endpoints (adjust these based on your POS system)
   ENDPOINTS: {
     SALES: '/api/sales',
@@ -47,10 +47,10 @@ export const POS_API_CONFIG = {
     SUSTAINABILITY: '/api/sustainability',
     CUSTOMERS: '/api/customers',
   },
-  
+
   // Timezone for Australian formatting
   TIMEZONE: 'Australia/Sydney',
-  
+
   // Currency
   CURRENCY: 'AUD',
 };

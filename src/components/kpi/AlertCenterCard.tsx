@@ -71,14 +71,20 @@ const AlertCenterCard = ({ data, isLoading }: AlertCenterCardProps) => {
               {getAlertIcon(alert.severity)}
               <div className="flex-1">
                 <div className="flex items-start justify-between mb-1">
-                  <div className="font-medium text-foreground">{alert.title}</div>
+                  <div className="font-medium text-foreground">
+                    {alert.titleCode ? t(alert.titleCode, alert.title) : alert.title}
+                  </div>
                   <Badge variant={getAlertBadgeVariant(alert.severity)} className="ml-2">
-                    {alert.severity}
+                    {t(`severity.${alert.severity}`, alert.severity)}
                   </Badge>
                 </div>
-                <div className="text-sm text-muted-foreground mb-1">{alert.description}</div>
+                <div className="text-sm text-muted-foreground mb-1">
+                  {alert.descriptionCode
+                    ? t(alert.descriptionCode, { ...alert.descriptionParams, defaultValue: alert.description })
+                    : alert.description}
+                </div>
                 <div className="text-xs text-muted-foreground">
-                  {new Date(alert.timestamp).toLocaleString('en-US')}
+                  {new Date(alert.timestamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
                 </div>
               </div>
             </div>

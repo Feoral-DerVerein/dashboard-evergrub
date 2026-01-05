@@ -110,7 +110,7 @@ export function InventoryProductCard({ product, daysLeft, onClick }: InventoryPr
           <div className="grid grid-cols-2 gap-2 pt-2">
             <Button
               variant="default"
-              className="w-full bg-blue-600 hover:bg-blue-700"
+              className="w-full bg-green-600 hover:bg-green-700"
               onClick={handleDonateClick}
               disabled={isProcessing !== null}
             >
@@ -118,8 +118,8 @@ export function InventoryProductCard({ product, daysLeft, onClick }: InventoryPr
               Donar
             </Button>
             <Button
-              variant="default"
-              className="w-full bg-orange-500 hover:bg-orange-600"
+              variant="outline"
+              className="w-full bg-white text-green-600 border-green-600 hover:bg-green-50"
               onClick={handleMarketplaceClick}
               disabled={isProcessing !== null}
             >

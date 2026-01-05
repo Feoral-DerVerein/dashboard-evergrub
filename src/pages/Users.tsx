@@ -43,7 +43,7 @@ const UserCard = ({ user }: { user: UserItem }) => {
     .toUpperCase();
 
   return (
-    <Link to={`/users/${user.id}`} className="flex items-center justify-between p-4 hover:bg-gray-50">
+    <Link to={`/users/${user.uid}`} className="flex items-center justify-between p-4 hover:bg-gray-50">
       <div className="flex items-center gap-3">
         <div className="relative">
           <Avatar className="h-12 w-12">
@@ -107,7 +107,7 @@ const Users = () => {
           <main className="px-6">
             <div className="divide-y divide-gray-100">
               {filteredUsers.map(user => (
-                <UserCard key={user.id} user={user} />
+                <UserCard key={user.uid} user={user} />
               ))}
             </div>
           </main>

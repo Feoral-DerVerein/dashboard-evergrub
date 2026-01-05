@@ -1,4 +1,4 @@
-import { Bell, Download, Lock, Home, Plus, User, Package, AlertTriangle, Sun, Cloud, Wind, Settings, Settings2, Users, TrendingUp, Clock, Brain, Sparkles, BarChart3, DollarSign, ArrowUp, ArrowDown, ShoppingCart, CheckCircle, X, ExternalLink, Plug, CreditCard, LogOut, ThumbsUp, Database, Truck, Send } from "lucide-react";
+import { Bell, Download, Lock, Home, Plus, User, Package, AlertTriangle, Sun, Cloud, Wind, Settings, Users, TrendingUp, Clock, Sparkles, BarChart3, DollarSign, ArrowUp, ArrowDown, ShoppingCart, CheckCircle, X, ExternalLink, Plug, LogOut, ThumbsUp, Truck, Send } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis, LineChart, Line, CartesianGrid, Tooltip } from "recharts";
 import { Link, useNavigate } from "react-router-dom";
@@ -34,12 +34,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { IntelligentNewsCards } from "@/components/kpi/IntelligentNewsCards";
-import LocalWeatherCard from "@/components/widgets/LocalWeatherCard";
-import VisitorPredictionWidget from "@/components/widgets/VisitorPredictionWidget";
 import hiMateBanner from "@/assets/hi-mate-banner.png";
 import { useDashboardAnalytics } from "@/hooks/useDashboardAnalytics";
+import { dashboardAnalyticsService, RiskEngine, TopProduct, Recommendation, Alert, InfluencingFactor } from "@/services/dashboardAnalyticsService";
 import { RefreshCw } from "lucide-react";
-import { FixExcelDatesButton } from "@/components/kpi/FixExcelDatesButton";
 
 import { useUnifiedDashboard } from "@/hooks/useUnifiedDashboard";
 import { ImpactMonitorWidget } from "@/components/dashboard/ImpactMonitorWidget";
@@ -214,17 +212,17 @@ const MetricCard = ({
   value: string;
   label: string;
   trend?: string;
-}) => <div className="apple-card-hover p-4 h-full min-h-28 flex flex-col justify-between bg-white backdrop-blur-sm border border-gray-200">
-    <div className="flex items-center justify-between mb-1">
-      <div className="flex items-center gap-2">
-        <Icon className="w-4 h-4 text-blue-600" />
-        <span className="text-foreground text-sm font-medium">{label}</span>
+}) => <div className="apple-card-hover p-3 h-full min-h-20 flex flex-col justify-between bg-white backdrop-blur-sm border border-gray-200 rounded-lg">
+    <div className="flex items-center justify-between mb-0.5">
+      <div className="flex items-center gap-1.5">
+        <Icon className="w-3.5 h-3.5 text-blue-600" />
+        <span className="text-muted-foreground text-xs font-medium">{label}</span>
       </div>
       <HelpTooltip kpiName={label} />
     </div>
-    <div className="flex items-baseline gap-2">
-      <span className="text-2xl font-semibold text-blue-900">{value}</span>
-      {trend && <span className="text-emerald-600 text-sm font-medium">+{trend}</span>}
+    <div className="flex items-baseline gap-1.5">
+      <span className="text-xl font-semibold text-foreground">{value}</span>
+      {trend && <span className="text-emerald-600 text-xs font-medium">+{trend}</span>}
     </div>
   </div>;
 const SustainabilityCard = ({
@@ -240,14 +238,14 @@ const SustainabilityCard = ({
   icon?: string;
   colorScheme?: 'blue' | 'green';
 }) => {
-  return <div className="apple-card-hover p-4 h-full min-h-28 flex flex-col justify-between bg-white backdrop-blur-sm border border-gray-200">
-    <div className="flex items-center justify-between mb-1">
-      <span className="text-foreground text-sm font-medium">{label}</span>
+  return <div className="apple-card-hover p-3 h-full min-h-20 flex flex-col justify-between bg-white backdrop-blur-sm border border-gray-200 rounded-lg">
+    <div className="flex items-center justify-between mb-0.5">
+      <span className="text-muted-foreground text-xs font-medium">{label}</span>
       <HelpTooltip kpiName={label} />
     </div>
-    <div className="flex items-baseline gap-2">
-      <span className="text-2xl font-semibold text-blue-900">{value}</span>
-      <span className="text-emerald-600 text-sm font-medium">{subtext}</span>
+    <div className="flex items-baseline gap-1.5">
+      <span className="text-xl font-semibold text-foreground">{value}</span>
+      <span className="text-emerald-600 text-xs font-medium">{subtext}</span>
     </div>
   </div>;
 };
@@ -261,14 +259,14 @@ const InsightCard = ({
   value: string;
   trend: string;
   icon?: string;
-}) => <div className="apple-card-hover p-4 h-full min-h-28 flex flex-col justify-between bg-white backdrop-blur-sm border border-gray-200">
-    <div className="flex items-center justify-between mb-1">
-      <span className="text-foreground text-sm font-medium">{label}</span>
+}) => <div className="apple-card-hover p-3 h-full min-h-20 flex flex-col justify-between bg-white backdrop-blur-sm border border-gray-200 rounded-lg">
+    <div className="flex items-center justify-between mb-0.5">
+      <span className="text-muted-foreground text-xs font-medium">{label}</span>
       <HelpTooltip kpiName={label} />
     </div>
-    <div className="flex items-baseline gap-2">
-      <span className="text-2xl font-semibold text-blue-900">{value}</span>
-      <span className="text-emerald-600 text-sm font-medium">+{trend}</span>
+    <div className="flex items-baseline gap-1.5">
+      <span className="text-xl font-semibold text-foreground">{value}</span>
+      <span className="text-emerald-600 text-xs font-medium">+{trend}</span>
     </div>
   </div>;
 const KPI = () => {
@@ -368,6 +366,13 @@ const KPI = () => {
     reorderCategory: "Loading..."
   });
 
+  // Risk & Analytics State
+  const [riskData, setRiskData] = useState<RiskEngine | undefined>(undefined);
+  const [topProductsData, setTopProductsData] = useState<TopProduct[]>([]);
+  const [recommendationsData, setRecommendationsData] = useState<Recommendation[]>([]);
+  const [alertsData, setAlertsData] = useState<Alert[]>([]);
+  const [factorsData, setFactorsData] = useState<InfluencingFactor[]>([]);
+
   // Load real business data
   const loadRealData = async () => {
     try {
@@ -404,6 +409,26 @@ const KPI = () => {
           { id: '2', name: 'Organic Supply', type: 'organic' },
           { id: '3', name: 'Fresh Distributors', type: 'dairy' }
         ]);
+      }
+
+      // 4. Fetch Advanced Analytics (Risk, Top Products, Recommendations)
+      try {
+        const risk = await dashboardAnalyticsService.fetchRiskEngine(user.uid);
+        setRiskData(risk);
+
+        const topProds = await dashboardAnalyticsService.fetchTopProducts(user.uid);
+        setTopProductsData(topProds);
+
+        const recs = await dashboardAnalyticsService.fetchRecommendations(user.uid);
+        setRecommendationsData(recs);
+
+        const realAlerts = await dashboardAnalyticsService.fetchAlerts(user.uid);
+        setAlertsData(realAlerts);
+
+        const realFactors = await dashboardAnalyticsService.fetchInfluencingFactors(user.uid);
+        setFactorsData(realFactors);
+      } catch (analyticsErr) {
+        console.error("Error loading analytics sub-modules:", analyticsErr);
       }
 
     } catch (error) {
@@ -550,13 +575,17 @@ const KPI = () => {
   };
   const handleGenerateInsights = async () => {
     try {
+      if (!user) {
+        toast.error("You must be logged in to generate insights");
+        return;
+      }
       setIsGeneratingInsights(true);
       toast.info("Generating AI insights...");
 
       // Refresh real data when generating insights
       await loadRealData();
 
-      const realTimeData = await aiInsightsService.fetchRealTimeData();
+      const realTimeData = await aiInsightsService.fetchRealTimeData(user.uid);
       const data = await aiInsightsService.generateAIInsights(realTimeData);
 
       setAiInsights(data);
@@ -604,60 +633,6 @@ const KPI = () => {
                   </div>
                 )}
 
-                {/* Scenario Selector - Admin Only */}
-                {userRole === 'admin' && (
-                  <>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="outline" className="flex items-center gap-2 capitalize border-gray-200">
-                          <Brain className="w-4 h-4 text-indigo-500" />
-                          <span>Escenario: {activeScenario}</span>
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start">
-                        <DropdownMenuItem onClick={() => setScenario('base')}>Escenario Base</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setScenario('optimistic')}>Optimista</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setScenario('crisis')}>Crisis</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-
-                    {/* Enterprise Compliance Menu */}
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="outline" className="flex items-center gap-2 border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100">
-                          <Settings2 className="w-4 h-4" />
-                          <span>Enterprise & Compliance</span>
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-[240px]">
-                        <DropdownMenuItem onClick={() => {
-                          toast.success("FacturaE Generada", { description: "XML generado y firmado digitalmente según Ley Crea y Crece." });
-                        }}>
-                          <CreditCard className="w-4 h-4 mr-2" />
-                          Generar FacturaE (XML)
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => {
-                          toast.success("Exportación A3", { description: "Archivo CSV preparado para gestoría (A3)." });
-                        }}>
-                          <Database className="w-4 h-4 mr-2" />
-                          Exportar a A3 (.csv)
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => {
-                          toast.success("Exportación Contasol", { description: "Archivo CSV preparado para Contasol." });
-                        }}>
-                          <Database className="w-4 h-4 mr-2" />
-                          Exportar a Contasol (.csv)
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => {
-                          toast.info("Auditoría Ley Antifraude", { description: "Registro de integridad Veri*factu verificado." });
-                        }}>
-                          <Lock className="w-4 h-4 mr-2" />
-                          Ver Logs de Auditoría
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </>
-                )}
               </div>
             </div>
           </div>
@@ -682,6 +657,35 @@ const KPI = () => {
           <MetricCard icon={AlertTriangle} value={realData.savings} label={t('kpi.metrics.operational_savings')} trend={realData.savingsTrend} />
           <MetricCard icon={Plus} value={realData.revenue} label={t('kpi.metrics.revenue')} trend={realData.revenueTrend} />
           <MetricCard icon={User} value={realData.avgOrderValue} label={t('kpi.metrics.avg_order_value')} trend={realData.avgOrderTrend} />
+        </div>
+
+        {/* Surprise Bags Performance - Moved To Top */}
+        <div className="mt-6">
+          <h3 className="text-lg font-semibold mb-3">{t('kpi.surprise_bags.performance_title', 'Surprise Bags Performance')}</h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-stretch">
+            <SustainabilityCard label={t('kpi.surprise_bags.active', 'Active Surprise Bags')} value={products.filter(p => p.isSurpriseBag && Number(p.quantity) > 0).length.toString()} subtext={t('kpi.surprise_bags.total_created', { count: products.filter(p => p.isSurpriseBag).length, defaultValue: `Total: ${products.filter(p => p.isSurpriseBag).length}` })} />
+            <SustainabilityCard label={t('kpi.surprise_bags.revenue', 'Surprise Bag Revenue')} value={`$${Math.round(parseFloat(realData.totalSales.replace(/[$,]/g, '')) * 0.15).toLocaleString()}`} subtext={t('kpi.surprise_bags.sales_percentage', '15% of sales')} />
+            <SustainabilityCard label={t('kpi.surprise_bags.waste_prevented', 'Waste Prevented')} value={`${Math.round(products.filter(p => p.isSurpriseBag).length * 2.5)} kg`} subtext={t('kpi.surprise_bags.through_bags', 'Via surprise bags')} />
+            <SustainabilityCard label={t('kpi.surprise_bags.environmental_impact', 'Environmental Impact')} value={`${Math.round(products.filter(p => p.isSurpriseBag).length * 1.8)} kg CO₂`} subtext={t('kpi.surprise_bags.emissions_saved', 'Emissions saved')} />
+          </div>
+        </div>
+
+        {/* Sustainability Impact - Core Negentropy Metric */}
+        <div className="mt-6">
+          <h3 className="text-lg font-semibold mb-3">{t('kpi_sections.sustainability_impact')}</h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-stretch">
+            <SustainabilityCard label={t('kpi.sustainability.co2_saved')} value={realData.co2Saved} subtext={`${realData.co2Change} vs last week`} />
+            <SustainabilityCard label={t('kpi.sustainability.waste_reduced')} value={realData.wasteReduced} subtext={`Target: ${realData.wasteTarget}`} />
+          </div>
+        </div>
+
+        {/* Savings & Food Waste - Core Negentropy Metric */}
+        <div className="mt-6">
+          <h3 className="text-lg font-semibold mb-3">{t('kpi_sections.savings_waste')}</h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-stretch">
+            <SustainabilityCard label={t('kpi.sustainability.cost_savings')} value={realData.costSavings} subtext={`${realData.costChange} vs last month`} />
+            <SustainabilityCard label={t('kpi.sustainability.food_waste_reduced')} value={realData.foodWasteReduced} subtext={`${realData.foodWasteChange} vs last month`} />
+          </div>
         </div>
 
         {/* Deliverect Quick Access Button */}
@@ -723,15 +727,15 @@ const KPI = () => {
             </div>
 
             <div className="apple-card-hover p-4 bg-white backdrop-blur-sm border border-gray-200">
-              <h4 className="font-semibold text-blue-800 mb-2">Customer Insights</h4>
+              <h4 className="font-semibold text-blue-800 mb-2">{t('kpi.insights.title', 'Customer Insights')}</h4>
               <div className="space-y-3">
                 <div>
-                  <p className="text-foreground text-sm font-medium">Conversion Rate</p>
+                  <p className="text-foreground text-sm font-medium">{t('kpi.insights.conversion_rate', 'Conversion Rate')}</p>
                   <p className="text-2xl font-bold text-blue-900">{aiInsights.customer_insights.conversion_rate}%</p>
                   <p className="text-emerald-600 text-sm font-medium">{aiInsights.customer_insights.conversion_change}</p>
                 </div>
                 <div>
-                  <p className="text-foreground text-sm font-medium">Return Rate</p>
+                  <p className="text-foreground text-sm font-medium">{t('kpi.insights.return_rate', 'Return Rate')}</p>
                   <p className="text-2xl font-bold text-blue-900">{aiInsights.customer_insights.return_rate}%</p>
                   <p className="text-orange-600 text-sm font-medium">{aiInsights.customer_insights.return_change}</p>
                 </div>
@@ -739,15 +743,15 @@ const KPI = () => {
             </div>
 
             <div className="apple-card-hover p-4 bg-white backdrop-blur-sm border border-gray-200">
-              <h4 className="font-semibold text-purple-800 mb-2">Savings & Food Waste</h4>
+              <h4 className="font-semibold text-purple-800 mb-2">{t('kpi.savings_waste.title', 'Savings & Food Waste')}</h4>
               <div className="space-y-3">
                 <div>
-                  <p className="text-purple-700/80 text-sm font-medium">Cost Savings</p>
+                  <p className="text-purple-700/80 text-sm font-medium">{t('kpi.savings_waste.cost_savings', 'Cost Savings')}</p>
                   <p className="text-2xl font-bold text-purple-900">${aiInsights.sustainability_impact.cost_savings}</p>
                   <p className="text-emerald-600 text-sm font-medium">{aiInsights.sustainability_impact.cost_savings_change}</p>
                 </div>
                 <div>
-                  <p className="text-purple-700/80 text-sm font-medium">Food Waste Reduced</p>
+                  <p className="text-purple-700/80 text-sm font-medium">{t('kpi.savings_waste.waste_reduced', 'Food Waste Reduced')}</p>
                   <p className="text-2xl font-bold text-purple-900">{aiInsights.sustainability_impact.food_waste_reduced_kg} kg</p>
                   <p className="text-emerald-600 text-sm font-medium">{aiInsights.sustainability_impact.food_waste_change}</p>
                 </div>
@@ -790,28 +794,13 @@ const KPI = () => {
                 return <SalesForecastCard data={adaptedSalesForecast} isLoading={isUnifiedLoading} />;
               })()}
 
-              {/* Key Influencing Factors Card - Mock Data */}
-              {(() => {
-                const mockInfluencingFactors = [
-                  { factor: "Seasonality", impact: "Positive", description: "Approaching holiday season peak" },
-                  { factor: "Weather", impact: "Neutral", description: "Mild temperatures expected next week" },
-                  { factor: "Local Events", impact: "High Positive", description: "Food festival in city center" },
-                  { factor: "Competitor Promo", impact: "Negative", description: "Competitor running 20% off campaign" }
-                ];
-                return <InfluencingFactorsCard data={mockInfluencingFactors} isLoading={isUnifiedLoading} />;
-              })()}
+              {/* Key Influencing Factors Card */}
+              <InfluencingFactorsCard data={factorsData} isLoading={isUnifiedLoading} />
             </div>
 
             {/* Top Products Forecast Table - Mock Data */}
-            {(() => {
-              const mockTopProducts = [
-                { name: "Almond Croissant", currentStock: 45, forecastDemand: 52, riskLevel: "Low" as const, avgDailySales: 48, recommendation: "Maintain current stock levels" },
-                { name: "Oat Latte", currentStock: 12, forecastDemand: 85, riskLevel: "High" as const, avgDailySales: 80, recommendation: "Urgent: Reorder today to avoid stockout" },
-                { name: "Avocado Toast", currentStock: 30, forecastDemand: 35, riskLevel: "Medium" as const, avgDailySales: 32, recommendation: "Monitor freshness closely" },
-                { name: "Berry Smoothie", currentStock: 25, forecastDemand: 22, riskLevel: "Low" as const, avgDailySales: 20, recommendation: "Stock is optimal" }
-              ];
-              return <TopProductsForecastCard data={mockTopProducts} isLoading={isUnifiedLoading} />;
-            })()}
+            {/* Top Products Forecast Table */}
+            <TopProductsForecastCard data={topProductsData} isLoading={isUnifiedLoading || loadingInventory} />
           </div>
 
           {/* Forecast Engine Section */}
@@ -838,12 +827,11 @@ const KPI = () => {
             <InventoryOptimizerCard isLoading={isUnifiedLoading} />
           </div>
 
-          {/* Risk Engine & Advanced Analytics Section */}
+          {/* Risk Engine & Recommendation Engine - Same Row */}
           <div className="mb-8">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-2xl font-semibold text-foreground">{t('kpi_sections.risk_engine')}</h2>
               <div className="flex gap-2">
-                <FixExcelDatesButton />
                 <Button
                   variant="outline"
                   size="sm"
@@ -855,135 +843,10 @@ const KPI = () => {
                 </Button>
               </div>
             </div>
-            {(() => {
-              const mockRiskData = {
-                riskScore: 85,
-                riskLevel: "Low",
-                riskFactors: [
-                  { factor: "Inventory Turnover", impact: "Low", description: "Healthy turnover rate" },
-                  { factor: "Supplier Reliability", impact: "Medium", description: "Minor delays reported" },
-                  { factor: "Market Volatility", impact: "Low", description: "Stable market conditions" }
-                ],
-                stockoutRisk: 12,
-                overstockRisk: 8,
-                weatherSensitivity: "Low" as const,
-                volatilityIndex: "Low" as const,
-                criticalProducts: [
-                  { sku: "MILK-001", name: "Almond Milk", reason: "Stockout risk high", severity: "high" as const },
-                  { sku: "PROD-002", name: "Avocados", reason: "Spoilage risk", severity: "medium" as const },
-                  { sku: "BAKE-003", name: "Croissants", reason: "Waste potential", severity: "low" as const }
-                ]
-              };
-              return <RiskEngineSection data={mockRiskData} isLoading={isUnifiedLoading} />;
-            })()}
-          </div>
-
-          {/* Recommendation Engine */}
-          <div className="mb-8">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-semibold text-foreground">{t('kpi_sections.recommendation_engine')}</h2>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <RiskEngineSection data={riskData} isLoading={isUnifiedLoading || loadingInventory} />
+              <RecommendationEngineCard data={recommendationsData} isLoading={isUnifiedLoading || loadingInventory} />
             </div>
-            {(() => {
-              const mockRecommendations = [
-                { title: "Optimize Inventory", description: "Reduce stock of slow-moving items specifically in dairy category", impact: "High" as const, type: "Inventory", action: "Review Stock", reason: "Excess capital tied up", priority: 1 },
-                { title: "Promote Seasonal Items", description: "Create a campaign for summer beverages based on weather forecast", impact: "Medium" as const, type: "Marketing", action: "Launch Campaign", reason: "Weather opportunity", priority: 2 },
-                { title: "Supplier Negotiation", description: "Renegotiate terms with 'Fresh Distributors' due to consistent high volume", impact: "Medium" as const, type: "Cost", action: "Contact Supplier", reason: "Volume discount eligibility", priority: 2 }
-              ];
-              return <RecommendationEngineCard data={mockRecommendations} isLoading={isUnifiedLoading} />;
-            })()}
-          </div>
-
-          {/* Business Health */}
-          <div className="mb-8">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-semibold text-foreground">{t('kpi_sections.business_health')}</h2>
-            </div>
-            {(() => {
-              const mockBusinessHealth = {
-                inventoryTurnover: 8.5,
-                wastePercentage: 3.2,
-                stockoutPercentage: 1.8,
-                volatileProducts: 5,
-                overallScore: 92
-              };
-              return <BusinessHealthCards data={mockBusinessHealth} isLoading={isUnifiedLoading} />;
-            })()}
-          </div>
-
-          {/* Alert Center */}
-          <div className="mb-8">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-semibold text-foreground">{t('kpi_sections.alert_center')}</h2>
-            </div>
-            {(() => {
-              const mockAlerts = [
-                { title: "Low Stock Alert", description: "Milk 2L is running low (8 units left)", severity: "warning" as const, timestamp: new Date().toISOString() },
-                { title: "Expiry Warning", description: "Yogurt shipment expires in 2 days", severity: "warning" as const, timestamp: new Date(Date.now() - 86400000).toISOString() },
-                { title: "New Supplier Contract", description: "Review pending contract from Local Farm Co.", severity: "info" as const, timestamp: new Date(Date.now() - 172800000).toISOString() }
-              ];
-              // Note: AlertCenterCard likely expects an array of alerts. Checking props would be ideal but mocking array is safe bet.
-              return <AlertCenterCard data={mockAlerts} isLoading={isUnifiedLoading} />;
-            })()}
-          </div>
-
-          {/* Sustainability Impact */}
-          <div className="mb-8">
-            <h3 className="text-2xl font-bold mb-4">{t('kpi_sections.sustainability_impact')}</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <SustainabilityCard label={t('kpi.sustainability.co2_saved')} value={realData.co2Saved} subtext={`${realData.co2Change} vs last week`} icon="🌱" colorScheme="blue" />
-              <SustainabilityCard label={t('kpi.sustainability.waste_reduced')} value={realData.wasteReduced} subtext={`Target: ${realData.wasteTarget}`} icon="♻️" colorScheme="blue" />
-            </div>
-          </div>
-
-          {/* Customer Insights */}
-          <div className="mb-8">
-            <h3 className="text-2xl font-bold mb-4">{t('kpi_sections.customer_insights')}</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <InsightCard label={t('kpi.insights.conversion_rate')} value={realData.conversionRate} trend={realData.conversionChange.replace('+', '')} icon="📊" />
-              <InsightCard label={t('kpi.insights.return_rate')} value={realData.returnRate} trend={realData.returnChange.replace('+', '')} icon="🔄" />
-            </div>
-          </div>
-
-          {/* Savings & Food Waste */}
-          <div className="mb-8">
-            <h3 className="text-2xl font-bold mb-4">{t('kpi_sections.savings_waste')}</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <SustainabilityCard label={t('kpi.sustainability.cost_savings')} value={realData.costSavings} subtext={`${realData.costChange} vs last month`} icon="💰" colorScheme="green" />
-              <SustainabilityCard label={t('kpi.sustainability.food_waste_reduced')} value={realData.foodWasteReduced} subtext={`${realData.foodWasteChange} vs last month`} icon="🍽️" colorScheme="green" />
-            </div>
-          </div>
-        </section>
-
-        {/* AI Prescriptive Actions (Enterprise) */}
-        <section className="md:col-span-4 order-2 md:order-1 mt-0 mb-6">
-          <PrescriptiveActions
-            salesHistory={salesHistory}
-            stockByCategory={stockByCategory}
-            scenario="base"
-            isLoading={isUnifiedLoading}
-          />
-        </section>
-
-
-        {/* Surprise Bags Performance */}
-        <section className="md:col-span-4 order-2 md:order-1 mt-0 mb-6">
-          <h3 className="text-lg font-semibold mb-4">Surprise Bags Performance</h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 items-stretch">
-            <SustainabilityCard label="Active Surprise Bags" value={products.filter(p => p.isSurpriseBag && p.quantity > 0).length.toString()} subtext={`Total created: ${products.filter(p => p.isSurpriseBag).length}`} />
-            <SustainabilityCard label="Surprise Bag Revenue" value={`$${Math.round(parseFloat(realData.totalSales.replace(/[$,]/g, '')) * 0.15).toLocaleString()}`} subtext="15% of total sales" />
-            <SustainabilityCard label="Food Waste Prevented" value={`${Math.round(products.filter(p => p.isSurpriseBag).length * 2.5)} kg`} subtext="Through surprise bags" />
-            <SustainabilityCard label="Environmental Impact" value={`${Math.round(products.filter(p => p.isSurpriseBag).length * 1.8)} kg CO₂`} subtext="Emissions saved" />
-          </div>
-        </section>
-
-        {/* Customer Satisfaction & Performance */}
-        <section className="md:col-span-4 order-2 md:order-1 mt-0 mb-6">
-          <h3 className="text-lg font-semibold mb-4">Customer Satisfaction & Performance</h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 items-stretch">
-            <RatingInsightCard label="Surprise Bag rating" rating={4.72} status="Looks good" />
-            <RatingInsightCard label="Store experience rating" rating={4.75} status="Looks good" />
-            <RatingInsightCard label="Cancellations" percentage={0} status="Looks good" />
-            <RatingInsightCard label="Refunds" percentage={0} status="Looks good" />
           </div>
         </section>
 
@@ -994,13 +857,6 @@ const KPI = () => {
 
       {/* Auto Tasks and Suppliers Row */}
       <section className="px-6">
-
-        {/* Weather and Visitor Prediction Cards - Moved below Task List */}
-        <div className="grid md:grid-cols-2 gap-6 mt-6">
-          <LocalWeatherCard />
-          <VisitorPredictionWidget />
-        </div>
-
         {/* NSW EPA Compliance Report */}
         <div className="mt-8 max-w-md mx-auto">
           <Card className="bg-white/80">

@@ -7,7 +7,10 @@ import { AlertTriangle, TrendingDown, DollarSign, Package } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
+import { useAuth } from '@/context/AuthContext';
+
 const WastePredictionCard = () => {
+  const { user } = useAuth();
   const [totalValue, setTotalValue] = useState(0);
   const [items, setItems] = useState<WasteItem[]>([]);
   const [trend, setTrend] = useState<Array<{ week: string; value: number }>>([]);
@@ -15,15 +18,16 @@ const WastePredictionCard = () => {
 
   useEffect(() => {
     const fetchData = async () => {
+      if (!user) return;
       setIsLoading(true);
-      const wasteData = await predictiveAnalyticsService.getWastePrediction();
+      const wasteData = await predictiveAnalyticsService.getWastePrediction(user.uid);
       setTotalValue(wasteData.totalValue);
       setItems(wasteData.items);
       setTrend(wasteData.trend);
       setIsLoading(false);
     };
     fetchData();
-  }, []);
+  }, [user]);
 
   if (isLoading) {
     return (

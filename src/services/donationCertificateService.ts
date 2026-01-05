@@ -106,7 +106,8 @@ export class DonationCertificateService {
         );
 
         // 6. Save
-        doc.save(`Certificado_Donacion_${donation.id}.pdf`);
+        const dateTimestamp = new Date(donation.created_at).toISOString().split('T')[0];
+        doc.save(`Certificado_Donacion_${dateTimestamp}.pdf`);
     }
 }
 
