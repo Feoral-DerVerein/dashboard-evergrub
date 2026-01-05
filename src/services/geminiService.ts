@@ -1,6 +1,8 @@
 import { model } from "@/lib/gemini";
 import { dashboardAnalyticsService } from "@/services/dashboardAnalyticsService";
 import { donationService } from "@/services/donationService";
+import { nixtlaService } from "@/services/nixtlaService";
+import { salesService } from "@/services/salesService";
 import { db } from "@/lib/firebase";
 import {
     doc,
@@ -30,6 +32,77 @@ export interface ChatResponse {
         data: any;
     };
 }
+
+// Helper function to detect if query is about predictions/forecasts
+const isPredictiveQuery = (message: string): boolean => {
+    const lowerMsg = message.toLowerCase();
+    const predictiveKeywords = [
+        'predicción', 'prediccion', 'prediction', 'forecast', 'pronóstico', 'pronostico',
+        'demanda', 'demand', 'venderé', 'vendere', 'cuánto', 'cuanto',
+        'próximos días', 'proximos dias', 'next days', 'semana', 'week',
+        'tendencia', 'trend', 'futuro', 'future', 'proyección', 'projection',
+        'estimar', 'estimate', 'prever', 'anticipar'
+    ];
+    return predictiveKeywords.some(keyword => lowerMsg.includes(keyword));
+};
+
+// Fetch sales history and get Nixtla forecasts
+const fetchPredictiveContext = async (userId: string): Promise<string> => {
+    try {
+        console.log('🔮 Fetching predictive context from Nixtla...');
+
+        // Check if Nixtla is configured
+        if (!nixtlaService.isConfigured()) {
+            console.warn('⚠️ Nixtla not configured, using fallback context');
+            return '[Predicción no disponible: API de forecasting no configurada]';
+        }
+
+        // Fetch recent sales history (last 30 days)
+        const salesHistory = await salesService.getSalesHistory(userId, 30);
+
+        if (!salesHistory || salesHistory.length < 7) {
+            return '[Predicción limitada: Se necesitan al menos 7 días de datos históricos para predicciones precisas]';
+        }
+
+        // Format data for Nixtla
+        const historyData = salesHistory.map(sale => ({
+            date: sale.date,
+            value: sale.total || sale.quantity || 0
+        }));
+
+        // Call Nixtla TimeGPT for 7-day forecast
+        const forecasts = await nixtlaService.forecast(historyData, 7, 'D');
+
+        if (!forecasts || forecasts.length === 0) {
+            return '[Predicción temporal no disponible]';
+        }
+
+        // Format forecast context for Gemini
+        const totalPredicted = forecasts.reduce((sum, f) => sum + f.value, 0);
+        const avgDaily = totalPredicted / forecasts.length;
+
+        const forecastSummary = forecasts.map(f =>
+            `${f.timestamp}: ${Math.round(f.value)} unidades`
+        ).join(', ');
+
+        console.log('✅ Nixtla forecast received:', forecastSummary);
+
+        return `
+[DATOS DE PREDICCIÓN NIXTLA TimeGPT - USAR ESTOS DATOS EN TU RESPUESTA]:
+- Pronóstico próximos 7 días: ${forecastSummary}
+- Promedio diario estimado: ${Math.round(avgDaily)} unidades
+- Total estimado semanal: ${Math.round(totalPredicted)} unidades
+- Datos históricos analizados: ${salesHistory.length} días
+- Confianza: Alta (basado en datos reales del negocio)
+
+IMPORTANTE: Usa estos números específicos en tu respuesta. No inventes otros números.
+`;
+
+    } catch (error) {
+        console.error('❌ Error fetching predictive context:', error);
+        return '[Predicción temporalmente no disponible debido a un error técnico]';
+    }
+};
 
 export const geminiService = {
     async loadChatHistory(userId: string): Promise<ChatMessage[]> {
@@ -93,6 +166,12 @@ export const geminiService = {
 
             let context = "";
             const lowerMsg = message.toLowerCase();
+
+            // 🔮 NIXTLA INTEGRATION: Check for predictive intent
+            if (isPredictiveQuery(message)) {
+                const predictiveContext = await fetchPredictiveContext(userId || 'demo-user');
+                context += predictiveContext;
+            }
 
             // Basic RAG
             if (lowerMsg.includes('dashboard') || lowerMsg.includes('sales') || lowerMsg.includes('ventas')) {

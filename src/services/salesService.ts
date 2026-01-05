@@ -93,6 +93,40 @@ export const salesService = {
     }
   },
 
+  async getSalesHistory(userId: string, days: number): Promise<{ date: string; total: number; quantity: number }[]> {
+    try {
+      const sales = await this.getSales(userId);
+      const cutoffDate = new Date();
+      cutoffDate.setDate(cutoffDate.getDate() - days);
+
+      // Group by date to provide daily totals
+      const dailyMap = new Map<string, { total: number; quantity: number }>();
+
+      sales.forEach(s => {
+        const date = s.sale_date.split('T')[0];
+        if (new Date(date) >= cutoffDate) {
+          const current = dailyMap.get(date) || { total: 0, quantity: 0 };
+          const quantity = s.products ? s.products.reduce((acc, p) => acc + p.quantity, 0) : 1;
+
+          dailyMap.set(date, {
+            total: current.total + (Number(s.amount) || 0),
+            quantity: current.quantity + quantity
+          });
+        }
+      });
+
+      return Array.from(dailyMap.entries()).map(([date, data]) => ({
+        date,
+        total: data.total,
+        quantity: data.quantity
+      })).sort((a, b) => a.date.localeCompare(b.date));
+
+    } catch (error) {
+      console.error("Error fetching sales history:", error);
+      return [];
+    }
+  },
+
   // Manually create a sale record
   async createSaleFromOrder(userId: string, orderId: string, amount: number, products: SaleProduct[] = []): Promise<boolean> {
     try {
