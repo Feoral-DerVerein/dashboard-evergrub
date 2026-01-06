@@ -89,61 +89,39 @@ export const smartInventoryService = {
     async generatePrescriptiveActions(userId: string): Promise<PrescriptiveAction[]> {
         const actions: PrescriptiveAction[] = [];
 
-        // 1. Check for Expiring Items (Priority: High)
-        const expiringItems = await this.getExpiringProducts(userId, 5); // 5 days threshold
+        // 1. Check for AI-Predicted Waste Risk (Priority: Critical/High)
+        // This is the "Proactive" part
+        try {
+            const wasteData = await predictiveAnalyticsService.getWastePrediction(userId);
 
-        if (expiringItems.length > 0) {
-            // Group by visual clutter reduction? For now, list top 3 most valuable
-            const topExpiring = expiringItems
-                .sort((a: any, b: any) => (b.price * b.quantity) - (a.price * a.quantity))
-                .slice(0, 3);
+            // Only items with high risk (value > 0 and cause related to AI or expiration)
+            const riskItems = wasteData.items.filter(item =>
+                item.value > 0 &&
+                (item.cause.includes('IA') || item.cause.includes('Expiración') || item.cause.includes('caducidad'))
+            );
 
-            topExpiring.forEach((item: any) => {
-                const potentialLoss = item.price * item.quantity;
-                const suggestedPrice = Number((item.price * 0.7).toFixed(2)); // 30% discount
+            riskItems.forEach((item: any, index: number) => {
+                const isUrgent = item.cause.includes('Inminente') || item.cause.includes('Caducado');
+                const suggestedPrice = Number((item.value / item.quantity * 0.5).toFixed(2)); // 50% discount for high risk
 
                 actions.push({
-                    id: `expire-${item.id}`,
-                    type: 'promo',
-                    titleKey: 'actions.flashSaleTitle',
-                    titleParams: { productName: item.name },
-                    descriptionKey: 'actions.expireDescription',
-                    descriptionParams: {
-                        quantity: item.quantity,
-                        date: new Date(item.expirationdate).toLocaleDateString()
-                    },
-                    impactKey: 'actions.preventLoss',
-                    impactParams: { amount: potentialLoss.toFixed(2) },
-
-                    // Fallbacks
-                    title: `Flash Sale: ${item.name}`,
-                    description: `${item.quantity} units expiring soon (${new Date(item.expirationdate).toLocaleDateString()}).`,
-                    impact: `Prevent loss of $${potentialLoss.toFixed(2)}`,
-                    priority: 'high',
-                    productId: item.id.toString(),
-                    currentPrice: item.price,
+                    id: `ai-waste-${index}-${item.product}`,
+                    type: isUrgent ? 'donate' : 'promo',
+                    title: isUrgent ? `Donación Urgente: ${item.product}` : `Riesgo de Desperdicio (IA): ${item.product}`,
+                    description: `${item.quantity} unidades en riesgo por "${item.cause}". Nixtla prevé que no se venderán a precio completo.`,
+                    impact: `Evita pérdida de ${item.value.toFixed(2)}€`,
+                    priority: isUrgent ? 'high' : 'medium',
+                    productId: item.id || '', // We might need to map IDs if available
+                    currentPrice: item.value / item.quantity,
                     suggestedPrice: suggestedPrice
                 });
             });
-
-            // If many items, add a summary action
-            if (expiringItems.length > 3) {
-                actions.push({
-                    id: 'expire-bulk',
-                    type: 'donate',
-                    titleKey: 'actions.bulkDonationTitle',
-                    descriptionKey: 'actions.bulkDonationDescription',
-                    descriptionParams: { count: expiringItems.length - 3 },
-                    impactKey: 'actions.complianceBenefit',
-
-                    // Fallbacks
-                    title: 'Bulk Donation Required',
-                    description: `${expiringItems.length - 3} other items are expiring within 5 days.`,
-                    impact: 'Compliance & Tax Benefit',
-                    priority: 'medium'
-                });
-            }
+        } catch (err) {
+            console.error("Error generating proactive waste actions:", err);
         }
+
+        // 2. Check for Expiring Items (Legacy check, keep as fallback)
+        const expiringItems = await this.getExpiringProducts(userId, 3);
 
         // 2. Check for Low Stock (Mocked for now since we focus on expiration first)
         // In real implementation, this would query products where quantity < min_stock

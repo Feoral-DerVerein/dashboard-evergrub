@@ -173,6 +173,31 @@ export const dashboardAnalyticsService = {
         }
       });
 
+      // Alert 3: AI Proactive Waste Risk
+      try {
+        const { predictiveAnalyticsService } = await import('./predictiveAnalyticsService');
+        const wasteData = await predictiveAnalyticsService.getWastePrediction(userId);
+
+        // Filter for high value risks with specific AI surplus cause
+        const highRisks = wasteData.items.filter(item =>
+          item.value > 10 && (item.cause.includes('IA') || item.cause.includes('excedente'))
+        );
+
+        highRisks.forEach((item: any) => {
+          alerts.push({
+            title: "Proactive Waste Alert (IA)",
+            titleCode: "alert.waste_ia.title",
+            description: `High risk for ${item.product}: Nixtla predicts surplus of ${item.quantity} units.`,
+            descriptionCode: "alert.waste_ia.description",
+            descriptionParams: { productName: item.product, quantity: item.quantity },
+            severity: "critical",
+            timestamp: new Date().toISOString()
+          });
+        });
+      } catch (err) {
+        console.warn("Could not fetch proactive alerts:", err);
+      }
+
       if (alerts.length === 0) {
         alerts.push({
           title: "System Healthy",
@@ -184,7 +209,11 @@ export const dashboardAnalyticsService = {
         });
       }
 
-      return alerts.slice(0, 5); // Limit to top 5
+      // Sort by severity (critical first) and then timestamp
+      const severityMap = { critical: 0, warning: 1, info: 2 };
+      alerts.sort((a, b) => severityMap[a.severity] - severityMap[b.severity]);
+
+      return alerts.slice(0, 10); // Limit to top 10
     } catch (e) {
       return [];
     }
