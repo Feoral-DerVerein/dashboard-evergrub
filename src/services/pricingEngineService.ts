@@ -73,13 +73,12 @@ class PricingEngineService {
     }
   }
 
-  async createPricingRule(rule: Omit<PricingRule, 'id' | 'created_at' | 'updated_at'>): Promise<PricingRule> {
-    const user = auth.currentUser;
-    if (!user) throw new Error('User not authenticated');
+  async createPricingRule(rule: Omit<PricingRule, 'id' | 'created_at' | 'updated_at'>, userId: string): Promise<PricingRule> {
+    if (!userId) throw new Error('User ID required');
 
     const ruleData = {
       ...rule,
-      user_id: user.uid,
+      user_id: userId,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString()
     };
@@ -114,13 +113,12 @@ class PricingEngineService {
     }
   }
 
-  async createZoneMultiplier(zone: Omit<ZoneMultiplier, 'id' | 'created_at' | 'updated_at'>): Promise<ZoneMultiplier> {
-    const user = auth.currentUser;
-    if (!user) throw new Error('User not authenticated');
+  async createZoneMultiplier(zone: Omit<ZoneMultiplier, 'id' | 'created_at' | 'updated_at'>, userId: string): Promise<ZoneMultiplier> {
+    if (!userId) throw new Error('User ID required');
 
     const zoneData = {
       ...zone,
-      user_id: user.uid,
+      user_id: userId,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString()
     };
@@ -155,13 +153,12 @@ class PricingEngineService {
     }
   }
 
-  async createPriceHistory(history: Omit<PriceHistory, 'id' | 'changed_at'>): Promise<PriceHistory> {
-    const user = auth.currentUser;
-    if (!user) throw new Error('User not authenticated');
+  async createPriceHistory(history: Omit<PriceHistory, 'id' | 'changed_at'>, userId: string): Promise<PriceHistory> {
+    if (!userId) throw new Error('User ID required');
 
     const historyData = {
       ...history,
-      user_id: user.uid,
+      user_id: userId,
       changed_at: new Date().toISOString()
     };
 
@@ -202,10 +199,10 @@ class PricingEngineService {
     productId: number | string,
     newPrice: number,
     reason: string,
-    changedBy: 'automatic' | 'manual'
+    changedBy: 'automatic' | 'manual',
+    userId: string
   ): Promise<void> {
-    const user = auth.currentUser;
-    if (!user) throw new Error('User not authenticated');
+    if (!userId) throw new Error('User ID required');
 
     // Get current price
     const docRef = doc(db, 'products', String(productId));
@@ -235,7 +232,7 @@ class PricingEngineService {
       new_price: newPrice,
       reason,
       changed_by: changedBy,
-    });
+    }, userId);
   }
 
   // ============= AUTOMATION FUNCTIONS =============
@@ -284,7 +281,8 @@ class PricingEngineService {
             product.id,
             Number(newPrice.toFixed(2)),
             `Descuento automático por expiración (${daysUntilExpiry} días restantes) - ${applicableDiscount}% off`,
-            'automatic'
+            'automatic',
+            userId
           );
           updatedCount++;
           updatedProducts.push(product.name);
@@ -314,7 +312,8 @@ class PricingEngineService {
           product.id,
           Number(newPrice.toFixed(2)),
           `Ajuste de precio por zona (Multiplicador: ${newMultiplier}x)`,
-          'automatic'
+          'automatic',
+          userId
         );
         updatedCount++;
         updatedProducts.push(product.name);

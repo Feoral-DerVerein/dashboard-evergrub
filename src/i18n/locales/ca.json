@@ -101,27 +101,217 @@
             "available": "{{count}} productes disponibles"
         },
         "loading": "Carregant inventari...",
-        "empty": "No hi ha productes a l'inventari."
+        "empty": "No hi ha productes a l'inventari.",
+        "enterprise": {
+            "title": "Inventari Empresarial",
+            "subtitle": "Gestió avançada d'estoc i seguiment",
+            "refresh": "Actualitzar Dades",
+            "overview": "Resum d'Inventari",
+            "search_placeholder": "Cercar productes...",
+            "table": {
+                "product": "Producte",
+                "category": "Categoria",
+                "stock_level": "Nivell d'Estoc",
+                "status": "Estat",
+                "value": "Valor",
+                "actions": "Accions"
+            },
+            "loading": "Carregant inventari...",
+            "empty": "No s'han trobat productes",
+            "status": {
+                "low": "Estoc Baix",
+                "optimal": "Òptim"
+            },
+            "toast": {
+                "updated": "Estoc actualitzat",
+                "error": "Error en actualitzar estoc",
+                "fetch_error": "Error al carregar dades d'inventari"
+            }
+        },
+        "profile": {
+            "title": "Perfil de la Botiga",
+            "tabs": {
+                "profile": "Perfil de Botiga",
+                "payment": "Cobraments",
+                "compliance": "Compliment"
+            },
+            "logo_helper": "Logo oficial de l'empresa",
+            "fields": {
+                "name": "Nom de la Botiga",
+                "location": "Ubicació",
+                "description": "Descripció",
+                "phone": "Número de telèfon",
+                "email": "Adreça de correu",
+                "services": "Serveis i Categories"
+            },
+            "placeholders": {
+                "name": "Introdueix el nom de la teva botiga",
+                "location": "Afegeix la ubicació de la teva botiga",
+                "description": "Explica als teus clients sobre el teu negoci...",
+                "category": "Ex: Fleca, Làctics, etc."
+            },
+            "contact_data": "Dades de Contacte",
+            "opening_hours": "Horari d'Obertura",
+            "add_category": "Afegir Categoria",
+            "save_btn": "Desar Perfil de Botiga",
+            "saving": "Desant...",
+            "compliance": {
+                "title": "Configuració Legal Hisenda-Proof",
+                "desc": "Completa aquestes dades perquè els teus PDFs de donació siguin totalment legals.",
+                "legal_id": "IDENTIFICACIÓ LEGAL",
+                "legal_name": "Raó Social Completa",
+                "cif": "CIF",
+                "entity_type": "Tipus d'Entitat",
+                "fiscal_address": "Adreça Fiscal",
+                "responsible": "RESPONSABLE / FIRMANT",
+                "name": "Nom i Cognoms",
+                "position": "Càrrec",
+                "nif": "NIF/DNI",
+                "fiscal_params": "PARÀMETRES FISCALS",
+                "valuation_method": "Mètode de Valoració",
+                "fiscal_regime": "Règim Fiscal",
+                "save_btn": "Desar Configuració Legal",
+                "success": "Dades desades. Els teus PDFs es generaran automàticament."
+            },
+            "payment": {
+                "method_title": "MÈTODE DE COBRAMENT",
+                "method_label": "Mètode de Cobrament",
+                "currency": "Moneda",
+                "account_details": "DETALLS DE COMPTE",
+                "bank_name": "Nom del Banc",
+                "account_holder": "Nom del Titular",
+                "account_number": "Número de Compte",
+                "routing": "Codi BSB / Sucursal",
+                "paypal_email": "Email de PayPal",
+                "helper_text": "La teva informació de cobrament és segura i està encriptada.",
+                "delete_btn": "Eliminar Dades",
+                "save_btn": "Desar Cobrament",
+                "success": "Detalls de cobrament actualitzats amb èxit.",
+                "select_placeholder": "Selecciona un mètode de cobrament"
+            },
+            "dialog": {
+                "add_category": "Afegir Categoria",
+                "category_name": "Nom de la categoria",
+                "cancel": "Cancel·lar",
+                "add": "Afegir",
+                "delete_title": "Estàs segur?",
+                "delete_desc": "Aquesta acció eliminarà les teves dades de cobrament. No pots desfer aquesta acció.",
+                "delete_confirm": "Eliminar"
+            }
+        },
+        "settings": {
+            "square": {
+                "title": "Configuració Square",
+                "subtitle": "Actualitza les teves credencials i preferències d'integració",
+                "credentials_title": "Credencials API",
+                "credentials_desc": "Actualitza les teves credencials API de Square",
+                "app_id": "Application ID",
+                "access_token": "Access Token",
+                "location_id": "Location ID",
+                "update_btn": "Actualitzar Credencials",
+                "updating": "Actualitzant...",
+                "integration_title": "Configuració d'Integració",
+                "integration_desc": "Configura notificacions webhook i sincronització",
+                "webhook_url": "URL Webhook",
+                "webhook_helper": "Introdueix la teva URL de webhook de n8n per a sincronització en temps real",
+                "enable_webhook": "Habilitar Notificacions Webhook",
+                "enable_webhook_desc": "Rep actualitzacions en temps real de Square",
+                "auto_sync": "Auto-Sincronitzar Transaccions",
+                "auto_sync_desc": "Sincronitza automàticament les transaccions amb Square",
+                "save_btn": "Desar Configuració",
+                "saving": "Desant..."
+            }
+        }
     },
     "compliance_hub": {
         "title": "Centre d'Impacte i Compliment",
-        "subtitle": "Gestiona el compliment de la Llei 1/2025 i les donacions d'aliments en un sol lloc.",
+        "subtitle": "Gestió integral per al compliment de la Llei 1/2025 i la prevenció de residus.",
+        "header_desc": "Plataforma integral per al compliment de la Llei 1/2025 de Prevenció de les Pèrdues i el Malbaratament Alimentari.",
         "tabs": {
-            "overview": "Resum de Compliment",
-            "donations": "Gestió de Donacions"
+            "overview": "Resum",
+            "prevention": "Prevenció",
+            "donations": "Donacions",
+            "waste": "Residus",
+            "training": "Formació"
         },
         "risk_score": {
-            "title": "Puntuació de Risc Regulatori",
-            "medium": "Mitjà (45/100)",
-            "potential_fines": "Possibles multes: €2,001 - €60,000",
-            "reason": "Per què? Falten rebuts de donació del mes passat."
+            "title": "Nivell de Compliment",
+            "level": "Mitjà",
+            "attention_needed": "Atenció necessària en 2 àrees",
+            "missing_plan": "Pla de Prevenció incomplet"
         },
         "alerts": {
-            "title": "Alertes d'Incompliment",
-            "quota_title": "Quota de Donació Obligatòria No Complerta",
-            "quota_desc": "Has donat el 12% de l'excedent. La llei requereix un 20% pel teu nivell.",
-            "audit_title": "Informe d'Auditoria Pendent",
-            "audit_desc": "L'informe anual d'auditoria de residus venç en 15 dies."
+            "title": "Alertes de Compliment",
+            "pending_plan_title": "Pla de Prevenció Pendent",
+            "pending_plan_desc": "El termini per presentar el pla anual venç en 15 dies.",
+            "update_agreements_title": "Actualitzar Convenis",
+            "update_agreements_desc": "Revisar vigència de convenis amb ONGs receptores."
+        },
+        "kpi": {
+            "donations_month": "Donacions (Mes)",
+            "kg_recovered": "KG Recuperats",
+            "waste_registered": "Residus Registrats"
+        },
+        "prevention": {
+            "title": "Pla de Prevenció de Malbaratament",
+            "subtitle": "Art. 13 de la Llei 1/2025. Obligatori per a totes les empreses.",
+            "download_report": "Descarregar Informe Mensual (PDF)",
+            "create_record": "Crear Nou Registre",
+            "history_title": "Historial de Plans",
+            "history_desc": "Versions guardades i estat d'aprovació",
+            "table": {
+                "document": "Document",
+                "period": "Període",
+                "status": "Estat",
+                "generated_date": "Data Generació",
+                "actions": "Accions",
+                "loading": "Carregant...",
+                "empty": "No hi ha plans generats."
+            }
+        },
+        "donations": {
+            "agreements_title": "Convenis de Donació",
+            "register_ngo": "Registrar ONG",
+            "new_agreement": "Nou Conveni",
+            "contracts_desc": "Contractes vigents amb entitats receptores",
+            "valid_until": "Vigent fins: {{date}}",
+            "view_agreement": "Veure Conveni",
+            "upload_agreement": "Pujar Conveni",
+            "proposals_title": "Propostes de Donació Pendents",
+            "no_candidates": "No hi ha candidats actualment",
+            "expires": "Caduca: {{date}}",
+            "schedule": "Programar",
+            "history_title": "Registres de Donació",
+            "generate_certificate": "Generar Certificat",
+            "history_desc": "Historial i certificats d'entrega",
+            "table": {
+                "date": "Data",
+                "ngo": "ONG",
+                "qty": "Qtt",
+                "status": "Estat",
+                "evidence": "Evidència",
+                "empty": "Sense registres",
+                "verified": "Verificada",
+                "scheduled": "Programada",
+                "pending": "Pendent",
+                "download_delivery": "Descarregar Albarà (PDF)",
+                "download": "Descarregar",
+                "view_evidence": "Veure Evidència"
+            }
+        },
+        "waste": {
+            "register_title": "Registre de Pèrdues i Malbaratament",
+            "register_btn": "Registrar/Generar Informe",
+            "register_desc": "Obligació de mesurament intern",
+            "table": {
+                "date": "Data",
+                "reason": "Motiu",
+                "product": "Producte",
+                "kg": "KG",
+                "destination": "Destí Final"
+            },
+            "manager_title": "Gestor de Residus",
+            "manager_desc": "Acreditacions i Contractes"
         },
         "legal_docs": {
             "title": "Documents Legals",
@@ -130,7 +320,9 @@
             "dialog_title": "Generar Pla de Prevenció",
             "dialog_desc": "Això generarà un nou Pla de Prevenció de Malbaratament Alimentari basat en el teu inventari i dades de vendes actuals, complint amb les regulacions locals.",
             "cancel": "Cancel·lar",
-            "generate": "Generar"
+            "generate": "Generar",
+            "generate_model_182": "Generar Model 182 (AEAT)",
+            "other_docs": "Resta de Documentació"
         },
         "traceability": {
             "title": "Registre Complet de Traçabilitat",
@@ -465,5 +657,32 @@
             "description": "S'espera tràfic estable de clients"
         }
     },
-    "units": "unitats"
+    "units": "unitats",
+    "products": {
+        "sync": {
+            "title": "Sincronització de Productes (CSV)",
+            "subtitle": "Penja un CSV i executa'l ara o espera la sincronització nocturna (03:00 UTC).",
+            "download_template": "Descarregar plantilla CSV",
+            "upload_btn": "Pujar CSV",
+            "uploading": "Pujant...",
+            "run_now": "Executar ara",
+            "running": "Executant...",
+            "helper_text": "Ruta usada: imports/products.csv • Columnes: name, price, quantity, category...",
+            "toast": {
+                "select_file": "Selecciona un fitxer",
+                "uploaded": "CSV pujat",
+                "upload_desc": "S'ha guardat a imports/products.csv",
+                "error_upload": "Error en pujar",
+                "simulated": "Sync simulada",
+                "simulated_desc": "La funció de sincronització es migrarà a Cloud Functions aviat.",
+                "error_run": "Error en executar"
+            }
+        }
+    },
+    "cards": {
+        "ai_summary": {
+            "title": "Resum IA",
+            "recommendations": "Recomanacions"
+        }
+    }
 }

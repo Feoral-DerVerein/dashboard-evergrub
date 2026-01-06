@@ -31,13 +31,15 @@ interface ProductDetailsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   daysLeft: number | null;
+  onRefresh?: () => void;
 }
 
 export function ProductDetailsDialog({
   product,
   open,
   onOpenChange,
-  daysLeft
+  daysLeft,
+  onRefresh
 }: ProductDetailsDialogProps) {
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -67,6 +69,7 @@ export function ProductDetailsDialog({
         description: `${product.product_name} enviado a ${marketplace}`,
       });
       onOpenChange(false);
+      onRefresh?.();
     } catch (error: any) {
       console.error('Error publishing to marketplace:', error);
       toast({
@@ -98,6 +101,7 @@ export function ProductDetailsDialog({
         description: `${product.product_name} preparado para donación a ${organization}`,
       });
       onOpenChange(false);
+      onRefresh?.();
     } catch (error: any) {
       console.error('Error sending to donation:', error);
       toast({
@@ -133,6 +137,7 @@ export function ProductDetailsDialog({
       });
       setView('details'); // Go back to details or close
       onOpenChange(false);
+      onRefresh?.();
     } catch (error: any) {
       console.error('Error publishing to marketplaces:', error);
       toast({

@@ -85,7 +85,8 @@ const PriceSimulatorCard = () => {
         selectedProduct.id,
         newPrice,
         'Ajuste manual desde simulador',
-        'manual'
+        'manual',
+        user.uid
       );
 
       toast.success('Precio aplicado correctamente');

@@ -121,11 +121,38 @@
             "food_waste_reduced": "Food Waste Reduced"
         },
         "insights": {
+            "title": "Customer Insights",
             "customer_satisfaction": "Customer Satisfaction",
             "return_rate": "Return Rate",
             "retention_rate": "Retention Rate",
             "avg_order_value": "Avg Order Value",
             "conversion_rate": "Conversion Rate"
+        },
+        "surprise_bags": {
+            "performance_title": "Surprise Bags Performance",
+            "active": "Active Surprise Bags",
+            "revenue": "Surprise Bag Revenue",
+            "waste_prevented": "Food Waste Prevented",
+            "environmental_impact": "Environmental Impact",
+            "total_created": "Total created: {{count}}",
+            "sales_percentage": "15% of total sales",
+            "through_bags": "Through surprise bags",
+            "emissions_saved": "Emissions saved"
+        },
+        "customer_satisfaction": {
+            "title": "Customer Satisfaction & Performance",
+            "surprise_bag_rating": "Surprise Bag rating",
+            "store_rating": "Store experience rating",
+            "cancellations": "Cancellations",
+            "refunds": "Refunds"
+        },
+        "status": {
+            "looks_good": "Looks good"
+        },
+        "savings_waste": {
+            "title": "Savings & Food Waste",
+            "cost_savings": "Cost Savings",
+            "waste_reduced": "Food Waste Reduced"
         }
     },
     "predictive": {
@@ -147,27 +174,238 @@
             "available": "{{count}} products available"
         },
         "loading": "Loading inventory...",
-        "empty": "No products in inventory."
+        "empty": "No products in inventory.",
+        "enterprise": {
+            "title": "Enterprise Inventory",
+            "subtitle": "Advanced stock management and tracking",
+            "refresh": "Refresh Data",
+            "overview": "Inventory Overview",
+            "search_placeholder": "Search products...",
+            "table": {
+                "product": "Product",
+                "category": "Category",
+                "stock_level": "Stock Level",
+                "status": "Status",
+                "value": "Value",
+                "actions": "Actions"
+            },
+            "loading": "Loading inventory...",
+            "empty": "No products found",
+            "status": {
+                "low": "Low Stock",
+                "optimal": "Optimal"
+            },
+            "toast": {
+                "updated": "Stock updated",
+                "error": "Failed to update stock",
+                "fetch_error": "Failed to load inventory data"
+            }
+        }
+    },
+    "profile": {
+        "title": "Store Profile",
+        "tabs": {
+            "profile": "Store Profile",
+            "payment": "Payment",
+            "compliance": "Compliance"
+        },
+        "logo_helper": "Official company logo",
+        "fields": {
+            "name": "Store Name",
+            "location": "Location",
+            "description": "Description",
+            "phone": "Phone Number",
+            "email": "Email Address",
+            "services": "Services & Categories"
+        },
+        "placeholders": {
+            "name": "Enter your store name",
+            "location": "Add your store location",
+            "description": "Tell your customers about your business...",
+            "category": "Ex: Bakery, Dairy, etc."
+        },
+        "contact_data": "Contact Details",
+        "opening_hours": "Opening Hours",
+        "add_category": "Add Category",
+        "save_btn": "Save Store Profile",
+        "saving": "Saving...",
+        "compliance": {
+            "title": "Hacienda-Proof Legal Settings",
+            "desc": "Complete these details so your donation PDFs are fully legal.",
+            "legal_id": "LEGAL IDENTIFICATION",
+            "legal_name": "Full Legal Name",
+            "cif": "Tax ID (CIF)",
+            "entity_type": "Entity Type",
+            "fiscal_address": "Fiscal Address",
+            "responsible": "RESPONSIBLE / SIGNATORY",
+            "name": "Full Name",
+            "position": "Position",
+            "nif": "ID Number (NIF/DNI)",
+            "fiscal_params": "FISCAL PARAMETERS",
+            "valuation_method": "Valuation Method",
+            "fiscal_regime": "Fiscal Regime",
+            "save_btn": "Save Legal Settings",
+            "success": "Data saved. Your PDFs will generate automatically."
+        },
+        "payment": {
+            "method_title": "PAYMENT METHOD",
+            "method_label": "Payment Method",
+            "currency": "Currency",
+            "account_details": "ACCOUNT DETAILS",
+            "bank_name": "Bank Name",
+            "account_holder": "Account Holder Name",
+            "account_number": "Account Number",
+            "routing": "BSB / Branch Code",
+            "paypal_email": "PayPal Email",
+            "helper_text": "Your payment information is secure and encrypted.",
+            "delete_btn": "Delete Data",
+            "save_btn": "Save Payment",
+            "success": "Payment details updated successfully.",
+            "select_placeholder": "Select a payment method"
+        },
+        "dialog": {
+            "add_category": "Add Category",
+            "category_name": "Category Name",
+            "cancel": "Cancel",
+            "add": "Add",
+            "delete_title": "Are you sure?",
+            "delete_desc": "This action will delete your payment details. You cannot undo this action.",
+            "delete_confirm": "Delete"
+        }
+    },
+    "settings": {
+        "square": {
+            "title": "Square Settings",
+            "subtitle": "Update your credentials and integration preferences",
+            "credentials_title": "API Credentials",
+            "credentials_desc": "Update your Square API credentials",
+            "app_id": "Application ID",
+            "access_token": "Access Token",
+            "location_id": "Location ID",
+            "update_btn": "Update Credentials",
+            "updating": "Updating...",
+            "integration_title": "Integration Settings",
+            "integration_desc": "Configure webhook notifications and synchronization",
+            "webhook_url": "Webhook URL",
+            "webhook_helper": "Enter your n8n webhook URL for real-time synchronization",
+            "enable_webhook": "Enable Webhook Notifications",
+            "enable_webhook_desc": "Receive real-time updates from Square",
+            "auto_sync": "Auto-Sync Transactions",
+            "auto_sync_desc": "Automatically synchronize transactions with Square",
+            "save_btn": "Save Settings",
+            "saving": "Saving..."
+        }
+    },
+    "products": {
+        "sync": {
+            "title": "Product Sync (CSV)",
+            "subtitle": "Upload a CSV and run it now or wait for the nightly sync (03:00 UTC).",
+            "download_template": "Download CSV template",
+            "upload_btn": "Upload CSV",
+            "uploading": "Uploading...",
+            "run_now": "Run now",
+            "running": "Running...",
+            "helper_text": "Used path: imports/products.csv • Columns: name, price, quantity, category...",
+            "toast": {
+                "select_file": "Select a file",
+                "uploaded": "CSV uploaded",
+                "upload_desc": "Saved to imports/products.csv",
+                "error_upload": "Upload error",
+                "simulated": "Sync simulated",
+                "simulated_desc": "Sync function will migrate to Cloud Functions soon.",
+                "error_run": "Execution error"
+            }
+        }
     },
     "compliance_hub": {
         "title": "Impact & Compliance Hub",
-        "subtitle": "Manage Ley 1/2025 compliance and food donations in one place.",
+        "subtitle": "Comprehensive management for Law 1/2025 compliance and waste prevention.",
+        "header_desc": "Comprehensive platform for compliance with Law 1/2025 on Prevention of Food Loss and Waste.",
         "tabs": {
-            "overview": "Compliance Overview",
-            "donations": "Donation Management"
+            "overview": "Overview",
+            "prevention": "Prevention",
+            "donations": "Donations",
+            "waste": "Waste",
+            "training": "Training"
         },
         "risk_score": {
-            "title": "Regulatory Risk Score",
-            "medium": "Medium (45/100)",
-            "potential_fines": "Potential fines: €2,001 - €60,000",
-            "reason": "Why? Missing donation receipts for last month."
+            "title": "Compliance Level",
+            "level": "Medium",
+            "attention_needed": "Attention required in 2 areas",
+            "missing_plan": "Prevention Plan incomplete"
         },
         "alerts": {
-            "title": "Non-Compliance Alerts",
-            "quota_title": "Mandatory Donation Quota Not Met",
-            "quota_desc": "You have donated 12% of surplus. Law requires 20% for your tier.",
-            "audit_title": "Audit Report Due",
-            "audit_desc": "Annual waste audit report is due in 15 days."
+            "title": "Compliance Alerts",
+            "pending_plan_title": "Prevention Plan Pending",
+            "pending_plan_desc": "Deadline to submit annual plan is in 15 days.",
+            "update_agreements_title": "Update Agreements",
+            "update_agreements_desc": "Review validity of agreements with recipient NGOs."
+        },
+        "kpi": {
+            "donations_month": "Donations (Month)",
+            "kg_recovered": "KG Recovered",
+            "waste_registered": "Registered Waste"
+        },
+        "prevention": {
+            "title": "Food Waste Prevention Plan",
+            "subtitle": "Art. 13 of Law 1/2025. Mandatory for all businesses.",
+            "download_report": "Download Monthly Report (PDF)",
+            "create_record": "Create New Record",
+            "history_title": "Plan History",
+            "history_desc": "Saved versions and approval status",
+            "table": {
+                "document": "Document",
+                "period": "Period",
+                "status": "Status",
+                "generated_date": "Generated Date",
+                "actions": "Actions",
+                "loading": "Loading...",
+                "empty": "No plans generated."
+            }
+        },
+        "donations": {
+            "agreements_title": "Donation Agreements",
+            "register_ngo": "Register NGO",
+            "new_agreement": "New Agreement",
+            "contracts_desc": "Active agreements with recipient entities",
+            "valid_until": "Valid until: {{date}}",
+            "view_agreement": "View Agreement",
+            "upload_agreement": "Upload Agreement",
+            "proposals_title": "Pending Donation Proposals",
+            "no_candidates": "No candidates currently",
+            "expires": "Expires: {{date}}",
+            "schedule": "Schedule",
+            "history_title": "Donation Records",
+            "generate_certificate": "Generate Certificate",
+            "history_desc": "History and delivery certificates",
+            "table": {
+                "date": "Date",
+                "ngo": "NGO",
+                "qty": "Qty",
+                "status": "Status",
+                "evidence": "Evidence",
+                "empty": "No records",
+                "verified": "Verified",
+                "scheduled": "Scheduled",
+                "pending": "Pending",
+                "download_delivery": "Download Delivery Note (PDF)",
+                "download": "Download",
+                "view_evidence": "View Evidence"
+            }
+        },
+        "waste": {
+            "register_title": "Loss and Waste Register",
+            "register_btn": "Register/Generate Report",
+            "register_desc": "Internal measurement obligation",
+            "table": {
+                "date": "Date",
+                "reason": "Reason",
+                "product": "Product",
+                "kg": "KG",
+                "destination": "Final Destination"
+            },
+            "manager_title": "Waste Manager",
+            "manager_desc": "Accreditations and Contracts"
         },
         "legal_docs": {
             "title": "Legal Documents",
@@ -176,7 +414,9 @@
             "dialog_title": "Generate Prevention Plan",
             "dialog_desc": "This will generate a new Food Waste Prevention Plan based on your current inventory and sales data, compliant with local regulations.",
             "cancel": "Cancel",
-            "generate": "Generate"
+            "generate": "Generate",
+            "generate_model_182": "Generate Model 182 (Tax)",
+            "other_docs": "Other Documentation"
         },
         "traceability": {
             "title": "Complete Traceability Log",
@@ -370,6 +610,10 @@
             "risk": "Risk",
             "units_day": "units/day"
         },
+        "ai_summary": {
+            "title": "AI Summary",
+            "recommendations": "Recommendations"
+        },
         "recommendation_engine": {
             "title": "Actionable Recommendations",
             "no_data": "No recommendations available at this time"
@@ -511,38 +755,5 @@
             "description": "Steady foot traffic expected"
         }
     },
-    "units": "units",
-    "kpi": {
-        "surprise_bags": {
-            "performance_title": "Surprise Bags Performance",
-            "active": "Active Surprise Bags",
-            "revenue": "Surprise Bag Revenue",
-            "waste_prevented": "Food Waste Prevented",
-            "environmental_impact": "Environmental Impact",
-            "total_created": "Total created: {{count}}",
-            "sales_percentage": "15% of total sales",
-            "through_bags": "Through surprise bags",
-            "emissions_saved": "Emissions saved"
-        },
-        "customer_satisfaction": {
-            "title": "Customer Satisfaction & Performance",
-            "surprise_bag_rating": "Surprise Bag rating",
-            "store_rating": "Store experience rating",
-            "cancellations": "Cancellations",
-            "refunds": "Refunds"
-        },
-        "status": {
-            "looks_good": "Looks good"
-        },
-        "insights": {
-            "title": "Customer Insights",
-            "conversion_rate": "Conversion Rate",
-            "return_rate": "Return Rate"
-        },
-        "savings_waste": {
-            "title": "Savings & Food Waste",
-            "cost_savings": "Cost Savings",
-            "waste_reduced": "Food Waste Reduced"
-        }
-    }
+    "units": "units"
 }

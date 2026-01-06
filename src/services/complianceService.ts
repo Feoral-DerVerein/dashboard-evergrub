@@ -31,6 +31,17 @@ export interface TrainingSession {
     created_at: string;
 }
 
+export interface WasteEntry {
+    id: string;
+    tenant_id: string;
+    date: string;
+    product: string;
+    kg: string;
+    reason: string;
+    destination: string;
+    created_at: string;
+}
+
 export class ComplianceService {
 
     async getDocuments(userId: string): Promise<LegalDocument[]> {
@@ -91,6 +102,35 @@ export class ComplianceService {
             await updateDoc(docRef, data);
         } catch (error) {
             console.error("Error updating training session:", error);
+            throw error;
+        }
+    }
+
+    async getWasteEntries(userId: string): Promise<WasteEntry[]> {
+        try {
+            const q = query(
+                collection(db, "waste_logs"),
+                where("tenant_id", "==", userId)
+            );
+            const snapshot = await getDocs(q);
+            const entries = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as WasteEntry));
+
+            // Sort in memory to avoid Firestore Composite Index requirement
+            return entries.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        } catch (error) {
+            console.error("Error fetching waste entries:", error);
+            return [];
+        }
+    }
+
+    async addWasteEntry(entry: Omit<WasteEntry, 'id' | 'created_at'>): Promise<void> {
+        try {
+            await addDoc(collection(db, "waste_logs"), {
+                ...entry,
+                created_at: new Date().toISOString()
+            });
+        } catch (error) {
+            console.error("Error adding waste entry:", error);
             throw error;
         }
     }

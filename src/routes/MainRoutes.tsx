@@ -37,6 +37,7 @@ import PredictiveAnalytics from "@/pages/PredictiveAnalytics";
 import Wishlist from "@/pages/Wishlist";
 import Autopilot from "@/pages/Autopilot";
 import TestDataInjector from "@/pages/TestDataInjector";
+import QuickDataInjector from "@/pages/QuickDataInjector";
 
 import InventoryEnterprise from "@/pages/InventoryEnterprise";
 import ForecastingEnterprise from "@/pages/ForecastingEnterprise";
@@ -92,6 +93,7 @@ const MainRoutes = () => {
         <Route path="/wishlist" element={<Wishlist />} />
         <Route path="/autopilot" element={<Autopilot />} />
         <Route path="/test-data" element={<TestDataInjector />} />
+        <Route path="/quick-inject" element={<QuickDataInjector />} />
         <Route path="/inventory-enterprise" element={<InventoryEnterprise />} />
         <Route path="/forecasting" element={<ForecastingEnterprise />} />
         <Route path="/legal" element={<ComplianceHub />} />

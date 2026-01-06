@@ -189,14 +189,6 @@ const INTEGRATION_CONFIGS: Record<string, IntegrationConfig> = {
             { id: 'auth_key', label: 'Auth Key', placeholder: 'CR-', type: 'password' }
         ]
     },
-    caritas: {
-        name: "Cáritas",
-        logoUrl: "/integration-logos/caritas-logo.png",
-        description: "Suministro de excedentes a Cáritas.",
-        fields: [
-            { id: 'api_token', label: 'API Token', placeholder: 'CAR...', type: 'password' }
-        ]
-    },
     'banc-aliments-barcelona': {
         name: "Banc dels Aliments",
         logoUrl: "/integration-logos/banc-aliments-barcelona-logo.png",

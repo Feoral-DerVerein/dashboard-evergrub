@@ -99,18 +99,31 @@ export const predictiveAnalyticsService = {
       // 3. Nixtla Integration (Adapter Pattern)
       try {
         // Import dynamically if needed or just use the static import
+        console.log('🔍 Checking Nixtla configuration...');
+        console.log('   API Key configured:', nixtlaService.isConfigured());
+
         if (nixtlaService.isConfigured()) {
           const history = Array.from(resultMap.entries())
             .sort((a, b) => new Date(a[0]).getTime() - new Date(b[0]).getTime())
             .map(([date, value]) => ({ date, value }));
+
+          console.log(`📊 Historical data points: ${history.length}`);
+          console.log('   Sample data:', history.slice(0, 3));
 
           // Determine horizon
           const horizon = 7; // Default for 'day'
           // Map 'timeRange' to Nixtla freq
           const freq = timeRange === 'hour' ? 'H' : timeRange === 'week' ? 'W' : 'D';
 
+          console.log(`🚀 Calling Nixtla API with horizon=${horizon}, freq=${freq}...`);
+
           // Attempt Forecast via Nixtla
           const nixtlaForecast = await nixtlaService.forecast(history, horizon, freq);
+
+          console.log(`✅ Nixtla returned ${nixtlaForecast.length} predictions`);
+          if (nixtlaForecast.length > 0) {
+            console.log('   Sample forecast:', nixtlaForecast.slice(0, 3));
+          }
 
           if (nixtlaForecast.length > 0) {
             // Append historical data
@@ -135,6 +148,7 @@ export const predictiveAnalyticsService = {
               });
             }
 
+
             // Future (Nixtla)
             nixtlaForecast.forEach(f => {
               finalData.push({
@@ -145,60 +159,26 @@ export const predictiveAnalyticsService = {
               });
             });
 
+            console.log('✅ Using REAL Nixtla predictions');
             return finalData;
+          } else {
+            console.error('⚠️ Nixtla returned 0 predictions');
+            throw new Error('Nixtla returned no predictions. Please check your data or try again.');
           }
+        } else {
+          console.error('⚠️ Nixtla not configured');
+          throw new Error('Nixtla forecasting service is not configured');
         }
       } catch (nixtlaError) {
-        console.warn('Nixtla forecast failed, reverting to internal heuristic:', nixtlaError);
-        // Continue to internal fallbacks below...
+        console.error('❌ Nixtla forecast failed:', nixtlaError);
+
+        // Re-throw the error so it propagates to the caller
+        throw new Error(
+          `Forecasting failed: ${nixtlaError instanceof Error ? nixtlaError.message : 'Unknown error'}. ` +
+          'Please ensure you have sufficient historical data and try again.'
+        );
       }
 
-      // 4. Internal Heuristic Fallback (Original Logic)
-      const intervals = timeRange === 'hour' ? 24 : timeRange === 'day' ? 30 : timeRange === 'week' ? 12 : 12;
-      const finalData: SalesPrediction[] = [];
-      const now = new Date();
-
-      // PAST + CURRENT
-      for (let i = intervals; i >= 0; i--) {
-        const d = new Date();
-
-        let key = '';
-        if (timeRange === 'hour') { d.setHours(d.getHours() - i); d.setMinutes(0, 0, 0); key = d.toISOString(); }
-        else if (timeRange === 'day') { d.setDate(d.getDate() - i); key = d.toISOString().split('T')[0]; }
-        else if (timeRange === 'week') { d.setDate(d.getDate() - i * 7); const day = d.getDay(); const diff = d.getDate() - day + (day === 0 ? -6 : 1); d.setDate(diff); key = d.toISOString().split('T')[0]; }
-        else { d.setMonth(d.getMonth() - i); key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; }
-
-        const val = resultMap.get(key);
-
-        finalData.push({
-          date: d.toISOString(),
-          actual: val !== undefined ? val : 0,
-          predicted: (val || 0) * (0.9 + Math.random() * 0.2), // Simple hysteresis for historical prediction line
-          confidence: 1
-        });
-      }
-
-      // FUTURE (Simple projection)
-      for (let i = 1; i <= 7; i++) {
-        const d = new Date();
-        // Shift forward
-        if (timeRange === 'hour') d.setHours(d.getHours() + i);
-        else if (timeRange === 'day') d.setDate(d.getDate() + i);
-        else if (timeRange === 'week') d.setDate(d.getDate() + i * 7);
-        else d.setMonth(d.getMonth() + i);
-
-        // Simple random projection based on average of last known
-        const avg = Array.from(resultMap.values()).reduce((a, b) => a + b, 0) / (resultMap.size || 1) || 1000;
-
-        finalData.push({
-          date: d.toISOString(),
-          actual: undefined, // It's future
-          predicted: avg * (0.8 + Math.random() * 0.4),
-          confidence: 0.7 - (i * 0.05)
-        });
-      }
-
-      return finalData;
 
     } catch (e) {
       console.error("Error calculating sales prediction:", e);
@@ -383,22 +363,91 @@ export const predictiveAnalyticsService = {
       const expiringItems: WasteItem[] = [];
       let totalValue = 0;
 
+      // Try to get Nixtla forecast for demand prediction
+      let avgDailyDemand = 0;
+      try {
+        if (nixtlaService.isConfigured()) {
+          const salesQuery = query(
+            collection(db, 'sales'),
+            where('tenant_id', '==', userId)
+          );
+          const salesSnapshot = await getDocs(salesQuery);
+          const sales = salesSnapshot.docs.map(doc => doc.data());
+
+          if (sales.length >= 7) {
+            const salesMap = new Map<string, number>();
+            sales.forEach(sale => {
+              const date = new Date(sale.sale_date || sale.created_at);
+              const key = date.toISOString().split('T')[0];
+              const current = salesMap.get(key) || 0;
+              salesMap.set(key, current + (Number(sale.total_price) || 0));
+            });
+
+            const history = Array.from(salesMap.entries())
+              .sort((a, b) => new Date(a[0]).getTime() - new Date(b[0]).getTime())
+              .map(([date, value]) => ({ date, value }));
+
+            const forecasts = await nixtlaService.forecast(history, 7, 'D');
+            if (forecasts.length > 0) {
+              avgDailyDemand = forecasts.reduce((sum, f) => sum + f.value, 0) / forecasts.length;
+            }
+          }
+        }
+      } catch (forecastError) {
+        console.warn('Could not get Nixtla forecast for waste prediction:', forecastError);
+      }
+
       for (const p of allProducts) {
         const expDate = p.expiration_date || p.expiryDate;
         if (!expDate) continue;
 
         const date = new Date(expDate);
-        if (date <= nextWeek && Number(p.stock_quantity || p.quantity) > 0) {
-          const qty = Number(p.stock_quantity || p.quantity);
-          const price = Number(p.price || 0);
-          const value = qty * price;
+        const qty = Number(p.stock_quantity || p.quantity);
+        if (qty <= 0) continue;
 
+        const price = Number(p.price || 0);
+        const value = qty * price;
+
+        // Enhanced waste prediction using Nixtla forecast
+        let cause = '';
+        let isAtRisk = false;
+
+        if (date <= today) {
+          cause = 'Caducado';
+          isAtRisk = true;
+        } else if (date <= nextWeek) {
+          // Check if demand forecast suggests it won't sell
+          if (avgDailyDemand > 0) {
+            const daysToExpiry = Math.ceil((date.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+            const expectedSales = avgDailyDemand * daysToExpiry;
+
+            if (qty > expectedSales * 1.5) {
+              cause = 'Próxima caducidad + Baja demanda prevista';
+              isAtRisk = true;
+            } else {
+              cause = 'Próxima caducidad';
+              isAtRisk = true;
+            }
+          } else {
+            cause = 'Próxima caducidad';
+            isAtRisk = true;
+          }
+        } else if (avgDailyDemand > 0) {
+          // Check for overstock even if not expiring soon
+          const daysOfStock = qty / (avgDailyDemand / (price || 1)); // Rough estimate
+          if (daysOfStock > 30) {
+            cause = 'Sobrestock';
+            isAtRisk = true;
+          }
+        }
+
+        if (isAtRisk) {
           totalValue += value;
           expiringItems.push({
             product: p.product_name || p.name || 'Unknown',
             quantity: qty,
             value: value,
-            cause: date < today ? 'Caducado' : 'Próxima caducidad'
+            cause
           });
         }
       }

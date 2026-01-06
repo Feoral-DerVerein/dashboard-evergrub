@@ -3,25 +3,27 @@ import { storage } from "@/lib/firebase";
 import { ref, uploadBytes } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
+import { useTranslation } from "react-i18next";
 
 const ProductSync = () => {
   const { toast } = useToast();
+  const { t } = useTranslation();
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
 
   const handleUpload = async () => {
     if (!file) {
-      toast({ title: "Selecciona un archivo", variant: "destructive" });
+      toast({ title: t('products.sync.toast.select_file'), variant: "destructive" });
       return;
     }
     setIsUploading(true);
     try {
       const storageRef = ref(storage, "imports/products.csv");
       await uploadBytes(storageRef, file);
-      toast({ title: "CSV subido", description: "Se guardó en imports/products.csv" });
+      toast({ title: t('products.sync.toast.uploaded'), description: t('products.sync.toast.upload_desc') });
     } catch (e: any) {
-      toast({ title: "Error al subir", description: e?.message || "Inténtalo de nuevo", variant: "destructive" });
+      toast({ title: t('products.sync.toast.error_upload'), description: e?.message || "Inténtalo de nuevo", variant: "destructive" });
     } finally {
       setIsUploading(false);
     }
@@ -37,11 +39,11 @@ const ProductSync = () => {
       await new Promise(resolve => setTimeout(resolve, 1000));
 
       toast({
-        title: "Sync simulada",
-        description: "La función de sincronización se migrará a Cloud Functions pronto."
+        title: t('products.sync.toast.simulated'),
+        description: t('products.sync.toast.simulated_desc')
       });
     } catch (e: any) {
-      toast({ title: "Error al ejecutar", description: e?.message || "Revisa logs", variant: "destructive" });
+      toast({ title: t('products.sync.toast.error_run'), description: e?.message || "Revisa logs", variant: "destructive" });
     } finally {
       setIsRunning(false);
     }
@@ -50,8 +52,8 @@ const ProductSync = () => {
   return (
     <main className="p-6 space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold">Sync de productos (CSV)</h1>
-        <p className="text-sm text-gray-500">Sube un CSV y ejecútalo ahora o espera la sync nocturna (03:00 UTC).</p>
+        <h1 className="text-2xl font-semibold">{t('products.sync.title')}</h1>
+        <p className="text-sm text-gray-500">{t('products.sync.subtitle')}</p>
       </header>
 
       <section className="space-y-3 max-w-xl">
@@ -60,18 +62,18 @@ const ProductSync = () => {
           download
           className="inline-flex items-center text-indigo-600 hover:text-indigo-700 text-sm"
         >
-          Descargar plantilla CSV
+          {t('products.sync.download_template')}
         </a>
         <div className="flex items-center gap-3">
           <input type="file" accept=".csv" onChange={(e) => setFile(e.target.files?.[0] || null)} />
           <Button onClick={handleUpload} disabled={isUploading}>
-            {isUploading ? "Subiendo..." : "Subir CSV"}
+            {isUploading ? t('products.sync.uploading') : t('products.sync.upload_btn')}
           </Button>
         </div>
         <Button variant="secondary" onClick={handleRunNow} disabled={isRunning}>
-          {isRunning ? "Ejecutando..." : "Ejecutar ahora"}
+          {isRunning ? t('products.sync.running') : t('products.sync.run_now')}
         </Button>
-        <p className="text-xs text-gray-500">Ruta usada: imports/products.csv • Columnas: name, price, quantity, category, brand, description, barcode, image, expirationDate, userid, storeid</p>
+        <p className="text-xs text-gray-500">{t('products.sync.helper_text')}</p>
       </section>
     </main>
   );

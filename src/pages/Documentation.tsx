@@ -33,79 +33,245 @@ export default function Documentation() {
 
                 {/* User Guide Content */}
                 <TabsContent value="user-guide" className="mt-6 space-y-6">
-                    <div className="grid gap-6 md:grid-cols-2">
-                        {/* Compliance Section */}
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2">
-                                    <Shield className="h-5 w-5 text-blue-600" />
-                                    Compliance & Reporting
-                                </CardTitle>
-                                <CardDescription>
-                                    How to generate legal reports for Ley 1/2025.
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="space-y-2">
-                                    <h3 className="font-semibold">Generate Reports</h3>
-                                    <p className="text-sm text-gray-600">
-                                        Navigate to the <strong>Compliance Hub</strong> or <strong>Dashboard</strong> and click "Generate Report".
+                    <div className="prose max-w-none">
+                        <ScrollArea className="h-[800px] w-full rounded-md border p-6">
+                            <div className="space-y-8">
+                                {/* Introduction */}
+                                <div>
+                                    <h2 className="text-2xl font-bold mb-4">📖 Bienvenido a Negentropy AI</h2>
+                                    <p className="text-gray-700">
+                                        Negentropy AI es tu plataforma inteligente para <strong>reducir el desperdicio alimentario</strong>,
+                                        cumplir con la <strong>Ley 7/2022</strong> española, y <strong>optimizar tu negocio</strong> mediante
+                                        predicciones basadas en inteligencia artificial.
                                     </p>
-                                    <ul className="list-disc pl-5 text-sm text-gray-600 space-y-1">
-                                        <li>
-                                            <strong>Compliance Report (Ley 1/2025)</strong>: Use this to audits. It checks if your donation rate is &gt;20%.
-                                        </li>
-                                        <li>
-                                            <strong>Prevention Plan</strong>: Strategic document required by law.
-                                        </li>
-                                    </ul>
                                 </div>
-                            </CardContent>
-                        </Card>
 
-                        {/* Scenarios Section */}
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2">
-                                    <Network className="h-5 w-5 text-purple-600" />
-                                    Scenario Planning
-                                </CardTitle>
-                                <CardDescription>
-                                    Using "What-if" analysis for forecasting.
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="space-y-2">
-                                    <h3 className="font-semibold">Switching Scenarios</h3>
-                                    <p className="text-sm text-gray-600">
-                                        On the Dashboard header, use the scenario dropdown:
-                                    </p>
-                                    <ul className="list-disc pl-5 text-sm text-gray-600 space-y-1">
-                                        <li><strong>Base</strong>: Standard AI prediction based on history.</li>
-                                        <li><strong>Optimistic</strong>: Assumes 20% growth. Good for planning expansions.</li>
-                                        <li><strong>Crisis</strong>: Assumes 30% drop. Useful for risk management.</li>
-                                    </ul>
-                                </div>
-                            </CardContent>
-                        </Card>
+                                {/* Dashboard Module */}
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle className="flex items-center gap-2">
+                                            🏠 Dashboard (Panel Principal)
+                                        </CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="space-y-4">
+                                        <div>
+                                            <h4 className="font-semibold mb-2">¿Qué es?</h4>
+                                            <p className="text-sm text-gray-600">
+                                                El Dashboard es tu centro de control donde ves un resumen completo de tu negocio en tiempo real.
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <h4 className="font-semibold mb-2">KPIs Principales:</h4>
+                                            <ul className="list-disc pl-5 text-sm text-gray-600 space-y-1">
+                                                <li><strong>💰 Ingresos Totales</strong>: Cuánto has vendido</li>
+                                                <li><strong>📦 Productos Activos</strong>: Número de productos en catálogo</li>
+                                                <li><strong>📊 Ventas Totales</strong>: Cantidad de transacciones</li>
+                                                <li><strong>♻️ Desperdicio Evitado</strong>: Kg de alimentos salvados</li>
+                                            </ul>
+                                        </div>
+                                        <div>
+                                            <h4 className="font-semibold mb-2">Asistente Aladdin AI 🤖:</h4>
+                                            <p className="text-sm text-gray-600">
+                                                Chatbot inteligente que responde preguntas sobre tu negocio.
+                                                Ejemplos: "¿Qué productos caducan esta semana?", "¿Cuál es mi producto más vendido?"
+                                            </p>
+                                        </div>
+                                    </CardContent>
+                                </Card>
 
-                        {/* Prescriptive Actions */}
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2">
-                                    <Zap className="h-5 w-5 text-yellow-600" />
-                                    Prescriptive Actions
-                                </CardTitle>
-                                <CardDescription>
-                                    AI-driven actionable recommendations.
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <p className="text-sm text-gray-600">
-                                    The dashboard analyzes your active scenario and suggests concrete actions (e.g., "Liquidate Stock", "Order More") to maximize profit or minimize waste.
-                                </p>
-                            </CardContent>
-                        </Card>
+                                {/* Inventory Module */}
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle className="flex items-center gap-2">
+                                            📦 Inventory (Inventario)
+                                        </CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="space-y-4">
+                                        <div>
+                                            <h4 className="font-semibold mb-2">Funciones Principales:</h4>
+                                            <ul className="list-disc pl-5 text-sm text-gray-600 space-y-1">
+                                                <li><strong>Ver Productos</strong>: Lista completa con búsqueda y filtros</li>
+                                                <li><strong>Agregar Producto</strong>: Nombre, categoría, precio, stock, caducidad</li>
+                                                <li><strong>Editar Producto</strong>: Actualizar información existente</li>
+                                                <li><strong>Acciones Rápidas</strong>: Publicar, Donar, Forecast, Eliminar</li>
+                                            </ul>
+                                        </div>
+                                        <div>
+                                            <h4 className="font-semibold mb-2">Indicadores Visuales:</h4>
+                                            <ul className="list-disc pl-5 text-sm text-gray-600 space-y-1">
+                                                <li>🟢 Verde: Stock normal</li>
+                                                <li>🟡 Amarillo: Stock bajo (menos de 10 unidades)</li>
+                                                <li>🔴 Rojo: Próximo a caducar (menos de 3 días)</li>
+                                            </ul>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+
+                                {/* Forecasting Module */}
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle className="flex items-center gap-2">
+                                            📈 Forecasting (Predicción de Demanda)
+                                        </CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="space-y-4">
+                                        <div>
+                                            <h4 className="font-semibold mb-2">¿Para qué sirve?</h4>
+                                            <ul className="list-disc pl-5 text-sm text-gray-600 space-y-1">
+                                                <li>Evitar desperdicio: Compra solo lo que necesitas</li>
+                                                <li>Optimizar compras: Saber cuánto pedir a proveedores</li>
+                                                <li>Planificar promociones: Identifica productos con baja demanda</li>
+                                            </ul>
+                                        </div>
+                                        <div>
+                                            <h4 className="font-semibold mb-2">Escenarios de Predicción:</h4>
+                                            <ul className="list-disc pl-5 text-sm text-gray-600 space-y-1">
+                                                <li><strong>📊 Base</strong>: Predicción normal basada en historial</li>
+                                                <li><strong>📈 Optimista</strong>: Escenario de alta demanda (temporadas altas)</li>
+                                                <li><strong>📉 Crisis</strong>: Escenario de baja demanda (períodos lentos)</li>
+                                            </ul>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+
+                                {/* Donations Module */}
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle className="flex items-center gap-2">
+                                            ❤️ Donations (Donaciones)
+                                        </CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="space-y-4">
+                                        <div>
+                                            <h4 className="font-semibold mb-2">¿Por qué es importante?</h4>
+                                            <ul className="list-disc pl-5 text-sm text-gray-600 space-y-1">
+                                                <li><strong>Obligatorio por ley</strong>: Negocios deben donar excedentes antes de tirar</li>
+                                                <li><strong>Beneficio fiscal</strong>: Deducción de impuestos</li>
+                                                <li><strong>Responsabilidad social</strong>: Ayudas a personas necesitadas</li>
+                                                <li><strong>Certificados legales</strong>: Prueba de cumplimiento</li>
+                                            </ul>
+                                        </div>
+                                        <div>
+                                            <h4 className="font-semibold mb-2">Proceso de Donación:</h4>
+                                            <ol className="list-decimal pl-5 text-sm text-gray-600 space-y-1">
+                                                <li>Click en ❤️ Donar en un producto del inventario</li>
+                                                <li>Selecciona cantidad y ONG (Cáritas, FESBAL, Cruz Roja, etc.)</li>
+                                                <li>Sistema genera PDF automáticamente</li>
+                                                <li>Se descuenta del inventario</li>
+                                                <li>Se registra para compliance</li>
+                                            </ol>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+
+                                {/* Compliance Hub */}
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle className="flex items-center gap-2">
+                                            <Shield className="h-5 w-5 text-blue-600" />
+                                            Compliance Hub (Centro de Cumplimiento)
+                                        </CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="space-y-4">
+                                        <div>
+                                            <h4 className="font-semibold mb-2">Ley 7/2022 - Obligaciones:</h4>
+                                            <ol className="list-decimal pl-5 text-sm text-gray-600 space-y-1">
+                                                <li>1º Vender (precio normal o reducido)</li>
+                                                <li>2º Donar a ONGs</li>
+                                                <li>3º Transformar (compost, alimento animal)</li>
+                                                <li>4º NUNCA tirar directamente</li>
+                                            </ol>
+                                        </div>
+                                        <div>
+                                            <h4 className="font-semibold mb-2">Funciones:</h4>
+                                            <ul className="list-disc pl-5 text-sm text-gray-600 space-y-1">
+                                                <li><strong>Dashboard de Cumplimiento</strong>: Tasa de cumplimiento, desperdicio evitado</li>
+                                                <li><strong>Perfil de Tienda</strong>: Información del negocio para reportes</li>
+                                                <li><strong>Albaranes</strong>: Certificados oficiales de donación</li>
+                                                <li><strong>Cobros</strong>: Tracking de valor económico y beneficio fiscal</li>
+                                            </ul>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+
+                                {/* Integrations */}
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle className="flex items-center gap-2">
+                                            🔌 Integrations (Integraciones)
+                                        </CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="space-y-4">
+                                        <div>
+                                            <h4 className="font-semibold mb-2">Point of Sale Systems (POS):</h4>
+                                            <ul className="list-disc pl-5 text-sm text-gray-600 space-y-1">
+                                                <li><strong>Internacionales</strong>: Square, Clover, Toast, Lightspeed, Shopify</li>
+                                                <li><strong>Españoles</strong>: Glovo (Glop POS), Last.app, Epos Now, Revo XEF</li>
+                                                <li><strong>Beneficio</strong>: Inventario y ventas sincronizados automáticamente</li>
+                                            </ul>
+                                        </div>
+                                        <div>
+                                            <h4 className="font-semibold mb-2">Delivery Platforms:</h4>
+                                            <ul className="list-disc pl-5 text-sm text-gray-600 space-y-1">
+                                                <li><strong>Too Good To Go</strong> ⭐: Vender excedentes a precio reducido (ESENCIAL)</li>
+                                                <li><strong>Deliverect</strong>: Hub central para múltiples plataformas de delivery</li>
+                                            </ul>
+                                        </div>
+                                        <div>
+                                            <h4 className="font-semibold mb-2">Bancos de Alimentos:</h4>
+                                            <p className="text-sm text-gray-600">
+                                                Gestiona contactos de ONGs: Cáritas España, FESBAL, Cruz Roja, Banc dels Aliments.
+                                                Agrega información de contacto para facilitar donaciones y generar PDFs automáticamente.
+                                            </p>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+
+                                {/* Workflow */}
+                                <Card className="bg-blue-50">
+                                    <CardHeader>
+                                        <CardTitle>🚀 Flujo de Trabajo Recomendado</CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="space-y-4">
+                                        <div>
+                                            <h4 className="font-semibold mb-2">Rutina Diaria (5-10 min):</h4>
+                                            <ol className="list-decimal pl-5 text-sm text-gray-600 space-y-1">
+                                                <li>Revisa Dashboard (alertas y KPIs)</li>
+                                                <li>Actualiza Inventario (nuevos productos, stock)</li>
+                                                <li>Identifica productos próximos a caducar</li>
+                                                <li>Crea donaciones o publica en Too Good To Go</li>
+                                                <li>Consulta Aladdin si tienes dudas</li>
+                                            </ol>
+                                        </div>
+                                        <div>
+                                            <h4 className="font-semibold mb-2">Rutina Mensual (30-45 min):</h4>
+                                            <ol className="list-decimal pl-5 text-sm text-gray-600 space-y-1">
+                                                <li>Genera informes de compliance</li>
+                                                <li>Descarga albaranes para contabilidad</li>
+                                                <li>Revisa métricas del mes</li>
+                                                <li>Ajusta estrategia basado en datos</li>
+                                                <li>Backup de certificados de donación</li>
+                                            </ol>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+
+                                {/* Tips */}
+                                <Card className="bg-green-50">
+                                    <CardHeader>
+                                        <CardTitle>💡 Consejos y Mejores Prácticas</CardTitle>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <ul className="list-disc pl-5 text-sm text-gray-600 space-y-2">
+                                            <li><strong>Para Reducir Desperdicio</strong>: Revisa el dashboard cada mañana y actúa 3 días antes de la caducidad</li>
+                                            <li><strong>Para Cumplimiento Legal</strong>: Mantén Perfil de Tienda actualizado y genera albaranes para donaciones grandes</li>
+                                            <li><strong>Para Optimizar Ventas</strong>: Conecta tu POS para datos precisos y usa predicciones para planificar compras</li>
+                                            <li><strong>Para Ahorrar Tiempo</strong>: Conecta todas las integraciones posibles y usa Aladdin AI para respuestas rápidas</li>
+                                        </ul>
+                                    </CardContent>
+                                </Card>
+                            </div>
+                        </ScrollArea>
                     </div>
                 </TabsContent>
 

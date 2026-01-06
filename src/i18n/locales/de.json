@@ -74,27 +74,217 @@
             "available": "{{count}} Produkte verfügbar"
         },
         "loading": "Lade Inventar...",
-        "empty": "Keine Produkte im Inventar."
+        "empty": "Keine Produkte im Inventar.",
+        "enterprise": {
+            "title": "Unternehmensinventar",
+            "subtitle": "Erweiterte Bestandsverwaltung und Verfolgung",
+            "refresh": "Daten aktualisieren",
+            "overview": "Bestandsübersicht",
+            "search_placeholder": "Produkte suchen...",
+            "table": {
+                "product": "Produkt",
+                "category": "Kategorie",
+                "stock_level": "Lagerbestand",
+                "status": "Status",
+                "value": "Wert",
+                "actions": "Aktionen"
+            },
+            "loading": "Lade Inventar...",
+            "empty": "Keine Produkte gefunden",
+            "status": {
+                "low": "Geringer Bestand",
+                "optimal": "Optimal"
+            },
+            "toast": {
+                "updated": "Bestand aktualisiert",
+                "error": "Fehler beim Aktualisieren des Bestands",
+                "fetch_error": "Fehler beim Laden der Bestandsdaten"
+            }
+        },
+        "profile": {
+            "title": "Ladenprofil",
+            "tabs": {
+                "profile": "Ladenprofil",
+                "payment": "Zahlungen",
+                "compliance": "Compliance"
+            },
+            "logo_helper": "Offizielles Firmenlogo",
+            "fields": {
+                "name": "Ladenname",
+                "location": "Standort",
+                "description": "Beschreibung",
+                "phone": "Telefonnummer",
+                "email": "E-Mail-Adresse",
+                "services": "Dienstleistungen & Kategorien"
+            },
+            "placeholders": {
+                "name": "Geben Sie Ihren Ladennamen ein",
+                "location": "Fügen Sie Ihren Ladenstandort hinzu",
+                "description": "Erzählen Sie Ihren Kunden von Ihrem Geschäft...",
+                "category": "Bsp: Bäckerei, Molkerei, etc."
+            },
+            "contact_data": "Kontaktdaten",
+            "opening_hours": "Öffnungszeiten",
+            "add_category": "Kategorie hinzufügen",
+            "save_btn": "Ladenprofil speichern",
+            "saving": "Speichern...",
+            "compliance": {
+                "title": "Hacienda-Proof Rechtseinstellungen",
+                "desc": "Vervollständigen Sie diese Details, damit Ihre Spenden-PDFs vollständig legal sind.",
+                "legal_id": "RECHTLICHE IDENTIFIKATION",
+                "legal_name": "Vollständiger Firmenname",
+                "cif": "Steuernummer (CIF)",
+                "entity_type": "Unternehmenstyp",
+                "fiscal_address": "Steueradresse",
+                "responsible": "VERANTWORTLICHER / UNTERZEICHNER",
+                "name": "Vor- und Nachname",
+                "position": "Position",
+                "nif": "Ausweisnummer (NIF/DNI)",
+                "fiscal_params": "STEUERLICHE PARAMETER",
+                "valuation_method": "Bewertungsmethode",
+                "fiscal_regime": "Steuerregime",
+                "save_btn": "Rechtseinstellungen speichern",
+                "success": "Daten gespeichert. Ihre PDFs werden automatisch generiert."
+            },
+            "payment": {
+                "method_title": "ZAHLUNGSMETHODE",
+                "method_label": "Zahlungsmethode",
+                "currency": "Währung",
+                "account_details": "KONTODETAILS",
+                "bank_name": "Bankname",
+                "account_holder": "Kontoinhaber",
+                "account_number": "Kontonummer",
+                "routing": "BLZ / Filialcode",
+                "paypal_email": "PayPal E-Mail",
+                "helper_text": "Ihre Zahlungsinformationen sind sicher und verschlüsselt.",
+                "delete_btn": "Daten löschen",
+                "save_btn": "Zahlung speichern",
+                "success": "Zahlungsdetails erfolgreich aktualisiert.",
+                "select_placeholder": "Wählen Sie eine Zahlungsmethode"
+            },
+            "dialog": {
+                "add_category": "Kategorie hinzufügen",
+                "category_name": "Kategoriename",
+                "cancel": "Abbrechen",
+                "add": "Hinzufügen",
+                "delete_title": "Sind Sie sicher?",
+                "delete_desc": "Diese Aktion löscht Ihre Zahlungsdaten. Sie können diese Aktion nicht rückgängig machen.",
+                "delete_confirm": "Löschen"
+            }
+        },
+        "settings": {
+            "square": {
+                "title": "Square-Einstellungen",
+                "subtitle": "Aktualisieren Sie Ihre Anmeldeinformationen und Integrationspräferenzen",
+                "credentials_title": "API-Anmeldeinformationen",
+                "credentials_desc": "Aktualisieren Sie Ihre Square API-Anmeldeinformationen",
+                "app_id": "Application ID",
+                "access_token": "Access Token",
+                "location_id": "Location ID",
+                "update_btn": "Anmeldeinformationen aktualisieren",
+                "updating": "Aktualisierung...",
+                "integration_title": "Integrations-Einstellungen",
+                "integration_desc": "Konfigurieren Sie Webhook-Benachrichtigungen und Synchronisierung",
+                "webhook_url": "Webhook-URL",
+                "webhook_helper": "Geben Sie Ihre n8n Webhook-URL für die Echtzeitsynchronisierung ein",
+                "enable_webhook": "Webhook-Benachrichtigungen aktivieren",
+                "enable_webhook_desc": "Erhalten Sie Echtzeit-Updates von Square",
+                "auto_sync": "Transaktionen automatisch synchronisieren",
+                "auto_sync_desc": "Synchronisieren Sie Transaktionen automatisch mit Square",
+                "save_btn": "Einstellungen speichern",
+                "saving": "Speichern..."
+            }
+        }
     },
     "compliance_hub": {
         "title": "Impact & Compliance Hub",
-        "subtitle": "Verwalten Sie die Einhaltung des Gesetzes 1/2025 und Lebensmittelspenden an einem Ort.",
+        "subtitle": "Umfassendes Management für die Einhaltung des Gesetzes 1/2025 und Abfallvermeidung.",
+        "header_desc": "Umfassende Plattform zur Einhaltung des Gesetzes 1/2025 zur Vermeidung von Lebensmittelverlusten und -verschwendung.",
         "tabs": {
-            "overview": "Compliance-Übersicht",
-            "donations": "Spendenverwaltung"
+            "overview": "Übersicht",
+            "prevention": "Prävention",
+            "donations": "Spenden",
+            "waste": "Abfall",
+            "training": "Schulung"
         },
         "risk_score": {
-            "title": "Regulatorischer Risikoscore",
-            "medium": "Mittel (45/100)",
-            "potential_fines": "Mögliche Geldstrafen: 2.001 € - 60.000 €",
-            "reason": "Warum? Fehlende Spendenbelege für den letzten Monat."
+            "title": "Compliance-Level",
+            "level": "Mittel",
+            "attention_needed": "Aufmerksamkeit in 2 Bereichen erforderlich",
+            "missing_plan": "Präventionsplan unvollständig"
         },
         "alerts": {
-            "title": "Verstöße-Warnungen",
-            "quota_title": "Pflichtspendenquote nicht erfüllt",
-            "quota_desc": "Sie haben 12% des Überschusses gespendet. Das Gesetz erfordert 20% für Ihre Stufe.",
-            "audit_title": "Auditbericht fällig",
-            "audit_desc": "Der jährliche Abfallauditbericht ist in 15 Tagen fällig."
+            "title": "Compliance-Warnungen",
+            "pending_plan_title": "Präventionsplan ausstehend",
+            "pending_plan_desc": "Frist zur Einreichung des Jahresplans in 15 Tagen.",
+            "update_agreements_title": "Vereinbarungen aktualisieren",
+            "update_agreements_desc": "Gültigkeit der Vereinbarungen mit Empfänger-NGOs überprüfen."
+        },
+        "kpi": {
+            "donations_month": "Spenden (Monat)",
+            "kg_recovered": "KG Wiederhergestellt",
+            "waste_registered": "Registrierter Abfall"
+        },
+        "prevention": {
+            "title": "Lebensmittelabfall-Präventionsplan",
+            "subtitle": "Art. 13 Gesetz 1/2025. Obligatorisch für alle Unternehmen.",
+            "download_report": "Monatsbericht herunterladen (PDF)",
+            "create_record": "Neuen Eintrag erstellen",
+            "history_title": "Plan-Historie",
+            "history_desc": "Gespeicherte Versionen und Genehmigungsstatus",
+            "table": {
+                "document": "Dokument",
+                "period": "Zeitraum",
+                "status": "Status",
+                "generated_date": "Erstellungsdatum",
+                "actions": "Aktionen",
+                "loading": "Laden...",
+                "empty": "Keine Pläne generiert."
+            }
+        },
+        "donations": {
+            "agreements_title": "Spendenvereinbarungen",
+            "register_ngo": "NGO registrieren",
+            "new_agreement": "Neue Vereinbarung",
+            "contracts_desc": "Aktive Verträge mit Empfängerorganisationen",
+            "valid_until": "Gültig bis: {{date}}",
+            "view_agreement": "Vereinbarung anzeigen",
+            "upload_agreement": "Vereinbarung hochladen",
+            "proposals_title": "Ausstehende Spendenvorschläge",
+            "no_candidates": "Derzeit keine Kandidaten",
+            "expires": "Läuft ab: {{date}}",
+            "schedule": "Planen",
+            "history_title": "Spendenaufzeichnungen",
+            "generate_certificate": "Zertifikat generieren",
+            "history_desc": "Verlauf und Liefernachweise",
+            "table": {
+                "date": "Datum",
+                "ngo": "NGO",
+                "qty": "Menge",
+                "status": "Status",
+                "evidence": "Nachweis",
+                "empty": "Keine Aufzeichnungen",
+                "verified": "Verifiziert",
+                "scheduled": "Geplant",
+                "pending": "Ausstehend",
+                "download_delivery": "Lieferschein herunterladen (PDF)",
+                "download": "Herunterladen",
+                "view_evidence": "Nachweis anzeigen"
+            }
+        },
+        "waste": {
+            "register_title": "Verlust- und Abfallregister",
+            "register_btn": "Registrieren/Bericht generieren",
+            "register_desc": "Interne Messpflicht",
+            "table": {
+                "date": "Datum",
+                "reason": "Grund",
+                "product": "Produkt",
+                "kg": "KG",
+                "destination": "Endziel"
+            },
+            "manager_title": "Abfallmanager",
+            "manager_desc": "Akkreditierungen und Verträge"
         },
         "legal_docs": {
             "title": "Rechtsdokumente",
@@ -103,7 +293,9 @@
             "dialog_title": "Präventionsplan generieren",
             "dialog_desc": "Dies generiert einen neuen Lebensmittelabfall-Präventionsplan basierend auf Ihren aktuellen Inventar- und Verkaufsdaten, konform mit lokalen Vorschriften.",
             "cancel": "Abbrechen",
-            "generate": "Generieren"
+            "generate": "Generieren",
+            "generate_model_182": "Modell 182 generieren (AEAT)",
+            "other_docs": "Sonstige Dokumentation"
         },
         "traceability": {
             "title": "Vollständiges Rückverfolgbarkeitsprotokoll",
@@ -380,6 +572,33 @@
             "message_label": "Nachricht",
             "send_btn": "Nachricht senden",
             "success_toast": "Danke! Wir werden uns bald bei Ihnen melden."
+        }
+    },
+    "products": {
+        "sync": {
+            "title": "Produktsynchronisierung (CSV)",
+            "subtitle": "Laden Sie eine CSV-Datei hoch und führen Sie sie jetzt aus oder warten Sie auf die nächtliche Synchronisierung (03:00 UTC).",
+            "download_template": "CSV-Vorlage herunterladen",
+            "upload_btn": "CSV hochladen",
+            "uploading": "Hochladen...",
+            "run_now": "Jetzt ausführen",
+            "running": "Ausführen...",
+            "helper_text": "Verwendeter Pfad: imports/products.csv • Spalten: name, price, quantity, category...",
+            "toast": {
+                "select_file": "Datei auswählen",
+                "uploaded": "CSV hochgeladen",
+                "upload_desc": "Gespeichert in imports/products.csv",
+                "error_upload": "Fehler beim Hochladen",
+                "simulated": "Sync simuliert",
+                "simulated_desc": "Die Synchronisierungsfunktion wird bald zu Cloud Functions migriert.",
+                "error_run": "Fehler bei der Ausführung"
+            }
+        }
+    },
+    "cards": {
+        "ai_summary": {
+            "title": "KI-Zusammenfassung",
+            "recommendations": "Empfehlungen"
         }
     }
 }

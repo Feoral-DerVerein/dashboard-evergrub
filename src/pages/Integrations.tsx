@@ -9,10 +9,13 @@ import {
   Package2,
   CheckCircle2,
   ExternalLink,
-  Heart
+  Heart,
+  Store
 } from "lucide-react";
 import { ProductImportCard } from "@/components/ProductImportCard";
 import { IntegrationDialog } from "@/components/integrations/IntegrationDialog";
+import { SpanishPOSDialog } from "@/components/integrations/SpanishPOSDialog";
+import { NGOContactDialog } from "@/components/integrations/NGOContactDialog";
 import { useAuth } from "@/context/AuthContext";
 import { db } from "@/lib/firebase";
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
@@ -73,79 +76,7 @@ const integrations: Integration[] = [
     category: "pos"
   },
 
-  // ERP Systems
-  {
-    id: "sap",
-    name: "SAP",
-    type: "ERP System",
-    description: "Enterprise resource planning",
-    icon: <Package2 className="w-8 h-8" />,
-    logoUrl: "/integration-logos/sap-logo.png",
-    connected: false,
-    category: "erp"
-  },
-  {
-    id: "oracle",
-    name: "Oracle ERP",
-    type: "ERP System",
-    description: "Cloud-based enterprise management",
-    icon: <Package2 className="w-8 h-8" />,
-    logoUrl: "/integration-logos/oracle-logo.png",
-    connected: false,
-    category: "erp"
-  },
-  {
-    id: "microsoft-dynamics",
-    name: "Microsoft Dynamics",
-    type: "ERP System",
-    description: "Business applications platform",
-    icon: <Package2 className="w-8 h-8" />,
-    logoUrl: "/integration-logos/microsoft-dynamics-logo.png",
-    connected: false,
-    category: "erp"
-  },
-
   // Delivery Platforms
-  {
-    id: "uber-eats",
-    name: "Uber Eats",
-    type: "Delivery Platform",
-    description: "Food delivery service",
-    icon: <Truck className="w-8 h-8" />,
-    logoUrl: "/integration-logos/uber-eats-logo.png",
-    connected: false,
-    category: "delivery"
-  },
-  {
-    id: "rappi",
-    name: "Rappi",
-    type: "Delivery Platform",
-    description: "Multi-category delivery platform",
-    icon: <Truck className="w-8 h-8" />,
-    logoUrl: "/integration-logos/rappi-logo.png",
-    connected: false,
-    category: "delivery"
-  },
-  {
-    id: "doordash",
-    name: "DoorDash",
-    type: "Delivery Platform",
-    description: "Food delivery and logistics",
-    icon: <Truck className="w-8 h-8" />,
-    logoUrl: "/integration-logos/doordash-logo.png",
-    connected: false,
-    category: "delivery"
-  },
-  {
-    id: "glovo",
-    name: "Glovo",
-    type: "Delivery Platform",
-    description: "On-demand delivery service",
-    icon: <Truck className="w-8 h-8" />,
-    logoUrl: "/integration-logos/glovo-logo.png",
-    connected: false,
-    category: "delivery"
-  },
   {
     id: "toogoodtogo",
     name: "Too Good To Go",
@@ -197,16 +128,6 @@ const integrations: Integration[] = [
     logoUrl: "/integration-logos/cruz-roja-logo.png",
     connected: false,
     category: "foodbank"
-  },
-  {
-    id: "caritas",
-    name: "Cáritas España",
-    type: "Food Bank",
-    description: "Organización benéfica y distribución de alimentos",
-    icon: <Heart className="w-8 h-8" />,
-    logoUrl: "/integration-logos/caritas-logo.png",
-    connected: false,
-    category: "foodbank"
   }
 ];
 
@@ -214,6 +135,10 @@ const Integrations = () => {
   const { user } = useAuth();
   const [activeIntegrationId, setActiveIntegrationId] = useState<string | null>(null);
   const [integrationDialogOpen, setIntegrationDialogOpen] = useState(false);
+  const [spanishPOSDialogOpen, setSpanishPOSDialogOpen] = useState(false);
+  const [selectedSpanishPOS, setSelectedSpanishPOS] = useState<'glovo' | 'lastapp' | 'epos' | 'revo'>('glovo');
+  const [ngoDialogOpen, setNgoDialogOpen] = useState(false);
+  const [selectedNGO, setSelectedNGO] = useState<string>('');
   const [connectedApps, setConnectedApps] = useState<Record<string, boolean>>({});
 
   // Listen for integration status in Firestore
@@ -241,8 +166,6 @@ const Integrations = () => {
     switch (category) {
       case "pos":
         return "Point of Sale Systems";
-      case "erp":
-        return "ERP Systems";
       case "delivery":
         return "Delivery Platforms";
       case "foodbank":
@@ -256,8 +179,6 @@ const Integrations = () => {
     switch (category) {
       case "pos":
         return <CreditCard className="w-5 h-5" />;
-      case "erp":
-        return <Package2 className="w-5 h-5" />;
       case "delivery":
         return <Truck className="w-5 h-5" />;
       case "foodbank":
@@ -267,7 +188,7 @@ const Integrations = () => {
     }
   };
 
-  const categories = ["pos", "erp", "delivery", "foodbank"] as const;
+  const categories = ["pos", "delivery", "foodbank"] as const;
 
   // Initial integrations list with initial connection status
   const baseIntegrations: Integration[] = [
@@ -324,79 +245,46 @@ const Integrations = () => {
       category: "pos"
     },
 
-    // ERP Systems
+    // Spanish POS Systems
     {
-      id: "sap",
-      name: "SAP",
-      type: "ERP System",
-      description: "Enterprise resource planning",
-      icon: <Package2 className="w-8 h-8" />,
-      logoUrl: "/integration-logos/sap-logo.png",
-      connected: !!connectedApps.sap,
-      category: "erp"
+      id: "glovo-pos",
+      name: "Glovo (Glop)",
+      type: "POS System",
+      description: "Delivery platform con POS integrado para España",
+      icon: <Store className="w-8 h-8" />,
+      logoUrl: "/integration-logos/glovo-logo.png",
+      connected: !!connectedApps['glovo-pos'],
+      category: "pos"
     },
     {
-      id: "oracle",
-      name: "Oracle ERP",
-      type: "ERP System",
-      description: "Cloud-based enterprise management",
-      icon: <Package2 className="w-8 h-8" />,
-      logoUrl: "/integration-logos/oracle-logo.png",
-      connected: !!connectedApps.oracle,
-      category: "erp"
+      id: "lastapp",
+      name: "Last.app",
+      type: "POS System",
+      description: "POS cloud español para restaurantes y retail",
+      icon: <CreditCard className="w-8 h-8" />,
+      connected: !!connectedApps.lastapp,
+      category: "pos"
     },
     {
-      id: "microsoft-dynamics",
-      name: "Microsoft Dynamics",
-      type: "ERP System",
-      description: "Business applications platform",
-      icon: <Package2 className="w-8 h-8" />,
-      logoUrl: "/integration-logos/microsoft-dynamics-logo.png",
-      connected: !!connectedApps['microsoft-dynamics'],
-      category: "erp"
+      id: "eposnow",
+      name: "Epos Now",
+      type: "POS System",
+      description: "Sistema POS internacional con presencia en España",
+      icon: <CreditCard className="w-8 h-8" />,
+      connected: !!connectedApps.eposnow,
+      category: "pos"
+    },
+    {
+      id: "revo",
+      name: "Revo XEF",
+      type: "POS System",
+      description: "Líder en POS para hostelería en España",
+      icon: <CreditCard className="w-8 h-8" />,
+      connected: !!connectedApps.revo,
+      category: "pos"
     },
 
     // Delivery Platforms
-    {
-      id: "uber-eats",
-      name: "Uber Eats",
-      type: "Delivery Platform",
-      description: "Food delivery service",
-      icon: <Truck className="w-8 h-8" />,
-      logoUrl: "/integration-logos/uber-eats-logo.png",
-      connected: !!connectedApps['uber-eats'],
-      category: "delivery"
-    },
-    {
-      id: "rappi",
-      name: "Rappi",
-      type: "Delivery Platform",
-      description: "Multi-category delivery platform",
-      icon: <Truck className="w-8 h-8" />,
-      logoUrl: "/integration-logos/rappi-logo.png",
-      connected: !!connectedApps.rappi,
-      category: "delivery"
-    },
-    {
-      id: "doordash",
-      name: "DoorDash",
-      type: "Delivery Platform",
-      description: "Food delivery and logistics",
-      icon: <Truck className="w-8 h-8" />,
-      logoUrl: "/integration-logos/doordash-logo.png",
-      connected: !!connectedApps.doordash,
-      category: "delivery"
-    },
-    {
-      id: "glovo",
-      name: "Glovo",
-      type: "Delivery Platform",
-      description: "On-demand delivery service",
-      icon: <Truck className="w-8 h-8" />,
-      logoUrl: "/integration-logos/glovo-logo.png",
-      connected: !!connectedApps.glovo,
-      category: "delivery"
-    },
     {
       id: "toogoodtogo",
       name: "Too Good To Go",
@@ -450,13 +338,13 @@ const Integrations = () => {
       category: "foodbank"
     },
     {
-      id: "caritas",
+      id: "caritas-espana",
       name: "Cáritas España",
       type: "Food Bank",
-      description: "Organización benéfica y distribución de alimentos",
+      description: "Organización benéfica - Agregar contacto para donaciones",
       icon: <Heart className="w-8 h-8" />,
       logoUrl: "/integration-logos/caritas-logo.png",
-      connected: !!connectedApps.caritas,
+      connected: !!connectedApps['caritas-espana'],
       category: "foodbank"
     }
   ];
@@ -551,7 +439,18 @@ const Integrations = () => {
                           size="sm"
                           className="flex-1"
                           onClick={async () => {
-                            if (integration.id === 'toogoodtogo') {
+                            // Spanish POS systems
+                            if (['glovo-pos', 'lastapp', 'eposnow', 'revo'].includes(integration.id)) {
+                              // Map integration ID to tab name
+                              const tabMap: Record<string, 'glovo' | 'lastapp' | 'epos' | 'revo'> = {
+                                'glovo-pos': 'glovo',
+                                'lastapp': 'lastapp',
+                                'eposnow': 'epos',
+                                'revo': 'revo'
+                              };
+                              setSelectedSpanishPOS(tabMap[integration.id]);
+                              setSpanishPOSDialogOpen(true);
+                            } else if (integration.id === 'toogoodtogo') {
                               try {
                                 const { tgtgExportService } = await import('@/services/tgtgExportService');
                                 // Auto-connect simulation
@@ -572,22 +471,10 @@ const Integrations = () => {
                                 console.error(err);
                                 toast.error("Failed to export TGTG list");
                               }
-                            } else if (integration.id === 'caritas') {
-                              // Cáritas Mock Connection
-                              toast.promise(
-                                new Promise((resolve) => setTimeout(resolve, 1500)),
-                                {
-                                  loading: 'Verifying NGO Registration...',
-                                  success: () => {
-                                    // Save status
-                                    setDoc(doc(db, 'integrations', user?.uid || 'demo-user'), {
-                                      [integration.id]: { connected: true, lastSync: new Date().toISOString() }
-                                    }, { merge: true });
-                                    return 'Cáritas Integration Verified!';
-                                  },
-                                  error: 'Verification failed'
-                                }
-                              );
+                            } else if (['banc-aliments-barcelona', 'fesbal', 'cruz-roja', 'caritas-espana'].includes(integration.id)) {
+                              // Food banks - Open NGO contact dialog
+                              setSelectedNGO(integration.name);
+                              setNgoDialogOpen(true);
                             } else {
                               handleConnect(integration.id);
                             }
@@ -613,6 +500,18 @@ const Integrations = () => {
           onSuccess={() => setIntegrationDialogOpen(false)}
         />
       )}
+
+      <SpanishPOSDialog
+        open={spanishPOSDialogOpen}
+        onOpenChange={setSpanishPOSDialogOpen}
+        defaultTab={selectedSpanishPOS}
+      />
+
+      <NGOContactDialog
+        open={ngoDialogOpen}
+        onOpenChange={setNgoDialogOpen}
+        ngoName={selectedNGO}
+      />
     </div>
   );
 };

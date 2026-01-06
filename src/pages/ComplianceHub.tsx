@@ -25,7 +25,11 @@ import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "
 import { useDonations } from "@/hooks/useDonations";
 import { RegisterNgoDialog } from "@/components/RegisterNgoDialog";
 import { DonationDialog } from "@/components/inventory/DonationDialog";
-import { complianceService } from "@/services/complianceService";
+import { complianceService, WasteEntry } from "@/services/complianceService";
+import { inventoryProductsService, InventoryProduct } from "@/services/inventoryProductsService";
+import { squareService } from "@/services/squareService";
+import { collection, query, limit, getDocs, where } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 import { ComplianceReportDialog } from "@/components/compliance/ComplianceReportDialog";
 import { useTranslation } from "react-i18next";
 import { Model182Dialog } from "@/components/compliance/Model182Dialog";
@@ -58,6 +62,110 @@ const ComplianceHub = () => {
     const [reportDonation, setReportDonation] = useState<any>(null); // Track single donation report
 
     const [isMonthlyReportOpen, setIsMonthlyReportOpen] = useState(false);
+
+    // Waste Register Logic
+    // Search Filter State
+    const [wasteSearchQuery, setWasteSearchQuery] = useState("");
+    const [wasteEntries, setWasteEntries] = useState<any[]>([]);
+    const [inventoryProducts, setInventoryProducts] = useState<InventoryProduct[]>([]);
+    const [wasteForm, setWasteForm] = useState({
+        date: new Date().toISOString().split('T')[0],
+        productId: "", // New field for stock sync
+        product: "",
+        kg: "",
+        reason: "",
+        destination: ""
+    });
+
+    useEffect(() => {
+        const loadData = async () => {
+            if (user?.uid) {
+                const [wEntries, iProducts] = await Promise.all([
+                    complianceService.getWasteEntries(user.uid),
+                    inventoryProductsService.getInventoryProducts(user.uid)
+                ]);
+                setWasteEntries(wEntries);
+                setInventoryProducts(iProducts);
+            }
+        };
+        loadData();
+    }, [user?.uid]);
+
+    const handleAddWaste = async () => {
+        if (!wasteForm.product || !wasteForm.kg || !wasteForm.reason || !wasteForm.destination) {
+            toast.error("Por favor completa todos los campos");
+            return;
+        }
+
+        if (!user?.uid) return;
+
+        try {
+            // 1. Deduct Stock if Donation or Marketplace
+            const quantity = parseFloat(wasteForm.kg);
+            if ((wasteForm.destination === 'donation' || wasteForm.destination === 'marketplace') && wasteForm.productId && !isNaN(quantity)) {
+                // Local Update
+                await inventoryProductsService.updateStock(wasteForm.productId, -quantity);
+
+                // Square POS Sync
+                const q = query(collection(db, 'square_connections'), where("tenant_id", "==", user.uid), limit(1));
+                const snapshot = await getDocs(q);
+                if (!snapshot.empty) {
+                    const creds = snapshot.docs[0].data();
+                    if (creds.connection_status === 'connected') {
+                        const product = inventoryProducts.find(p => p.id === wasteForm.productId);
+                        if (product) {
+                            await squareService.adjustInventory(
+                                {
+                                    application_id: creds.square_app_id || 'sandbox-sq0idb-mock',
+                                    access_token: creds.access_token,
+                                    location_id: creds.location_id
+                                },
+                                product.product_id, // Assuming this maps to Square Catalog ID
+                                -quantity
+                            );
+                            toast.success("Stock descontado de Square POS");
+                        }
+                    }
+                }
+            }
+
+            const newEntry = {
+                tenant_id: user.uid,
+                date: wasteForm.date,
+                product: wasteForm.product,
+                kg: wasteForm.kg,
+                reason: wasteForm.reason,
+                destination: wasteForm.destination,
+            };
+
+            await complianceService.addWasteEntry(newEntry);
+
+            // Refresh list
+            const updatedEntries = await complianceService.getWasteEntries(user.uid);
+            setWasteEntries(updatedEntries);
+
+            // Refresh products
+            const updatedProducts = await inventoryProductsService.getInventoryProducts(user.uid);
+            setInventoryProducts(updatedProducts);
+
+            setWasteForm({ ...wasteForm, productId: "", product: "", kg: "", reason: "", destination: "" });
+            toast.success("Entrada registrada y guardada");
+        } catch (error) {
+            console.error(error);
+            toast.error("Error al guardar la entrada");
+        }
+    };
+
+    const getDestinationBadge = (dest: string) => {
+        switch (dest) {
+            case 'biogas': return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">Transformación (Zumos)</Badge>;
+            case 'animal_feed': return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Alimentación Animal</Badge>;
+            case 'compost': return <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">Compostaje</Badge>;
+            case 'donation': return <Badge variant="outline" className="bg-pink-50 text-pink-700 border-pink-200">Donación</Badge>;
+            default: return <Badge variant="outline" className="text-gray-600">Gestor de Residuos</Badge>;
+        }
+    };
+
 
     const openGenerator = (type: string) => {
         setGeneratorType(type);
@@ -391,7 +499,7 @@ const ComplianceHub = () => {
                         <h1 className="text-xl font-semibold">{t('compliance_hub.title')}</h1>
                     </div>
                     <p className="text-sm text-gray-600 mt-1">
-                        Plataforma integral para el cumplimiento de la Ley 1/2025 de Prevención de las Pérdidas y el Desperdicio Alimentario.
+                        {t('compliance_hub.header_desc')}
                     </p>
                 </header>
 
@@ -399,11 +507,11 @@ const ComplianceHub = () => {
                     <div className="lg:col-span-3">
                         <Tabs defaultValue={initialTab} className="space-y-6">
                             <TabsList className="grid w-full grid-cols-2 md:grid-cols-5 h-auto">
-                                <TabsTrigger value="overview">Resumen</TabsTrigger>
-                                <TabsTrigger value="prevention">Prevención</TabsTrigger>
-                                <TabsTrigger value="donations">Donaciones</TabsTrigger>
-                                <TabsTrigger value="waste">Residuos</TabsTrigger>
-                                <TabsTrigger value="training">Formación</TabsTrigger>
+                                <TabsTrigger value="overview">{t('compliance_hub.tabs.overview')}</TabsTrigger>
+                                <TabsTrigger value="prevention">{t('compliance_hub.tabs.prevention')}</TabsTrigger>
+                                <TabsTrigger value="donations">{t('compliance_hub.tabs.donations')}</TabsTrigger>
+                                <TabsTrigger value="waste">{t('compliance_hub.tabs.waste')}</TabsTrigger>
+                                <TabsTrigger value="training">{t('compliance_hub.tabs.training')}</TabsTrigger>
                             </TabsList>
 
                             {/* --- TAB 1: OVERVIEW (Resumen) --- */}
@@ -414,15 +522,15 @@ const ComplianceHub = () => {
                                         <CardHeader className="pb-2">
                                             <CardTitle className="text-lg flex items-center gap-2 text-orange-800">
                                                 <ShieldCheck className="h-5 w-5" />
-                                                Nivel de Cumplimiento
+                                                {t('compliance_hub.risk_score.title')}
                                                 <HelpTooltip kpiName="Nivel de Cumplimiento" />
                                             </CardTitle>
                                         </CardHeader>
                                         <CardContent>
-                                            <div className="text-3xl font-bold text-orange-700">Media</div>
-                                            <p className="text-sm text-orange-600 mt-1">Atención requerida en 2 áreas</p>
+                                            <div className="text-3xl font-bold text-orange-700">{t('compliance_hub.risk_score.level')}</div>
+                                            <p className="text-sm text-orange-600 mt-1">{t('compliance_hub.risk_score.attention_needed')}</p>
                                             <div className="mt-4 text-xs text-orange-800 font-medium">
-                                                Falta completar el Plan de Prevención
+                                                {t('compliance_hub.risk_score.missing_plan')}
                                             </div>
                                         </CardContent>
                                     </Card>
@@ -431,7 +539,7 @@ const ComplianceHub = () => {
                                         <CardHeader className="pb-2">
                                             <CardTitle className="text-lg flex items-center gap-2">
                                                 <AlertTriangle className="h-5 w-5 text-red-500" />
-                                                Alertas de Cumplimiento
+                                                {t('compliance_hub.alerts.title')}
                                                 <HelpTooltip kpiName="Alertas de Cumplimiento" />
                                             </CardTitle>
                                         </CardHeader>
@@ -440,15 +548,15 @@ const ComplianceHub = () => {
                                                 <div className="flex items-start gap-3 p-3 bg-red-50 rounded-lg border border-red-100">
                                                     <FileWarning className="h-5 w-5 text-red-600 mt-0.5" />
                                                     <div>
-                                                        <h4 className="font-medium text-red-900">Plan de Prevención Pendiente</h4>
-                                                        <p className="text-sm text-red-700">El plazo para presentar el plan anual vence en 15 días.</p>
+                                                        <h4 className="font-medium text-red-900">{t('compliance_hub.alerts.pending_plan_title')}</h4>
+                                                        <p className="text-sm text-red-700">{t('compliance_hub.alerts.pending_plan_desc')}</p>
                                                     </div>
                                                 </div>
                                                 <div className="flex items-start gap-3 p-3 bg-yellow-50 rounded-lg border border-yellow-100">
                                                     <FileText className="h-5 w-5 text-yellow-600 mt-0.5" />
                                                     <div>
-                                                        <h4 className="font-medium text-yellow-900">Actualizar Convenios</h4>
-                                                        <p className="text-sm text-yellow-700">Revisar vigencia de convenios con ONGs receptoras.</p>
+                                                        <h4 className="font-medium text-yellow-900">{t('compliance_hub.alerts.update_agreements_title')}</h4>
+                                                        <p className="text-sm text-yellow-700">{t('compliance_hub.alerts.update_agreements_desc')}</p>
                                                     </div>
                                                 </div>
                                             </div>
@@ -459,15 +567,15 @@ const ComplianceHub = () => {
                                 {/* Key Indicators Preview */}
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                     <Card>
-                                        <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Donaciones (Mes)</CardTitle></CardHeader>
+                                        <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">{t('compliance_hub.kpi.donations_month')}</CardTitle></CardHeader>
                                         <CardContent><div className="text-2xl font-bold">{thisMonthDonations.length}</div></CardContent>
                                     </Card>
                                     <Card>
-                                        <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">KG Recuperados</CardTitle></CardHeader>
+                                        <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">{t('compliance_hub.kpi.kg_recovered')}</CardTitle></CardHeader>
                                         <CardContent><div className="text-2xl font-bold">{totalKg.toFixed(1)} kg</div></CardContent>
                                     </Card>
                                     <Card>
-                                        <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Mermas Registradas</CardTitle></CardHeader>
+                                        <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">{t('compliance_hub.kpi.waste_registered')}</CardTitle></CardHeader>
                                         <CardContent><div className="text-2xl font-bold">12.5 kg</div></CardContent>
                                     </Card>
                                 </div>
@@ -477,8 +585,8 @@ const ComplianceHub = () => {
                             <TabsContent value="prevention" className="space-y-6">
                                 <div className="flex justify-between items-center bg-blue-50 p-4 rounded-lg border border-blue-100">
                                     <div>
-                                        <h2 className="text-lg font-semibold text-blue-900">Plan de Prevención del Desperdicio</h2>
-                                        <p className="text-sm text-blue-700">Art. 13 de la Ley 1/2025. Obligatorio para todas las empresas.</p>
+                                        <h2 className="text-lg font-semibold text-blue-900">{t('compliance_hub.prevention.title')}</h2>
+                                        <p className="text-sm text-blue-700">{t('compliance_hub.prevention.subtitle')}</p>
                                     </div>
                                     <div className="flex gap-2">
                                         <Button
@@ -486,10 +594,7 @@ const ComplianceHub = () => {
                                             onClick={() => setIsMonthlyReportOpen(true)}
                                         >
                                             <Download className="h-4 w-4 mr-2" />
-                                            Descargar Reporte Mensual (PDF)
-                                        </Button>
-                                        <Button variant="outline" onClick={() => openGenerator('donation_register')}>
-                                            <Plus className="mr-2 h-4 w-4" /> Crear Nuevo Registro
+                                            {t('compliance_hub.prevention.download_report')}
                                         </Button>
                                     </div>
                                 </div>
@@ -498,27 +603,27 @@ const ComplianceHub = () => {
                                 <Card>
                                     <CardHeader>
                                         <CardTitle className="flex items-center gap-2">
-                                            Historial de Planes
+                                            {t('compliance_hub.prevention.history_title')}
                                             <HelpTooltip kpiName="Historial de Planes" />
                                         </CardTitle>
-                                        <CardDescription>Versiones guardadas y estado de aprobación</CardDescription>
+                                        <CardDescription>{t('compliance_hub.prevention.history_desc')}</CardDescription>
                                     </CardHeader>
                                     <CardContent className="p-0">
                                         <Table>
                                             <TableHeader>
                                                 <TableRow>
-                                                    <TableHead>Documento</TableHead>
-                                                    <TableHead>Periodo</TableHead>
-                                                    <TableHead>Estado</TableHead>
-                                                    <TableHead>Fecha Gen.</TableHead>
-                                                    <TableHead className="text-right">Acciones</TableHead>
+                                                    <TableHead>{t('compliance_hub.prevention.table.document')}</TableHead>
+                                                    <TableHead>{t('compliance_hub.prevention.table.period')}</TableHead>
+                                                    <TableHead>{t('compliance_hub.prevention.table.status')}</TableHead>
+                                                    <TableHead>{t('compliance_hub.prevention.table.generated_date')}</TableHead>
+                                                    <TableHead className="text-right">{t('compliance_hub.prevention.table.actions')}</TableHead>
                                                 </TableRow>
                                             </TableHeader>
                                             <TableBody>
                                                 {loadingDocs ? (
-                                                    <TableRow><TableCell colSpan={5} className="text-center py-4">Cargando...</TableCell></TableRow>
+                                                    <TableRow><TableCell colSpan={5} className="text-center py-4">{t('compliance_hub.prevention.table.loading')}</TableCell></TableRow>
                                                 ) : documents.length === 0 ? (
-                                                    <TableRow><TableCell colSpan={5} className="text-center py-4 text-gray-500">No hay planes generados.</TableCell></TableRow>
+                                                    <TableRow><TableCell colSpan={5} className="text-center py-4 text-gray-500">{t('compliance_hub.prevention.table.empty')}</TableCell></TableRow>
                                                 ) : (
                                                     documents.map((doc) => (
                                                         <TableRow key={doc.id}>
@@ -562,21 +667,17 @@ const ComplianceHub = () => {
                                         <div className="flex items-center justify-between">
                                             <CardTitle className="text-base flex items-center gap-2">
                                                 <FileText className="h-4 w-4 text-blue-600" />
-                                                Convenios de Donación
+                                                {t('compliance_hub.donations.agreements_title')}
                                                 <HelpTooltip kpiName="Convenios de Donación" />
                                             </CardTitle>
                                             <div className="flex gap-2">
                                                 <Button variant="outline" size="sm" onClick={() => setIsRegisterNgoOpen(true)}>
-                                                    Registrar ONG
+                                                    {t('compliance_hub.donations.register_ngo')}
                                                 </Button>
-                                                <Button variant="outline" size="sm" onClick={() => openGenerator('donation_agreement')}>
-                                                    <div className="flex items-center gap-2">
-                                                        <Plus className="h-3 w-3" /> Nuevo Convenio
-                                                    </div>
-                                                </Button>
+
                                             </div>
                                         </div>
-                                        <CardDescription>Contratos vigentes con entidades receptoras</CardDescription>
+                                        <CardDescription>{t('compliance_hub.donations.contracts_desc')}</CardDescription>
                                     </CardHeader>
                                     <CardContent className="pt-0">
                                         <div className="space-y-2">
@@ -586,16 +687,16 @@ const ComplianceHub = () => {
                                                         <div className="bg-white p-2 rounded border"><Heart className="h-4 w-4 text-pink-500" /></div>
                                                         <div>
                                                             <div className="font-medium text-sm">{ngo.name}</div>
-                                                            <div className="text-xs text-gray-500">Vigente hasta: 31/12/2025</div>
+                                                            <div className="text-xs text-gray-500">{t('compliance_hub.donations.valid_until', { date: '31/12/2025' })}</div>
                                                         </div>
                                                     </div>
                                                     {ngo.agreement_url ? (
                                                         <Button variant="ghost" size="sm" className="text-blue-600 h-8" onClick={() => window.open(ngo.agreement_url, '_blank')}>
-                                                            Ver Convenio
+                                                            {t('compliance_hub.donations.view_agreement')}
                                                         </Button>
                                                     ) : (
                                                         <Button variant="outline" size="sm" className="h-8" onClick={() => handleAgreementUploadClick(ngo.id)}>
-                                                            <Upload className="h-3 w-3 mr-2" /> Subir Convenio
+                                                            <Upload className="h-3 w-3 mr-2" /> {t('compliance_hub.donations.upload_agreement')}
                                                         </Button>
                                                     )}
                                                 </div>
@@ -611,24 +712,24 @@ const ComplianceHub = () => {
                                             <CardHeader>
                                                 <CardTitle className="flex items-center gap-2">
                                                     <Calendar className="h-5 w-5 text-orange-600" />
-                                                    Propuestas de Donación Pendientes
+                                                    {t('compliance_hub.donations.proposals_title')}
                                                     <HelpTooltip kpiName="Propuestas de Donación Pendientes" />
                                                 </CardTitle>
                                             </CardHeader>
                                             <CardContent>
                                                 {loadingDonations ? (
-                                                    <div className="text-center py-4">Cargando...</div>
+                                                    <div className="text-center py-4">{t('compliance_hub.prevention.table.loading')}</div>
                                                 ) : donationCandidates.length === 0 ? (
-                                                    <div className="text-center py-8 text-gray-500">No hay candidatos actualmente</div>
+                                                    <div className="text-center py-8 text-gray-500">{t('compliance_hub.donations.no_candidates')}</div>
                                                 ) : (
                                                     <div className="space-y-3">
                                                         {donationCandidates.map((item) => (
                                                             <div key={item.id} className="p-4 border rounded-lg flex items-center justify-between">
                                                                 <div>
                                                                     <div className="font-semibold">{item.name}</div>
-                                                                    <div className="text-sm text-gray-500">Caduca: {new Date(item.expiration_date).toLocaleDateString()}</div>
+                                                                    <div className="text-sm text-gray-500">{t('compliance_hub.donations.expires', { date: new Date(item.expiration_date).toLocaleDateString() })}</div>
                                                                 </div>
-                                                                <Button size="sm" onClick={() => handleOpenSchedule(item)} className="bg-green-600 hover:bg-green-700 text-white">Programar</Button>
+                                                                <Button size="sm" onClick={() => handleOpenSchedule(item)} className="bg-green-600 hover:bg-green-700 text-white">{t('compliance_hub.donations.schedule')}</Button>
                                                             </div>
                                                         ))}
                                                     </div>
@@ -641,34 +742,38 @@ const ComplianceHub = () => {
                                             <CardHeader>
                                                 <div className="flex items-center justify-between">
                                                     <CardTitle className="flex items-center gap-2">
-                                                        Registros de Donación
+                                                        {t('compliance_hub.donations.history_title')}
                                                         <HelpTooltip kpiName="Registros de Donación" />
                                                     </CardTitle>
-                                                    <Button size="sm" variant="outline" onClick={() => openGenerator('donation_register')}><Upload className="h-4 w-4 mr-2" />Generar Certificado</Button>
+                                                    <Button size="sm" variant="outline" onClick={() => openGenerator('donation_register')}><Upload className="h-4 w-4 mr-2" />{t('compliance_hub.donations.generate_certificate')}</Button>
                                                 </div>
-                                                <CardDescription>Historial y certificados de entrega</CardDescription>
+                                                <CardDescription>{t('compliance_hub.donations.history_desc')}</CardDescription>
                                             </CardHeader>
                                             <CardContent>
                                                 <div className="overflow-x-auto">
                                                     <Table>
                                                         <TableHeader>
                                                             <TableRow>
-                                                                <TableHead>Fecha</TableHead>
-                                                                <TableHead>ONG</TableHead>
-                                                                <TableHead>Cant.</TableHead>
-                                                                <TableHead className="text-center">Estado</TableHead>
-                                                                <TableHead className="text-center">Evidencia</TableHead>
+                                                                <TableHead>{t('compliance_hub.donations.table.date')}</TableHead>
+                                                                <TableHead>{t('compliance_hub.donations.table.ngo')}</TableHead>
+                                                                <TableHead>{t('compliance_hub.donations.table.qty')}</TableHead>
+                                                                <TableHead>{t('compliance_hub.waste.table.product')}</TableHead>
+                                                                <TableHead className="text-center">{t('compliance_hub.donations.table.status')}</TableHead>
+                                                                <TableHead className="text-center">{t('compliance_hub.donations.table.evidence')}</TableHead>
                                                             </TableRow>
                                                         </TableHeader>
                                                         <TableBody>
                                                             {allDonations.length === 0 ? (
-                                                                <TableRow><TableCell colSpan={5} className="text-center py-4">Sin registros</TableCell></TableRow>
+                                                                <TableRow><TableCell colSpan={6} className="text-center py-4">{t('compliance_hub.donations.table.empty')}</TableCell></TableRow>
                                                             ) : (
                                                                 allDonations.map((donation) => (
                                                                     <TableRow key={donation.id}>
                                                                         <TableCell>{new Date(donation.created_at).toLocaleDateString()}</TableCell>
                                                                         <TableCell className="font-medium">{donation.ngo}</TableCell>
                                                                         <TableCell>{donation.quantity}</TableCell>
+                                                                        <TableCell className="max-w-[200px] truncate" title={donation.observations?.split(' - ')[0] || "Producto"}>
+                                                                            {donation.observations?.split(' - ')[0] || "Producto"}
+                                                                        </TableCell>
                                                                         <TableCell className="text-center">
                                                                             <Badge
                                                                                 variant="outline"
@@ -678,9 +783,9 @@ const ComplianceHub = () => {
                                                                                             'bg-yellow-50 text-yellow-700 border-yellow-200'
                                                                                 }
                                                                             >
-                                                                                {donation.status === 'completed' ? 'Verificada' :
-                                                                                    donation.status === 'scheduled' ? 'Programada' :
-                                                                                        'Pendiente'}
+                                                                                {donation.status === 'completed' ? t('compliance_hub.donations.table.verified') :
+                                                                                    donation.status === 'scheduled' ? t('compliance_hub.donations.table.scheduled') :
+                                                                                        t('compliance_hub.donations.table.pending')}
                                                                             </Badge>
                                                                         </TableCell>
                                                                         <TableCell className="text-center">
@@ -689,11 +794,11 @@ const ComplianceHub = () => {
                                                                                     variant="ghost"
                                                                                     size="sm"
                                                                                     onClick={() => handleSingleDownload(donation)}
-                                                                                    title="Descargar Albarán de Entrega (PDF)"
+                                                                                    title={t('compliance_hub.donations.table.download_delivery')}
                                                                                     className="text-blue-600 hover:bg-blue-50"
                                                                                 >
                                                                                     <Download className="h-4 w-4 mr-1" />
-                                                                                    <span className="text-xs hidden md:inline">Descargar</span>
+                                                                                    <span className="text-xs hidden md:inline">{t('compliance_hub.donations.table.download')}</span>
                                                                                 </Button>
                                                                                 {donation.document_url && (
                                                                                     <Button
@@ -707,7 +812,7 @@ const ComplianceHub = () => {
                                                                                         title={donation.evidence_name || "Ver evidencia"}
                                                                                     >
                                                                                         <FileCheck className="h-4 w-4 text-green-600 mr-2" />
-                                                                                        <span className="text-xs">Verificado</span>
+                                                                                        <span className="text-xs">{t('compliance_hub.donations.table.verified')}</span>
                                                                                     </Button>
                                                                                 )}
                                                                             </div>
@@ -734,53 +839,130 @@ const ComplianceHub = () => {
                                         <CardHeader>
                                             <div className="flex items-center justify-between">
                                                 <CardTitle className="flex items-center gap-2">
-                                                    Registro de Pérdidas y Mermas
+                                                    {t('compliance_hub.waste.register_title')}
                                                     <HelpTooltip kpiName="Registro de Pérdidas y Mermas" />
                                                 </CardTitle>
-                                                <Button size="sm" onClick={() => openGenerator('donation_register')}><Plus className="h-4 w-4 mr-2" />Registrar/Generar Informe</Button>
+
                                             </div>
-                                            <CardDescription>Obligación de medición interna</CardDescription>
+                                            <CardDescription>{t('compliance_hub.waste.register_desc')}</CardDescription>
                                         </CardHeader>
                                         <CardContent>
+                                            <div className="flex flex-col md:flex-row gap-3 p-4 bg-slate-50 rounded-lg mb-6 border border-slate-100">
+                                                <div className="flex-1 space-y-2">
+                                                    <label className="text-xs font-medium text-slate-500">{t('compliance_hub.waste.table.date')}</label>
+                                                    <Input
+                                                        type="date"
+                                                        className="bg-white h-9"
+                                                        value={wasteForm.date}
+                                                        onChange={(e) => setWasteForm({ ...wasteForm, date: e.target.value })}
+                                                    />
+                                                </div>
+                                                <div className="flex-[2] space-y-2">
+                                                    <label className="text-xs font-medium text-slate-500">{t('compliance_hub.waste.table.product')}</label>
+                                                    <Select
+                                                        value={wasteForm.productId}
+                                                        onValueChange={(val) => {
+                                                            const p = inventoryProducts.find(ip => ip.id === val);
+                                                            setWasteForm({
+                                                                ...wasteForm,
+                                                                productId: val,
+                                                                product: p ? p.product_name : ""
+                                                            });
+                                                        }}
+                                                    >
+                                                        <SelectTrigger className="bg-white h-9">
+                                                            <SelectValue placeholder="Seleccionar producto..." />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            {inventoryProducts.map(p => (
+                                                                <SelectItem key={p.id} value={p.id}>
+                                                                    {p.product_name} (Stock: {p.stock_quantity})
+                                                                </SelectItem>
+                                                            ))}
+                                                        </SelectContent>
+                                                    </Select>
+                                                </div>
+                                                <div className="flex-1 space-y-2">
+                                                    <label className="text-xs font-medium text-slate-500">{t('compliance_hub.waste.table.kg')}</label>
+                                                    <Input
+                                                        type="number"
+                                                        placeholder="0.0"
+                                                        className="bg-white h-9"
+                                                        value={wasteForm.kg}
+                                                        onChange={(e) => setWasteForm({ ...wasteForm, kg: e.target.value })}
+                                                    />
+                                                </div>
+                                                <div className="flex-[1.5] space-y-2">
+                                                    <label className="text-xs font-medium text-slate-500">{t('compliance_hub.waste.table.reason')}</label>
+                                                    <Select value={wasteForm.reason} onValueChange={(val) => setWasteForm({ ...wasteForm, reason: val })}>
+                                                        <SelectTrigger className="bg-white h-9">
+                                                            <SelectValue placeholder="Seleccionar..." />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            <SelectItem value="caducidad">Caducidad</SelectItem>
+                                                            <SelectItem value="rotura">Rotura / Daño</SelectItem>
+                                                            <SelectItem value="calidad">Calidad / Madurez</SelectItem>
+                                                            <SelectItem value="estetico">Estético</SelectItem>
+                                                        </SelectContent>
+                                                    </Select>
+                                                </div>
+                                                <div className="flex-[1.5] space-y-2">
+                                                    <label className="text-xs font-medium text-slate-500">{t('compliance_hub.waste.table.destination')}</label>
+                                                    <Select value={wasteForm.destination} onValueChange={(val) => setWasteForm({ ...wasteForm, destination: val })}>
+                                                        <SelectTrigger className="bg-white h-9">
+                                                            <SelectValue placeholder="Seleccionar..." />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            <SelectItem value="donation">Donación</SelectItem>
+                                                            <SelectItem value="marketplace">Marketplace (Venta Flash)</SelectItem>
+                                                            <SelectItem value="biogas">Biogás</SelectItem>
+                                                            <SelectItem value="compost">Compostaje</SelectItem>
+                                                            <SelectItem value="animal_feed">Alimentación Animal</SelectItem>
+                                                            <SelectItem value="gestor">Gestor Autorizado</SelectItem>
+                                                        </SelectContent>
+                                                    </Select>
+                                                </div>
+                                                <div className="flex items-end pb-0.5">
+                                                    <Button size="sm" className="h-9 w-9 p-0 bg-green-600 hover:bg-green-700" onClick={handleAddWaste}>
+                                                        <Plus className="h-5 w-5 text-white" />
+                                                    </Button>
+                                                </div>
+                                            </div>
+
+                                            <div className="mb-4">
+                                                <div className="relative">
+                                                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+                                                    <Input
+                                                        placeholder="Buscar por producto..."
+                                                        className="pl-9"
+                                                        value={wasteSearchQuery}
+                                                        onChange={(e) => setWasteSearchQuery(e.target.value)}
+                                                    />
+                                                </div>
+                                            </div>
+
                                             <Table>
                                                 <TableHeader>
                                                     <TableRow>
-                                                        <TableHead>Fecha</TableHead>
-                                                        <TableHead>Motivo</TableHead>
-                                                        <TableHead>Producto</TableHead>
-                                                        <TableHead>KG</TableHead>
-                                                        <TableHead>Destino Final</TableHead>
+                                                        <TableHead>{t('compliance_hub.waste.table.date')}</TableHead>
+                                                        <TableHead>{t('compliance_hub.waste.table.reason')}</TableHead>
+                                                        <TableHead>{t('compliance_hub.waste.table.product')}</TableHead>
+                                                        <TableHead>{t('compliance_hub.waste.table.kg')}</TableHead>
+                                                        <TableHead>{t('compliance_hub.waste.table.destination')}</TableHead>
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
-                                                    <TableRow>
-                                                        <TableCell>10/12/2024</TableCell>
-                                                        <TableCell>Madurez</TableCell>
-                                                        <TableCell>Fruta Variada</TableCell>
-                                                        <TableCell>5.0 kg</TableCell>
-                                                        <TableCell><Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">Transformación (Zumos)</Badge></TableCell>
-                                                    </TableRow>
-                                                    <TableRow>
-                                                        <TableCell>09/12/2024</TableCell>
-                                                        <TableCell>Estético</TableCell>
-                                                        <TableCell>Pan del día anterior</TableCell>
-                                                        <TableCell>3.0 kg</TableCell>
-                                                        <TableCell><Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Alimentación Animal</Badge></TableCell>
-                                                    </TableRow>
-                                                    <TableRow>
-                                                        <TableCell>08/12/2024</TableCell>
-                                                        <TableCell>Caducidad</TableCell>
-                                                        <TableCell>Pack Yogures</TableCell>
-                                                        <TableCell>2.5 kg</TableCell>
-                                                        <TableCell><Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">Compostaje</Badge></TableCell>
-                                                    </TableRow>
-                                                    <TableRow>
-                                                        <TableCell>08/12/2024</TableCell>
-                                                        <TableCell>Rotura</TableCell>
-                                                        <TableCell>Botellas Aceite</TableCell>
-                                                        <TableCell>1.0 kg</TableCell>
-                                                        <TableCell><Badge variant="outline" className="text-gray-600">Gestor de Residuos</Badge></TableCell>
-                                                    </TableRow>
+                                                    {wasteEntries
+                                                        .filter(entry => (entry.product || "").toLowerCase().includes(wasteSearchQuery.toLowerCase()))
+                                                        .map((entry, idx) => (
+                                                            <TableRow key={idx}>
+                                                                <TableCell>{entry.date}</TableCell>
+                                                                <TableCell className="capitalize">{entry.reason}</TableCell>
+                                                                <TableCell>{entry.product}</TableCell>
+                                                                <TableCell>{entry.kg} kg</TableCell>
+                                                                <TableCell>{getDestinationBadge(entry.destination)}</TableCell>
+                                                            </TableRow>
+                                                        ))}
                                                 </TableBody>
                                             </Table>
                                         </CardContent>
@@ -790,10 +972,10 @@ const ComplianceHub = () => {
                                     <Card>
                                         <CardHeader>
                                             <CardTitle className="text-base flex items-center gap-2">
-                                                Gestor de Residuos
+                                                {t('compliance_hub.waste.manager_title')}
                                                 <HelpTooltip kpiName="Gestor de Residuos" />
                                             </CardTitle>
-                                            <CardDescription>Acreditaciones y Contratos</CardDescription>
+                                            <CardDescription>{t('compliance_hub.waste.manager_desc')}</CardDescription>
                                         </CardHeader>
                                         <CardContent className="space-y-4">
                                             <div className="p-3 border rounded-lg bg-gray-50">
@@ -932,48 +1114,7 @@ const ComplianceHub = () => {
                     <div className="lg:col-span-1">
                         <div className="sticky top-24 space-y-6">
                             {/* Compliance Center & Model 182 Card (Sticky Sidebar) */}
-                            <Card className="bg-white text-slate-900 shadow-md border-slate-200">
-                                <CardHeader className="pb-2">
-                                    <div className="mb-2">
-                                        <p className="text-sm font-medium text-slate-500">Centro de Documentación</p>
-                                    </div>
-                                    <CardTitle className="text-lg font-bold text-slate-900 leading-tight">
-                                        Fiscalidad (Modelo 182) y Ley 1/2025
-                                    </CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <div className="mb-6">
-                                        <div className="text-3xl font-extrabold text-slate-900 mb-1">€{totalValue.toFixed(2)}</div>
-                                        <p className="text-sm font-medium text-slate-500">Total deducible ejercicio actual</p>
-                                    </div>
 
-                                    <div className="space-y-3">
-                                        {/* Model 182 Button */}
-                                        <Button
-                                            size="sm"
-                                            className="w-full justify-center bg-green-50 text-green-700 hover:bg-green-100 border border-green-200 font-medium"
-                                            onClick={() => setIsModel182Open(true)}
-                                        >
-                                            <Download className="h-4 w-4 mr-2" />
-                                            Generar Modelo 182 (AEAT)
-                                        </Button>
-
-                                        {/* General Compliance Button */}
-                                        <Button
-                                            size="sm"
-                                            className="w-full justify-center bg-green-600 hover:bg-green-700 text-white font-medium shadow-sm"
-                                            onClick={() => openGenerator('prevention_plan')}
-                                        >
-                                            <FileCheck className="h-4 w-4 mr-2" />
-                                            Resto de Documentación
-                                        </Button>
-
-                                        <p className="text-[10px] text-slate-400 text-center">
-                                            Incluye: Plan Prevención, Registros, Certificados...
-                                        </p>
-                                    </div>
-                                </CardContent>
-                            </Card>
 
                             {/* Helper Card for Quick Links */}
                             <Card className="bg-white border-slate-200">

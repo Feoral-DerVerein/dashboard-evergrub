@@ -3,7 +3,7 @@ import { doc, updateDoc, increment, addDoc, collection, serverTimestamp } from "
 import { toast } from "sonner";
 
 export interface BusinessAction {
-    type: 'discount' | 'donation';
+    type: 'discount' | 'donation' | 'marketplace';
     productId?: string;
     productName?: string;
     value?: number; // percentage for discount, quantity for donation
@@ -22,6 +22,8 @@ export const actionExecutorService = {
                 return await this.applyDiscount(action, userId);
             } else if (action.type === 'donation') {
                 return await this.processDonation(action, userId);
+            } else if (action.type === 'marketplace') {
+                return await this.publishToMarketplace(action, userId);
             }
 
             return false;
@@ -79,6 +81,21 @@ export const actionExecutorService = {
         console.log(`📢 NOTIFICACION ENVIADA A ${action.target || 'ONG'}: Solicitud de recogida para ${action.productName}`);
 
         toast.success(`Donación confirmada para ${action.target || 'la ONG'}. ¡Gracias por reducir el desperdicio!`);
+        return true;
+    },
+
+    /**
+     * Publishes a product to external marketplaces (Too Good To Go, Phenix, etc)
+     */
+    async publishToMarketplace(action: BusinessAction, userId: string): Promise<boolean> {
+        // Mock API call to marketplace aggregators
+        console.log(`🚀 Publishing to Marketplace: ${action.productName} at ${action.value}% off`);
+
+        // Simulate delay
+        await new Promise(resolve => setTimeout(resolve, 1000));
+
+        toast.success(`Publicado en Marketplace: ${action.productName} (Pack Sorpresa creado)`);
+
         return true;
     }
 };

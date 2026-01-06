@@ -54,7 +54,7 @@ const ExpirationAutomationCard = () => {
       r => r.discount_percentage === ruleData.discount
     );
 
-    if (!existing) {
+    if (!existing && user?.uid) {
       await pricingEngineService.createPricingRule({
         rule_name: ruleData.label,
         rule_type: 'expiration',
@@ -64,7 +64,7 @@ const ExpirationAutomationCard = () => {
         },
         discount_percentage: ruleData.discount,
         is_active: true,
-      });
+      }, user.uid);
     }
   };
 

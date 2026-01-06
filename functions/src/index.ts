@@ -3,8 +3,161 @@ import * as admin from "firebase-admin";
 import axios from "axios";
 import * as jwt from "jsonwebtoken";
 
+
 admin.initializeApp();
 const db = admin.firestore();
+
+// ============================================
+// NIXTLA TIMEGPT FORECAST FUNCTION
+// ============================================
+
+interface HistoricalDataPoint {
+    date: string;
+    value: number;
+}
+
+interface NixtlaForecastResult {
+    timestamp: string;
+    value: number;
+}
+
+export const debugEcho = functions.https.onCall(async (data, context) => {
+    console.log("📍 debugEcho called with data:", data);
+    return {
+        timestamp: new Date().toISOString(),
+        received: data,
+        auth: !!context.auth,
+        uid: context.auth?.uid
+    };
+});
+
+export const getNixtlaForecast = functions.https.onCall(async (data, context) => {
+    // 1. Authentication check
+    if (!context.auth) {
+        console.error("❌ Unauthenticated call to getNixtlaForecast");
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in");
+    }
+
+    // 2. Extract and validate data
+    const { history, horizon = 7, frequency = 'D' } = data || {};
+
+    if (!history || !Array.isArray(history) || history.length === 0) {
+        console.error("❌ Invalid or missing history data:", history);
+        throw new functions.https.HttpsError(
+            "invalid-argument",
+            "history must be a non-empty array of {date, value} objects"
+        );
+    }
+
+    try {
+        // 3. Get Nixtla API key
+        const config = functions.config();
+        const apiKey = config.nixtla?.key;
+
+        if (!apiKey) {
+            console.error("❌ Nixtla API key not found in functions.config().nixtla.key");
+            throw new functions.https.HttpsError(
+                "failed-precondition",
+                "Nixtla API key not configured on server"
+            );
+        }
+
+        console.log(`🔮 Starting Nixtla forecast for user: ${context.auth.uid}`);
+        console.log(`📊 Stats: ${history.length} points, horizon=${horizon}, freq=${frequency}`);
+
+        // 4. Prepare Nixtla API payload (Long format/Records required by REST API)
+        const payload = {
+            df: history.map((h: HistoricalDataPoint) => ({
+                unique_id: "total_sales",
+                ds: h.date,
+                y: h.value
+            })),
+            fh: horizon,
+            freq: frequency,
+            model: "timegpt-1"
+        };
+
+        console.log(`📤 Sending request to Nixtla API with ${history.length} records...`);
+        // console.log('📦 Payload sample:', JSON.stringify(payload.df.slice(0, 2))); // Optional: log only sample to avoid big logs
+        const response = await fetch('https://api.nixtla.io/forecast', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${apiKey}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        });
+
+        console.log(`📡 Nixtla API responded with status: ${response.status}`);
+
+        // 6. Handle API errors
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.error('❌ Nixtla API returned error:', errorText);
+            throw new functions.https.HttpsError(
+                "internal",
+                `Nixtla API error: ${response.status} - ${errorText}`
+            );
+        }
+
+        // 7. Parse and return results
+        const responseData: any = await response.json();
+
+        // Nixtla REST API usually returns { timestamp: [], value: [], ... }
+        if (responseData && Array.isArray(responseData.timestamp) && Array.isArray(responseData.value)) {
+            const forecasts: NixtlaForecastResult[] = responseData.timestamp.map((ts: string, i: number) => ({
+                timestamp: ts,
+                value: responseData.value[i]
+            }));
+
+            console.log(`✅ Success: ${forecasts.length} forecasts received from Nixtla`);
+
+            return {
+                success: true,
+                forecasts: forecasts,
+                metadata: {
+                    horizon,
+                    frequency,
+                    dataPoints: history.length,
+                    generatedAt: new Date().toISOString(),
+                    tokens: {
+                        input: responseData.input_tokens,
+                        output: responseData.output_tokens
+                    }
+                }
+            };
+        } else if (responseData && responseData.forecast) {
+            // Support alternate/deprecated map format
+            const forecasts: NixtlaForecastResult[] = Object.keys(responseData.forecast).map((date) => ({
+                timestamp: date,
+                value: responseData.forecast[date]
+            }));
+            return { success: true, forecasts };
+        } else {
+            console.error('❌ Nixtla response format unknown:', JSON.stringify(responseData));
+            throw new functions.https.HttpsError(
+                "internal",
+                "Unexpected response format from Nixtla"
+            );
+        }
+
+    } catch (error: any) {
+        console.error('💥 getNixtlaForecast execution failed:', error);
+
+        if (error instanceof functions.https.HttpsError) {
+            throw error;
+        }
+
+        throw new functions.https.HttpsError(
+            "internal",
+            `Internal Error: ${error.message || 'Unknown'}`
+        );
+    }
+});
+
+// ============================================
+// EXISTING FUNCTIONS (Marketplace, Donations)
+// ============================================
 
 // Helpers for DoorDash JWT
 const generateDoorDashJWT = () => {

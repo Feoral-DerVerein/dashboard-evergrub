@@ -5,6 +5,8 @@ import { Badge } from '@/components/ui/badge';
 import { ShoppingCart, Tag, Heart, ArrowRight, Check, Loader2, AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { smartInventoryService, PrescriptiveAction } from '@/services/SmartInventoryService';
+import { salesService } from '@/services/salesService';
+import { forecastCacheService } from '@/services/forecastCacheService';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
 
@@ -36,10 +38,65 @@ export const PrescriptiveActions: React.FC<PrescriptiveActionsProps> = ({
         if (!user) return;
         try {
             setLoading(true);
-            const realActions = await smartInventoryService.generatePrescriptiveActions(user.uid);
 
-            // If no real actions found, maybe fallback to some scenario-based mocks or show empty state?
-            // For demo purposes, we can mix in scenario actions if list is empty
+            // First try to get actions from SmartInventoryService
+            let realActions = await smartInventoryService.generatePrescriptiveActions(user.uid);
+
+            // Enhance with Nixtla-based actions
+            try {
+                const salesHistory = await salesService.getSalesHistory(user.uid, 30);
+
+                if (salesHistory && salesHistory.length >= 7) {
+                    const historicalData = salesHistory.map(sale => ({
+                        date: sale.date,
+                        value: sale.total || sale.quantity || 0
+                    }));
+
+                    // Get forecast
+                    const forecasts = await forecastCacheService.getForecast(
+                        user.uid,
+                        historicalData,
+                        7,
+                        'D'
+                    );
+
+                    // Calculate average daily forecast
+                    const avgDailyForecast = forecasts.length > 0
+                        ? forecasts.reduce((sum, f) => sum + f.value, 0) / forecasts.length
+                        : 0;
+
+                    // Get current average daily sales
+                    const recentSales = salesHistory.slice(-7);
+                    const avgDailySales = recentSales.reduce((sum, s) => sum + (s.total || s.quantity || 0), 0) / recentSales.length;
+
+                    // Generate forecast-based actions
+                    if (avgDailyForecast > avgDailySales * 1.2) {
+                        // Demand is predicted to increase
+                        realActions.push({
+                            id: 'nixtla-restock',
+                            type: 'restock',
+                            title: 'Demand Surge Predicted',
+                            description: `Nixtla predicts ${Math.round((avgDailyForecast / avgDailySales - 1) * 100)}% increase in demand. Consider restocking popular items.`,
+                            impact: `Prevent stockouts and capture ${Math.round((avgDailyForecast - avgDailySales) * 7)} additional sales`,
+                            priority: 'high'
+                        });
+                    } else if (avgDailyForecast < avgDailySales * 0.8) {
+                        // Demand is predicted to decrease
+                        realActions.push({
+                            id: 'nixtla-promo',
+                            type: 'promo',
+                            title: 'Demand Drop Forecasted',
+                            description: `Nixtla predicts ${Math.round((1 - avgDailyForecast / avgDailySales) * 100)}% decrease in demand. Consider promotions to maintain sales.`,
+                            impact: 'Maintain revenue and reduce waste',
+                            priority: 'medium'
+                        });
+                    }
+                }
+            } catch (forecastError) {
+                console.warn('Could not enhance with Nixtla forecasts:', forecastError);
+            }
+
+            // Scenario-based fallback
             if (realActions.length === 0 && scenario === 'crisis') {
                 realActions.push({
                     id: 'scenario-mock-1',

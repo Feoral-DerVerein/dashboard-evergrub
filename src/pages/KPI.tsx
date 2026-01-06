@@ -647,7 +647,7 @@ const KPI = () => {
         {/* Impact Monitor Row Removed per user request */}
 
         {/* Performance Title */}
-        <h2 className="text-2xl font-semibold text-gray-900">Performance</h2>
+        <h2 className="text-2xl font-semibold text-gray-900">{t('sidebar.performance')}</h2>
 
         {/* KPI Metrics - Expanded with Profit, Savings, Revenue */}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
@@ -661,12 +661,12 @@ const KPI = () => {
 
         {/* Surprise Bags Performance - Moved To Top */}
         <div className="mt-6">
-          <h3 className="text-lg font-semibold mb-3">{t('kpi.surprise_bags.performance_title', 'Surprise Bags Performance')}</h3>
+          <h3 className="text-lg font-semibold mb-3">{t('kpi.surprise_bags.performance_title')}</h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-stretch">
-            <SustainabilityCard label={t('kpi.surprise_bags.active', 'Active Surprise Bags')} value={products.filter(p => p.isSurpriseBag && Number(p.quantity) > 0).length.toString()} subtext={t('kpi.surprise_bags.total_created', { count: products.filter(p => p.isSurpriseBag).length, defaultValue: `Total: ${products.filter(p => p.isSurpriseBag).length}` })} />
-            <SustainabilityCard label={t('kpi.surprise_bags.revenue', 'Surprise Bag Revenue')} value={`$${Math.round(parseFloat(realData.totalSales.replace(/[$,]/g, '')) * 0.15).toLocaleString()}`} subtext={t('kpi.surprise_bags.sales_percentage', '15% of sales')} />
-            <SustainabilityCard label={t('kpi.surprise_bags.waste_prevented', 'Waste Prevented')} value={`${Math.round(products.filter(p => p.isSurpriseBag).length * 2.5)} kg`} subtext={t('kpi.surprise_bags.through_bags', 'Via surprise bags')} />
-            <SustainabilityCard label={t('kpi.surprise_bags.environmental_impact', 'Environmental Impact')} value={`${Math.round(products.filter(p => p.isSurpriseBag).length * 1.8)} kg CO₂`} subtext={t('kpi.surprise_bags.emissions_saved', 'Emissions saved')} />
+            <SustainabilityCard label={t('kpi.surprise_bags.active')} value={products.filter(p => p.isSurpriseBag && Number(p.quantity) > 0).length.toString()} subtext={t('kpi.surprise_bags.total_created', { count: products.filter(p => p.isSurpriseBag).length })} />
+            <SustainabilityCard label={t('kpi.surprise_bags.revenue')} value={`$${Math.round(parseFloat(realData.totalSales.replace(/[$,]/g, '')) * 0.15).toLocaleString()}`} subtext={t('kpi.surprise_bags.sales_percentage')} />
+            <SustainabilityCard label={t('kpi.surprise_bags.waste_prevented')} value={`${Math.round(products.filter(p => p.isSurpriseBag).length * 2.5)} kg`} subtext={t('kpi.surprise_bags.through_bags')} />
+            <SustainabilityCard label={t('kpi.surprise_bags.environmental_impact')} value={`${Math.round(products.filter(p => p.isSurpriseBag).length * 1.8)} kg CO₂`} subtext={t('kpi.surprise_bags.emissions_saved')} />
           </div>
         </div>
 
@@ -674,7 +674,7 @@ const KPI = () => {
         <div className="mt-6">
           <h3 className="text-lg font-semibold mb-3">{t('kpi_sections.sustainability_impact')}</h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-stretch">
-            <SustainabilityCard label={t('kpi.sustainability.co2_saved')} value={realData.co2Saved} subtext={`${realData.co2Change} vs last week`} />
+            <SustainabilityCard label={t('kpi.sustainability.co2_saved')} value={realData.co2Saved} subtext={`${realData.co2Change} ${t('kpi.metrics.waste_reduced').split(' vs ')[1] ? 'vs ' + t('kpi.metrics.waste_reduced').split(' vs ')[1] : 'vs last week'}`} />
             <SustainabilityCard label={t('kpi.sustainability.waste_reduced')} value={realData.wasteReduced} subtext={`Target: ${realData.wasteTarget}`} />
           </div>
         </div>
@@ -698,10 +698,10 @@ const KPI = () => {
         {aiInsights && <div className="space-y-4">
           {/* Main AI Summary */}
           <div className="apple-card-hover p-6 bg-white backdrop-blur-sm border border-gray-200">
-            <h4 className="font-semibold mb-2 text-indigo-900">AI Summary</h4>
+            <h4 className="font-semibold mb-2 text-indigo-900">{t('cards.ai_summary.title')}</h4>
             <p className="text-sm text-indigo-700/80 mb-3">{aiInsights.executive_summary}</p>
             {Array.isArray(aiInsights.recommendations) && aiInsights.recommendations.length > 0 && <div>
-              <h5 className="text-sm font-medium mb-1 text-indigo-800">Recommendations</h5>
+              <h5 className="text-sm font-medium mb-1 text-indigo-800">{t('cards.ai_summary.recommendations')}</h5>
               <ul className="list-disc pl-5 text-sm text-indigo-700">
                 {aiInsights.recommendations.slice(0, 3).map((r: any, i: number) => <li key={i}>{typeof r === 'string' ? r : r.title || JSON.stringify(r)}</li>)}
               </ul>
@@ -781,15 +781,24 @@ const KPI = () => {
                   confidence: item.confidence || 0
                 })).slice(0, 7);
 
+
                 const totalForecast = next7Days.reduce((sum, item) => sum + (item.forecast || 0), 0);
+                const totalActual = next7Days.reduce((sum, item) => sum + (item.actual || 0), 0);
+
+                // Calculate real growth: (forecast - actual) / actual * 100
+                let growthVsLastWeek = 0;
+                if (totalActual > 0) {
+                  growthVsLastWeek = ((totalForecast - totalActual) / totalActual) * 100;
+                }
 
                 // Mock sales forecast object
                 const adaptedSalesForecast = {
                   next7Days,
                   totalForecast,
-                  growthVsLastWeek: 12.5, // Mock growth
+                  growthVsLastWeek: Number(growthVsLastWeek.toFixed(1)),
                   confidenceScore: 88 // Mock confidence
                 };
+
 
                 return <SalesForecastCard data={adaptedSalesForecast} isLoading={isUnifiedLoading} />;
               })()}

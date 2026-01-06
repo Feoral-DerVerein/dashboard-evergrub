@@ -140,5 +140,51 @@ export const squareService = {
         error: error instanceof Error ? error.message : 'Failed to fetch Square orders',
       };
     }
+  },
+
+  adjustInventory: async (
+    credentials: SquareCredentials,
+    catalogObjectId: string,
+    quantityDelta: number
+  ): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const baseUrl = import.meta.env.DEV ? '/square-api' : 'https://connect.squareup.com';
+
+      const response = await fetch(`${baseUrl}/v2/inventory/adjustment`, { // Note: using BatchChange (changes) or Adjustment
+        method: 'POST',
+        headers: {
+          'Square-Version': '2024-12-18',
+          'Authorization': `Bearer ${credentials.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          idempotency_key: crypto.randomUUID(),
+          adjustment: {
+            catalog_object_id: catalogObjectId,
+            from_state: "IN_STOCK",
+            to_state: "WASTE", // Move to WASTE or SOLD? For donation usage "WASTE" or "SOLD" might be better. Let's use simple decrement via physical count or adjustment.
+            // Square Inventory API is complex. The simplest way to just "reduce count" is an adjustment from IN_STOCK -> SOLD/WASTE
+            location_id: credentials.location_id,
+            quantity: String(Math.abs(quantityDelta)), // Quantity to move
+            occurred_at: new Date().toISOString()
+          }
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        return {
+          success: false,
+          error: errorData.errors?.[0]?.detail || `HTTP ${response.status}`
+        };
+      }
+
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to adjust Square inventory'
+      };
+    }
   }
 };

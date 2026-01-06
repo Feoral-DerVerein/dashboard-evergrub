@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { HelpTooltip } from '@/components/dashboard/HelpTooltip';
 import { Badge } from '@/components/ui/badge';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Search } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 import { useAuth } from '@/context/AuthContext';
 import { inventoryProductsService, type InventoryProduct } from '@/services/inventoryProductsService';
 import { useToast } from '@/hooks/use-toast';
@@ -15,33 +16,34 @@ export default function InventoryProducts() {
   const [loading, setLoading] = useState(true);
   const [selectedProduct, setSelectedProduct] = useState<InventoryProduct | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const { user } = useAuth();
   const { toast } = useToast();
   const { t } = useTranslation();
 
+  const loadProducts = async () => {
+    if (!user?.uid) {
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const data = await inventoryProductsService.getInventoryProducts(user.uid);
+      setProducts(data);
+    } catch (error) {
+      console.error('Error loading inventory products:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to load inventory products',
+        variant: 'destructive',
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const loadProducts = async () => {
-      if (!user?.uid) {
-        setLoading(false);
-        return;
-      }
-
-      try {
-        setLoading(true);
-        const data = await inventoryProductsService.getInventoryProducts(user.uid);
-        setProducts(data);
-      } catch (error) {
-        console.error('Error loading inventory products:', error);
-        toast({
-          title: 'Error',
-          description: 'Failed to load inventory products',
-          variant: 'destructive',
-        });
-      } finally {
-        setLoading(false);
-      }
-    };
-
     loadProducts();
   }, [user?.uid, toast]);
 
@@ -79,18 +81,31 @@ export default function InventoryProducts() {
 
   return (
     <div className="container mx-auto p-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold flex items-center gap-2">
-          {t('inventory.title')}
-          <HelpTooltip kpiName="Inventario de Productos" />
-        </h1>
-        <div className="flex gap-4 mt-2">
-          <p className="text-muted-foreground">
-            {t('inventory.stats.total', { count: products.length + 1 })}
-          </p>
-          <Badge variant="secondary" className="text-sm">
-            {t('inventory.stats.available', { count: products.length + 1 })}
-          </Badge>
+      <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold flex items-center gap-2">
+            {t('inventory.title')}
+            <HelpTooltip kpiName="Inventario de Productos" />
+          </h1>
+          <div className="flex gap-4 mt-2">
+            <p className="text-muted-foreground">
+              {t('inventory.stats.total', { count: products.length + 1 })}
+            </p>
+            <Badge variant="secondary" className="text-sm">
+              {t('inventory.stats.available', { count: products.length + 1 })}
+            </Badge>
+          </div>
+        </div>
+
+        <div className="relative w-full md:w-72">
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            type="search"
+            placeholder="Buscar productos..."
+            className="pl-8"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
         </div>
       </div>
 
@@ -98,19 +113,25 @@ export default function InventoryProducts() {
         {/* Demo Product Card - Always shown first */}
 
 
-        {/* Real Products */}
-        {products.map((product) => {
-          const daysLeft = getDaysUntilExpiration(product.expiration_date || null);
+        {/* Real Products - Filtered */}
+        {products
+          .filter(product =>
+            product.product_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            product.barcode?.includes(searchQuery)
+          )
+          .map((product) => {
+            const daysLeft = getDaysUntilExpiration(product.expiration_date || null);
 
-          return (
-            <InventoryProductCard
-              key={product.id}
-              product={product}
-              daysLeft={daysLeft}
-              onClick={() => handleProductClick(product)}
-            />
-          );
-        })}
+            return (
+              <InventoryProductCard
+                key={product.id}
+                product={product}
+                daysLeft={daysLeft}
+                onClick={() => handleProductClick(product)}
+                onRefresh={loadProducts}
+              />
+            );
+          })}
       </div>
 
       <ProductDetailsDialog
@@ -118,6 +139,7 @@ export default function InventoryProducts() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         daysLeft={selectedProduct ? getDaysUntilExpiration(selectedProduct.expiration_date || null) : null}
+        onRefresh={loadProducts}
       />
 
       {products.length === 0 && !loading && (

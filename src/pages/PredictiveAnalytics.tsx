@@ -6,15 +6,7 @@ import ClimateFactorsCard from '@/components/analytics/ClimateFactorsCard';
 import EventsCalendar from '@/components/analytics/EventsCalendar';
 import CorrelatedProductsMatrix from '@/components/analytics/CorrelatedProductsMatrix';
 import WastePredictionCard from '@/components/analytics/WastePredictionCard';
-import RealtimeMonitoringCard from '@/components/pricing/RealtimeMonitoringCard';
-import ExpirationAutomationCard from '@/components/pricing/ExpirationAutomationCard';
-import ZonePricingCard from '@/components/pricing/ZonePricingCard';
-import PriceHistoryCard from '@/components/pricing/PriceHistoryCard';
-import PriceSimulatorCard from '@/components/pricing/PriceSimulatorCard';
-import AutopilotControlCard from '@/components/autopilot/AutopilotControlCard';
-import ActionLogsCard from '@/components/autopilot/ActionLogsCard';
-import PriceSyncQueueCard from '@/components/autopilot/PriceSyncQueueCard';
-import { Brain, TrendingUp, DollarSign, Bot } from 'lucide-react';
+import { TrendingUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 const PredictiveAnalytics = () => {
@@ -30,18 +22,10 @@ const PredictiveAnalytics = () => {
 
       {/* Tabs for different sections */}
       <Tabs defaultValue="predictive" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-1 md:w-auto md:inline-grid">
           <TabsTrigger value="predictive" className="gap-2">
             <TrendingUp className="h-4 w-4" />
             {t('predictive.tabs.predictive')}
-          </TabsTrigger>
-          <TabsTrigger value="pricing" className="gap-2">
-            <DollarSign className="h-4 w-4" />
-            {t('predictive.tabs.pricing')}
-          </TabsTrigger>
-          <TabsTrigger value="autopilot" className="gap-2">
-            <Bot className="h-4 w-4" />
-            {t('autopilot.title')}
           </TabsTrigger>
         </TabsList>
 
@@ -55,30 +39,8 @@ const PredictiveAnalytics = () => {
           <CorrelatedProductsMatrix />
           <WastePredictionCard />
         </TabsContent>
-
-        {/* Pricing Engine Tab */}
-        <TabsContent value="pricing" className="space-y-6">
-          <RealtimeMonitoringCard />
-          <div className="grid md:grid-cols-2 gap-6">
-            <ExpirationAutomationCard />
-            <ZonePricingCard />
-          </div>
-          <div className="grid md:grid-cols-2 gap-6">
-            <PriceHistoryCard />
-            <PriceSimulatorCard />
-          </div>
-
-        </TabsContent>
-
-        {/* Autopilot Tab */}
-        <TabsContent value="autopilot" className="space-y-6">
-          <AutopilotControlCard />
-          <PriceSyncQueueCard />
-          <ActionLogsCard />
-        </TabsContent>
       </Tabs>
-
-    </div >
+    </div>
   );
 };
 

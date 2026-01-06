@@ -66,7 +66,7 @@ const ActionsHeaderWidget = () => {
         }
     };
 
-    const urgentCount = actions.filter(a => a.priority === 'high' || a.priority === 'urgent').length;
+    const urgentCount = actions.filter(a => a.priority === 'high').length;
     const hasActions = actions.length > 0;
 
     if (loading) {
@@ -119,26 +119,28 @@ const ActionsHeaderWidget = () => {
                             <div key={action.id} className="p-3 border-b border-gray-50 last:border-0 hover:bg-gray-50/50 transition-colors">
                                 <div className="flex items-start gap-2">
                                     <div className={`p-1.5 rounded-full ${action.type === 'restock' ? 'bg-blue-100' :
-                                            action.type === 'promo' ? 'bg-orange-100' : 'bg-pink-100'
+                                        action.type === 'promo' ? 'bg-orange-100' : 'bg-pink-100'
                                         }`}>
                                         {getActionIcon(action.type)}
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-2">
-                                            <span className="font-medium text-sm text-foreground truncate">{action.title}</span>
+                                            <span className="font-medium text-sm text-foreground truncate">
+                                                {action.titleKey ? t(action.titleKey, action.titleParams) as string : action.title}
+                                            </span>
                                             {action.priority === 'high' && (
-                                                <Badge variant="destructive" className="text-[10px] px-1 py-0">Urgente</Badge>
+                                                <Badge variant="destructive" className="text-[10px] px-1 py-0">{t('common.urgent', 'Urgente') as string}</Badge>
                                             )}
                                         </div>
                                         <div className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
-                                            {action.description}
+                                            {action.descriptionKey ? t(action.descriptionKey, action.descriptionParams) as string : action.description}
                                         </div>
                                         <div className="text-xs text-green-600 font-medium mt-1">
-                                            {action.impact}
+                                            {action.impactKey ? t(action.impactKey, action.impactParams) as string : action.impact}
                                         </div>
                                         {action.suggestedPrice && (
                                             <div className="text-xs text-orange-600 font-medium">
-                                                Precio sugerido: ${action.suggestedPrice}
+                                                {t('actions.suggestedPrice', 'Precio sugerido') as string}: ${action.suggestedPrice}
                                             </div>
                                         )}
                                         <Button
@@ -152,7 +154,7 @@ const ActionsHeaderWidget = () => {
                                                 <Loader2 className="h-3 w-3 animate-spin" />
                                             ) : (
                                                 <>
-                                                    Ejecutar
+                                                    {t('actions.execute', 'Ejecutar') as string}
                                                     <ArrowRight className="w-3 h-3 ml-1" />
                                                 </>
                                             )}

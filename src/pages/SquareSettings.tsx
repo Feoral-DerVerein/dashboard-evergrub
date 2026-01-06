@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,10 +12,11 @@ import { testSquareConnection } from '@/services/squareService';
 import { Loader2, ArrowLeft, Save } from 'lucide-react';
 
 const SquareSettings = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { toast } = useToast();
   const { connection, loading, saveConnection, updateSettings, updateConnectionStatus } = useSquareConnection();
-  
+
   const [formData, setFormData] = useState({
     application_id: '',
     access_token: '',
@@ -26,7 +28,7 @@ const SquareSettings = () => {
     webhook_enabled: false,
     auto_sync_enabled: false,
   });
-  
+
   const [isSaving, setIsSaving] = useState(false);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
 
@@ -64,7 +66,7 @@ const SquareSettings = () => {
 
   const handleUpdateCredentials = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!formData.application_id || !formData.access_token || !formData.location_id) {
       toast({
         title: 'Validation Error',
@@ -79,7 +81,7 @@ const SquareSettings = () => {
     try {
       // Test the connection first
       const testResult = await testSquareConnection(formData);
-      
+
       if (!testResult.success) {
         toast({
           title: 'Connection Failed',
@@ -92,15 +94,15 @@ const SquareSettings = () => {
 
       // Save credentials
       await saveConnection(formData);
-      
+
       // Update connection status
       await updateConnectionStatus('connected', testResult.locationName);
-      
+
       toast({
         title: 'Credentials Updated',
         description: 'Your Square credentials have been updated successfully',
       });
-      
+
     } catch (error) {
       toast({
         title: 'Error',
@@ -114,17 +116,17 @@ const SquareSettings = () => {
 
   const handleUpdateSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     setIsSavingSettings(true);
 
     try {
       await updateSettings(settingsData);
-      
+
       toast({
         title: 'Settings Updated',
         description: 'Your integration settings have been saved',
       });
-      
+
     } catch (error) {
       toast({
         title: 'Error',
@@ -161,23 +163,23 @@ const SquareSettings = () => {
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Square Settings</h1>
-            <p className="text-gray-600 mt-1">Update your credentials and integration preferences</p>
+            <h1 className="text-3xl font-bold text-gray-900">{t('settings.title')}</h1>
+            <p className="text-gray-600 mt-1">{t('settings.subtitle')}</p>
           </div>
         </div>
 
         {/* Update Credentials Card */}
         <Card>
           <CardHeader>
-            <CardTitle>API Credentials</CardTitle>
+            <CardTitle>{t('settings.api_credentials')}</CardTitle>
             <CardDescription>
-              Update your Square API credentials
+              {t('settings.api_desc')}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleUpdateCredentials} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="application_id">Application ID</Label>
+                <Label htmlFor="application_id">{t('settings.app_id')}</Label>
                 <Input
                   id="application_id"
                   name="application_id"
@@ -190,7 +192,7 @@ const SquareSettings = () => {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="access_token">Access Token</Label>
+                <Label htmlFor="access_token">{t('settings.access_token')}</Label>
                 <Input
                   id="access_token"
                   name="access_token"
@@ -203,7 +205,7 @@ const SquareSettings = () => {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="location_id">Location ID</Label>
+                <Label htmlFor="location_id">{t('settings.location_id')}</Label>
                 <Input
                   id="location_id"
                   name="location_id"
@@ -223,12 +225,12 @@ const SquareSettings = () => {
                 {isSaving ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Updating...
+                    {t('settings.updating')}
                   </>
                 ) : (
                   <>
                     <Save className="mr-2 h-4 w-4" />
-                    Update Credentials
+                    {t('settings.update_btn')}
                   </>
                 )}
               </Button>
@@ -239,34 +241,34 @@ const SquareSettings = () => {
         {/* Integration Settings Card */}
         <Card>
           <CardHeader>
-            <CardTitle>Integration Settings</CardTitle>
+            <CardTitle>{t('settings.integration')}</CardTitle>
             <CardDescription>
-              Configure webhook notifications and synchronization
+              {t('settings.integration_desc')}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleUpdateSettings} className="space-y-6">
               <div className="space-y-2">
-                <Label htmlFor="webhook_url">Webhook URL</Label>
+                <Label htmlFor="webhook_url">{t('settings.webhook_url')}</Label>
                 <Input
                   id="webhook_url"
                   name="webhook_url"
                   type="url"
-                  placeholder="https://your-n8n-instance.com/webhook/..."
+                  placeholder={t('settings.webhook_placeholder')}
                   value={settingsData.webhook_url}
                   onChange={handleInputChange}
                   disabled={isSavingSettings}
                 />
                 <p className="text-sm text-gray-500">
-                  Enter your n8n webhook URL for real-time synchronization
+                  {t('settings.webhook_help')}
                 </p>
               </div>
 
               <div className="flex items-center justify-between space-x-2">
                 <div className="flex-1">
-                  <Label htmlFor="webhook_enabled">Enable Webhook Notifications</Label>
+                  <Label htmlFor="webhook_enabled">{t('settings.enable_webhook')}</Label>
                   <p className="text-sm text-gray-500">
-                    Receive real-time updates from Square
+                    {t('settings.enable_webhook_desc')}
                   </p>
                 </div>
                 <Switch
@@ -279,9 +281,9 @@ const SquareSettings = () => {
 
               <div className="flex items-center justify-between space-x-2">
                 <div className="flex-1">
-                  <Label htmlFor="auto_sync_enabled">Auto-Sync Transactions</Label>
+                  <Label htmlFor="auto_sync_enabled">{t('settings.auto_sync')}</Label>
                   <p className="text-sm text-gray-500">
-                    Automatically synchronize transactions with Square
+                    {t('settings.auto_sync_desc')}
                   </p>
                 </div>
                 <Switch
@@ -300,12 +302,12 @@ const SquareSettings = () => {
                 {isSavingSettings ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Saving...
+                    {t('settings.saving')}
                   </>
                 ) : (
                   <>
                     <Save className="mr-2 h-4 w-4" />
-                    Save Settings
+                    {t('settings.save_settings')}
                   </>
                 )}
               </Button>

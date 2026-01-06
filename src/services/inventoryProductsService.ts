@@ -1,5 +1,5 @@
 import { db } from "@/lib/firebase";
-import { collection, query, where, getDocs, deleteDoc, doc } from "firebase/firestore";
+import { collection, query, where, getDocs, deleteDoc, doc, getDoc, updateDoc } from "firebase/firestore";
 
 export interface InventoryProduct {
   id: string;
@@ -161,4 +161,29 @@ export const inventoryProductsService = {
       return 0;
     }
   },
+
+  async updateStock(productId: string, quantityChange: number): Promise<boolean> {
+    try {
+      const productRef = doc(db, "products", productId);
+      const productSnap = await getDoc(productRef);
+
+      if (!productSnap.exists()) {
+        console.error("Product not found");
+        return false;
+      }
+
+      const currentStock = Number(productSnap.data().stock_quantity) || 0;
+      const newStock = Math.max(0, currentStock + quantityChange); // Prevent negative stock
+
+      await updateDoc(productRef, {
+        stock_quantity: newStock,
+        updated_at: new Date().toISOString()
+      });
+
+      return true;
+    } catch (error) {
+      console.error("Error updating stock:", error);
+      return false;
+    }
+  }
 };

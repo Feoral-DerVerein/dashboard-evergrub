@@ -121,22 +121,18 @@ export function NegentropyChatPanel({ className }: NegentropyChatPanelProps) {
 
     return (
         <Card className={`flex flex-col border-none shadow-none bg-transparent relative ${className || 'h-[calc(100vh-100px)]'}`}>
-            {/* Animated Dynamic Logo */}
-            <div
-                className={`absolute z-20 transition-all duration-700 ease-in-out ${!isChatStarted
-                    ? 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-[180%]'
-                    : 'top-4 left-4 translate-x-0 translate-y-0'
-                    }`}
-            >
-                <img
-                    src="/negentropy-chat-logo.png"
-                    alt="Negentropy AI"
-                    className={`transition-all duration-700 ease-in-out object-contain ${!isChatStarted
-                        ? 'h-16 opacity-100 drop-shadow-sm'
-                        : 'h-8 opacity-100'
-                        }`}
-                />
-            </div>
+            {/* Animated Dynamic Logo - Only show when chat hasn't started */}
+            {!isChatStarted && (
+                <div
+                    className="absolute z-20 top-1/2 left-1/2 -translate-x-1/2 -translate-y-[180%] transition-all duration-700 ease-in-out"
+                >
+                    <img
+                        src="/negentropy-chat-logo.png"
+                        alt="Negentropy AI"
+                        className="h-16 opacity-100 drop-shadow-sm object-contain"
+                    />
+                </div>
+            )}
 
             <CardContent className={`flex-1 flex flex-col p-0 transition-all duration-500 ease-in-out ${isChatStarted ? 'justify-end' : 'justify-center items-center'}`}>
 
@@ -251,21 +247,16 @@ export function NegentropyChatPanel({ className }: NegentropyChatPanelProps) {
                                     <ImageIcon className="mr-2 h-4 w-4" />
                                     <span>Imagen</span>
                                 </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem onClick={() => handleFileClick("*/*")}>
-                                    <File className="mr-2 h-4 w-4" />
-                                    <span>Cualquier archivo</span>
-                                </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
 
-                        <Input
-                            placeholder="Pregunta lo que quieras"
+                        <input
+                            placeholder="¿En qué te puedo ayudar hoy?"
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
                             onKeyPress={handleKeyPress}
                             disabled={loading}
-                            className="flex-1 border-none shadow-none focus-visible:ring-0 bg-transparent text-gray-600 placeholder:text-gray-400 h-10 px-4 text-lg"
+                            className="flex-1 bg-transparent border-none outline-none text-gray-700 placeholder:text-gray-400 h-10 px-4 text-base w-full focus:ring-0"
                         />
 
                         <div className="flex items-center gap-1 pr-1">

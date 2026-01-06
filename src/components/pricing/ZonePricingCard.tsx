@@ -76,7 +76,7 @@ const ZonePricingCard = () => {
           zone_code: formData.zone_code,
           price_multiplier: multiplier,
           demand_level: formData.demand_level,
-        });
+        }, user.uid);
 
         toast.success('Zona creada correctamente');
       }

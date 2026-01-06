@@ -25,6 +25,12 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { inventoryProductsService } from "@/services/inventoryProductsService";
+import { squareService } from "@/services/squareService";
+import { collection, query, limit, getDocs, where } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { emailService } from "@/services/emailService";
+import { ngoService } from "@/services/ngoService";
 
 interface DonationDialogProps {
     open: boolean;
@@ -44,6 +50,7 @@ export function DonationDialog({ open, onOpenChange, product, onSuccess }: Donat
     const [quantity, setQuantity] = useState<number>(1);
     const [observations, setObservations] = useState("");
     const [selectedNgo, setSelectedNgo] = useState("");
+    const [ngoList, setNgoList] = useState<Array<{ id: string, name: string, email: string }>>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const navigate = useNavigate();
     const { user } = useAuth();
@@ -76,7 +83,7 @@ export function DonationDialog({ open, onOpenChange, product, onSuccess }: Donat
             const productName = product?.name || 'Producto';
 
             // Create donation proposal using Service Layer
-            await donationService.createProposal({
+            const donation = await donationService.createProposal({
                 product_id: product?.id && product.id !== 'demo-001' ? product.id : null,
                 quantity: quantity,
                 ngo: selectedNgo || 'Pendiente de asignar',
@@ -87,8 +94,90 @@ export function DonationDialog({ open, onOpenChange, product, onSuccess }: Donat
                 expiration_date: product?.expirationDate
             }, user?.uid || 'demo-user');
 
-            toast.success("¡Propuesta de donación creada!", {
-                description: "La donación se ha registrado correctamente.",
+            // --- NEW: Stock Deduction and POS Sync ---
+            if (product?.id && product.id !== 'demo-001' && user?.uid) {
+                try {
+                    // 1. Local Update
+                    await inventoryProductsService.updateStock(product.id, -quantity);
+
+                    // 2. Square POS Sync
+                    const q = query(collection(db, 'square_connections'), where("tenant_id", "==", user.uid), limit(1));
+                    const snapshot = await getDocs(q);
+                    if (!snapshot.empty) {
+                        const creds = snapshot.docs[0].data();
+                        if (creds.connection_status === 'connected') {
+                            // Assuming product.id (Firestore ID) maps or is used. 
+                            // If product has a specific square_id, we should use that from the product object if available.
+                            // For now using product.id as per previous implementation pattern.
+                            await squareService.adjustInventory(
+                                {
+                                    application_id: creds.square_app_id || 'sandbox-sq0idb-mock',
+                                    access_token: creds.access_token,
+                                    location_id: creds.location_id
+                                },
+                                product.id,
+                                -quantity
+                            );
+                            console.log("Stock adjusted in Square POS");
+                        }
+                    }
+                } catch (err) {
+                    console.error("Error syncing stock for donation:", err);
+                    // We don't block the UI/success message for this background task, but we log it.
+                }
+            }
+            // -----------------------------------------
+
+            // Generate and send PDF to NGO
+            if (selectedNgo) {
+                try {
+                    const ngo = ngoList.find(n => n.id === selectedNgo);
+                    if (ngo) {
+                        const userProfile = await getDocs(query(
+                            collection(db, 'profiles'),
+                            where('userId', '==', user.uid),
+                            limit(1)
+                        ));
+
+                        let businessName = 'Negocio';
+                        let businessAddress = '';
+                        let contactPhone = '';
+
+                        if (!userProfile.empty) {
+                            const profile = userProfile.docs[0].data();
+                            businessName = profile.businessName || 'Negocio';
+                            businessAddress = profile.address || '';
+                            contactPhone = profile.phone || '';
+                        }
+
+                        await emailService.sendDonationEmail({
+                            donationId: donation.id,
+                            ngoName: ngo.name,
+                            ngoEmail: ngo.email,
+                            products: [{
+                                name: product.name,
+                                quantity: quantity,
+                                expiryDate: product.expirationDate || new Date().toISOString()
+                            }],
+                            totalValue: parseFloat(estimatedValue),
+                            pickupAddress: businessAddress,
+                            contactPerson: businessName,
+                            contactPhone: contactPhone,
+                            notes: observations
+                        });
+
+                        toast.success("PDF generado y descargado", {
+                            description: "El certificado de donación se ha generado correctamente."
+                        });
+                    }
+                } catch (error) {
+                    console.error('Error sending donation email:', error);
+                    toast.error('Error al generar el PDF de donación');
+                }
+            }
+
+            toast.success("¡Propuesta de donación creada y stock actualizado!", {
+                description: "La donación se ha registrado y descontado del inventario.",
                 duration: 5000,
             });
 

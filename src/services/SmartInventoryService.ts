@@ -12,6 +12,13 @@ export interface PrescriptiveAction {
     productId?: string;
     suggestedPrice?: number;
     currentPrice?: number;
+    // Localization
+    titleKey?: string;
+    titleParams?: Record<string, any>;
+    descriptionKey?: string;
+    descriptionParams?: Record<string, any>;
+    impactKey?: string;
+    impactParams?: Record<string, any>;
 }
 
 export const smartInventoryService = {
@@ -98,6 +105,17 @@ export const smartInventoryService = {
                 actions.push({
                     id: `expire-${item.id}`,
                     type: 'promo',
+                    titleKey: 'actions.flashSaleTitle',
+                    titleParams: { productName: item.name },
+                    descriptionKey: 'actions.expireDescription',
+                    descriptionParams: {
+                        quantity: item.quantity,
+                        date: new Date(item.expirationdate).toLocaleDateString()
+                    },
+                    impactKey: 'actions.preventLoss',
+                    impactParams: { amount: potentialLoss.toFixed(2) },
+
+                    // Fallbacks
                     title: `Flash Sale: ${item.name}`,
                     description: `${item.quantity} units expiring soon (${new Date(item.expirationdate).toLocaleDateString()}).`,
                     impact: `Prevent loss of $${potentialLoss.toFixed(2)}`,
@@ -113,6 +131,12 @@ export const smartInventoryService = {
                 actions.push({
                     id: 'expire-bulk',
                     type: 'donate',
+                    titleKey: 'actions.bulkDonationTitle',
+                    descriptionKey: 'actions.bulkDonationDescription',
+                    descriptionParams: { count: expiringItems.length - 3 },
+                    impactKey: 'actions.complianceBenefit',
+
+                    // Fallbacks
                     title: 'Bulk Donation Required',
                     description: `${expiringItems.length - 3} other items are expiring within 5 days.`,
                     impact: 'Compliance & Tax Benefit',
@@ -124,9 +148,9 @@ export const smartInventoryService = {
         // 2. Check for Low Stock (Mocked for now since we focus on expiration first)
         // In real implementation, this would query products where quantity < min_stock
 
-        // 3. Connect to Prophet Forecast (Demand Spikes)
+        // 3. Connect to Negentropy AI Forecast (Demand Spikes)
         try {
-            const predictions = await predictiveAnalyticsService.getSalesPrediction('week');
+            const predictions = await predictiveAnalyticsService.getSalesPrediction(userId, 'week');
 
             // Analyze the trend (simple logic: is there a spike > 20% in the next 7 days?)
             const totalPredictedRevenue = predictions.reduce((sum, p) => sum + p.predicted, 0);
@@ -139,8 +163,17 @@ export const smartInventoryService = {
                 actions.push({
                     id: 'demand-spike-alert',
                     type: 'restock',
+                    titleKey: 'actions.highDemandTitle',
+                    descriptionKey: 'actions.prophetPrediction',
+                    descriptionParams: {
+                        percentage: Math.round((spikeDay.predicted / avgDaily - 1) * 100),
+                        date: new Date(spikeDay.date).toLocaleDateString()
+                    },
+                    impactKey: 'actions.preventStockouts',
+
+                    // Fallbacks
                     title: 'High Demand Expected',
-                    description: `Prophet predicts a ${Math.round((spikeDay.predicted / avgDaily - 1) * 100)}% sales spike on ${new Date(spikeDay.date).toLocaleDateString()}.`,
+                    description: `Negentropy AI predicts a ${Math.round((spikeDay.predicted / avgDaily - 1) * 100)}% sales spike on ${new Date(spikeDay.date).toLocaleDateString()}.`,
                     impact: 'Prevent Stockouts',
                     priority: 'high'
                 });

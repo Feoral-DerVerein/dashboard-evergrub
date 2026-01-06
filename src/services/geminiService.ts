@@ -49,11 +49,11 @@ const isPredictiveQuery = (message: string): boolean => {
 // Fetch sales history and get Nixtla forecasts
 const fetchPredictiveContext = async (userId: string): Promise<string> => {
     try {
-        console.log('🔮 Fetching predictive context from Nixtla...');
+        console.log('🔮 Fetching predictive context from Negentropy AI...');
 
-        // Check if Nixtla is configured
+        // Check if Nixtla is configured (service name kept for code stability)
         if (!nixtlaService.isConfigured()) {
-            console.warn('⚠️ Nixtla not configured, using fallback context');
+            console.warn('⚠️ Negentropy AI forecast not configured, using fallback context');
             return '[Predicción no disponible: API de forecasting no configurada]';
         }
 
@@ -70,7 +70,7 @@ const fetchPredictiveContext = async (userId: string): Promise<string> => {
             value: sale.total || sale.quantity || 0
         }));
 
-        // Call Nixtla TimeGPT for 7-day forecast
+        // Call Negentropy AI for 7-day forecast
         const forecasts = await nixtlaService.forecast(historyData, 7, 'D');
 
         if (!forecasts || forecasts.length === 0) {
@@ -85,10 +85,10 @@ const fetchPredictiveContext = async (userId: string): Promise<string> => {
             `${f.timestamp}: ${Math.round(f.value)} unidades`
         ).join(', ');
 
-        console.log('✅ Nixtla forecast received:', forecastSummary);
+        console.log('✅ Negentropy AI forecast received:', forecastSummary);
 
         return `
-[DATOS DE PREDICCIÓN NIXTLA TimeGPT - USAR ESTOS DATOS EN TU RESPUESTA]:
+[DATOS DE PREDICCIÓN Negentropy AI - USAR ESTOS DATOS EN TU RESPUESTA]:
 - Pronóstico próximos 7 días: ${forecastSummary}
 - Promedio diario estimado: ${Math.round(avgDaily)} unidades
 - Total estimado semanal: ${Math.round(totalPredicted)} unidades
@@ -190,7 +190,11 @@ export const geminiService = {
             }
 
             if (lowerMsg.includes('discount') || lowerMsg.includes('descuento')) {
-                context += `\n[System Data: You can offer a discount. If the user accepts or asks to apply, append [SHOW_ACTION: discount_50] for 50% off.]`;
+                context += `\n[System Data: You can offer a discount. If the user accepts or asks to apply, append [SHOW_ACTION: discount|prod_id|prod_name|value] for 50% off.]`;
+            }
+
+            if (lowerMsg.includes('sell') || lowerMsg.includes('marketplace') || lowerMsg.includes('vender') || lowerMsg.includes('too good to go')) {
+                context += `\n[System Data: If user wants to sell excess on marketplaces, use [SHOW_ACTION: marketplace|prod_id|prod_name|value] to create a surprise bag.]`;
             }
 
             if (lowerMsg.includes('donation') || lowerMsg.includes('donar') || lowerMsg.includes('ong')) {
@@ -244,14 +248,26 @@ export const geminiService = {
                 // Advanced parsing of action tokens: [SHOW_ACTION: discount|prod_id|prod_name|value]
                 const [type, productId, productName, value, target] = actionId.split('|');
 
+                const actionType = type === 'discount' ? 'discount' : type === 'marketplace' ? 'marketplace' : 'donation';
+
                 const actionData = {
-                    type: type === 'discount' ? 'discount' : 'donation',
-                    title: type === 'discount' ? `Aplicar Descuento ${value || '30'}%` : `Confirmar Donación`,
+                    type: actionType,
+                    title: type === 'discount'
+                        ? `Aplicar Descuento ${value || '30'}%`
+                        : type === 'marketplace'
+                            ? `Publicar en Marketplace`
+                            : `Confirmar Donación`,
                     description: type === 'discount'
                         ? `Aplicar un descuento dinámico a ${productName || 'este producto'} para evitar desperdicio.`
-                        : `Donar ${value || 'unidades'} de ${productName || 'producto'} a ${target || 'donación'}.`,
-                    actionLabel: type === 'discount' ? 'Aplicar Ahora' : 'Confirmar Donación',
-                    actionValue: actionId, // Keep original for back-compat or detailed parsing
+                        : type === 'marketplace'
+                            ? `Publicar ${productName || 'pack sorpresa'} en Too Good To Go / Phenix.`
+                            : `Donar ${value || 'unidades'} de ${productName || 'producto'} a ${target || 'donación'}.`,
+                    actionLabel: type === 'discount'
+                        ? 'Aplicar Ahora'
+                        : type === 'marketplace'
+                            ? 'Publicar Pack'
+                            : 'Confirmar Donación',
+                    actionValue: actionId,
                     // Metadata for executor
                     productId,
                     productName,

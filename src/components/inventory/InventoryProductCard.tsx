@@ -11,9 +11,10 @@ interface InventoryProductCardProps {
   product: InventoryProduct;
   daysLeft: number | null;
   onClick: () => void;
+  onRefresh?: () => void;
 }
 
-export function InventoryProductCard({ product, daysLeft, onClick }: InventoryProductCardProps) {
+export function InventoryProductCard({ product, daysLeft, onClick, onRefresh }: InventoryProductCardProps) {
   const [isProcessing, setIsProcessing] = useState<string | null>(null);
   const [isDonationDialogOpen, setIsDonationDialogOpen] = useState(false);
 
@@ -154,6 +155,7 @@ export function InventoryProductCard({ product, daysLeft, onClick }: InventoryPr
           price: product.price,
           expirationDate: product.expiration_date,
         }}
+        onSuccess={onRefresh}
       />
     </>
   );

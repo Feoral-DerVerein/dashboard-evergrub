@@ -1,9 +1,9 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Check, X, Tag, HeartHandshake } from "lucide-react";
+import { Check, X, Tag, HeartHandshake, ShoppingBag } from "lucide-react";
 
 interface ActionData {
-    type: 'discount' | 'donation' | 'general';
+    type: 'discount' | 'donation' | 'marketplace' | 'general';
     title: string;
     description: string;
     actionLabel: string;
@@ -16,8 +16,8 @@ interface ChatActionCardProps {
 }
 
 export function ChatActionCard({ action, onExecute }: ChatActionCardProps) {
-    const Icon = action.type === 'discount' ? Tag : action.type === 'donation' ? HeartHandshake : Check;
-    const colorClass = action.type === 'discount' ? 'text-blue-500' : action.type === 'donation' ? 'text-pink-500' : 'text-green-500';
+    const Icon = action.type === 'discount' ? Tag : action.type === 'donation' ? HeartHandshake : action.type === 'marketplace' ? ShoppingBag : Check;
+    const colorClass = action.type === 'discount' ? 'text-blue-500' : action.type === 'donation' ? 'text-pink-500' : action.type === 'marketplace' ? 'text-purple-500' : 'text-green-500';
 
     return (
         <Card className="w-64 shadow-md bg-white border-gray-200 my-2">

@@ -119,6 +119,7 @@ export const dashboardAnalyticsService = {
   },
 
   async fetchAlerts(userId: string): Promise<Alert[]> {
+    if (!userId) return [];
     try {
       const productsQuery = query(collection(db, 'products'), where('tenant_id', '==', userId));
       const productsSnapshot = await getDocs(productsQuery);
@@ -234,6 +235,17 @@ export const dashboardAnalyticsService = {
   },
 
   async fetchDashboardAnalytics(userId: string): Promise<DashboardAnalytics> {
+    if (!userId) return {
+      totalSales: 0,
+      totalTransactions: 0,
+      averageOrderValue: 0,
+      salesGrowth: 0,
+      topSellingProduct: "N/A",
+      lowStockAlerts: 0,
+      wasteReduction: 0,
+      co2Saved: 0,
+      customerSatisfaction: 0
+    };
     try {
       console.log('📊 Fetching real metrics for user:', userId);
 
@@ -297,6 +309,13 @@ export const dashboardAnalyticsService = {
   },
 
   async fetchRiskEngine(userId: string): Promise<RiskEngine> {
+    if (!userId) return {
+      stockoutRisk: 0,
+      overstockRisk: 0,
+      weatherSensitivity: 'Low',
+      volatilityIndex: 'Low',
+      criticalProducts: []
+    };
     try {
       const productsQuery = query(collection(db, 'products'), where('tenant_id', '==', userId));
       const productsSnapshot = await getDocs(productsQuery);
@@ -336,6 +355,7 @@ export const dashboardAnalyticsService = {
   },
 
   async fetchTopProducts(userId: string): Promise<TopProduct[]> {
+    if (!userId) return [];
     try {
       // Fetch sales to determine popularity
       const salesQuery = query(collection(db, 'sales'), where('tenant_id', '==', userId));
@@ -394,5 +414,10 @@ export const dashboardAnalyticsService = {
       console.error('Error fetching top products:', error);
       return [];
     }
+  },
+
+  // Alias for compatibility
+  async getAlerts(userId: string): Promise<Alert[]> {
+    return this.fetchAlerts(userId);
   }
 };

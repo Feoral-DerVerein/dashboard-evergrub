@@ -124,13 +124,7 @@ function AccountDropdown() {
             {t("sidebar.pricing")}
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link to="/test-data" className="flex items-center gap-2 w-full cursor-pointer text-blue-600 font-medium bg-blue-50/50">
-            <Network className="h-4 w-4" />
-            Developer Tools
-          </Link>
-        </DropdownMenuItem>
+
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>
             <Globe className="mr-2 h-4 w-4" />
@@ -175,7 +169,7 @@ const AppLayout = () => {
   return (
     <div className="min-h-screen flex flex-col w-full bg-white">
       {/* Header with Navigation */}
-      <header className="h-14 flex items-center justify-between px-4 bg-white sticky top-0 z-10 flex-shrink-0">
+      <header className="h-14 flex items-center justify-between px-4 bg-white sticky top-0 z-50 flex-shrink-0 border-b border-gray-100">
         {/* Left Section: Logo + Navigation */}
         <div className="flex items-center gap-4">
           <Link to="/dashboard" className="flex items-center">

@@ -7,8 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Search, Filter, AlertTriangle, Package, ArrowUpRight } from 'lucide-react';
 import { enterpriseService } from '@/services/enterpriseService';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 
 const InventoryEnterprise = () => {
+    const { t } = useTranslation();
     const [inventory, setInventory] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
@@ -20,7 +22,7 @@ const InventoryEnterprise = () => {
             setInventory(data || []);
         } catch (error) {
             console.error("Failed to fetch inventory:", error);
-            toast.error("Failed to load inventory data");
+            toast.error(t('inventory.enterprise.toast.fetch_error'));
         } finally {
             setLoading(false);
         }
@@ -42,9 +44,9 @@ const InventoryEnterprise = () => {
                     : item
             ));
 
-            toast.success("Stock updated");
+            toast.success(t('inventory.enterprise.toast.updated'));
         } catch (error) {
-            toast.error("Failed to update stock");
+            toast.error(t('inventory.enterprise.toast.error'));
             fetchInventory(); // Revert on error
         }
     };
@@ -58,23 +60,23 @@ const InventoryEnterprise = () => {
         <div className="min-h-screen bg-gray-50 p-6 space-y-6">
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold text-gray-900">Enterprise Inventory</h1>
-                    <p className="text-gray-600">Advanced stock management and tracking</p>
+                    <h1 className="text-3xl font-bold text-gray-900">{t('inventory.enterprise.title')}</h1>
+                    <p className="text-gray-600">{t('inventory.enterprise.subtitle')}</p>
                 </div>
                 <Button onClick={fetchInventory} variant="outline">
-                    Refresh Data
+                    {t('inventory.enterprise.refresh')}
                 </Button>
             </div>
 
             <Card>
                 <CardHeader>
                     <div className="flex items-center justify-between">
-                        <CardTitle>Inventory Overview</CardTitle>
+                        <CardTitle>{t('inventory.enterprise.overview')}</CardTitle>
                         <div className="flex items-center gap-2">
                             <div className="relative">
                                 <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-500" />
                                 <Input
-                                    placeholder="Search products..."
+                                    placeholder={t('inventory.enterprise.search_placeholder')}
                                     className="pl-8 w-[300px]"
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
@@ -90,22 +92,22 @@ const InventoryEnterprise = () => {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Product</TableHead>
-                                <TableHead>Category</TableHead>
-                                <TableHead>Stock Level</TableHead>
-                                <TableHead>Status</TableHead>
-                                <TableHead>Value</TableHead>
-                                <TableHead className="text-right">Actions</TableHead>
+                                <TableHead>{t('inventory.enterprise.table.product')}</TableHead>
+                                <TableHead>{t('inventory.enterprise.table.category')}</TableHead>
+                                <TableHead>{t('inventory.enterprise.table.stock_level')}</TableHead>
+                                <TableHead>{t('inventory.enterprise.table.status')}</TableHead>
+                                <TableHead>{t('inventory.enterprise.table.value')}</TableHead>
+                                <TableHead className="text-right">{t('inventory.enterprise.table.actions')}</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {loading ? (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="text-center py-8">Loading inventory...</TableCell>
+                                    <TableCell colSpan={6} className="text-center py-8">{t('inventory.enterprise.loading')}</TableCell>
                                 </TableRow>
                             ) : filteredInventory.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="text-center py-8">No products found</TableCell>
+                                    <TableCell colSpan={6} className="text-center py-8">{t('inventory.enterprise.empty')}</TableCell>
                                 </TableRow>
                             ) : (
                                 filteredInventory.map((item) => (
@@ -130,7 +132,7 @@ const InventoryEnterprise = () => {
                                             <div className="w-full h-1.5 bg-gray-100 rounded-full mt-1 overflow-hidden">
                                                 <div
                                                     className={`h-full rounded-full ${item.current_stock < item.min_stock ? 'bg-red-500' :
-                                                            item.current_stock > item.max_stock ? 'bg-yellow-500' : 'bg-green-500'
+                                                        item.current_stock > item.max_stock ? 'bg-yellow-500' : 'bg-green-500'
                                                         }`}
                                                     style={{ width: `${Math.min(100, (item.current_stock / item.max_stock) * 100)}%` }}
                                                 />
@@ -139,11 +141,11 @@ const InventoryEnterprise = () => {
                                         <TableCell>
                                             {item.current_stock < item.min_stock ? (
                                                 <Badge variant="destructive" className="flex w-fit items-center gap-1">
-                                                    <AlertTriangle className="h-3 w-3" /> Low Stock
+                                                    <AlertTriangle className="h-3 w-3" /> {t('inventory.enterprise.status.low')}
                                                 </Badge>
                                             ) : (
                                                 <Badge variant="outline" className="text-green-600 border-green-200 bg-green-50">
-                                                    Optimal
+                                                    {t('inventory.enterprise.status.optimal')}
                                                 </Badge>
                                             )}
                                         </TableCell>

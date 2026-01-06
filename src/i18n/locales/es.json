@@ -71,6 +71,7 @@
         }
     },
     "common": {
+        "urgent": "Urgente",
         "dashboard": "Panel de Control",
         "forecasting": "Previsión",
         "settings": "Ajustes",
@@ -172,27 +173,238 @@
             "available": "{{count}} productos disponibles"
         },
         "loading": "Cargando inventario...",
-        "empty": "No hay productos en el inventario."
+        "empty": "No hay productos en el inventario.",
+        "enterprise": {
+            "title": "Inventario Empresarial",
+            "subtitle": "Gestión avanzada de stock y seguimiento",
+            "refresh": "Actualizar Datos",
+            "overview": "Resumen de Inventario",
+            "search_placeholder": "Buscar productos...",
+            "table": {
+                "product": "Producto",
+                "category": "Categoría",
+                "stock_level": "Nivel de Stock",
+                "status": "Estado",
+                "value": "Valor",
+                "actions": "Acciones"
+            },
+            "loading": "Cargando inventario...",
+            "empty": "No se encontraron productos",
+            "status": {
+                "low": "Stock Bajo",
+                "optimal": "Óptimo"
+            },
+            "toast": {
+                "updated": "Stock actualizado",
+                "error": "Error al actualizar stock",
+                "fetch_error": "Error al cargar datos de inventario"
+            }
+        }
+    },
+    "profile": {
+        "title": "Perfil de la Tienda",
+        "tabs": {
+            "profile": "Perfil de Tienda",
+            "payment": "Cobros",
+            "compliance": "Cumplimiento"
+        },
+        "logo_helper": "Logo oficial de la empresa",
+        "fields": {
+            "name": "Nombre de la Tienda",
+            "location": "Ubicación",
+            "description": "Descripción",
+            "phone": "Número de teléfono",
+            "email": "Dirección de correo",
+            "services": "Servicios y Categorías"
+        },
+        "placeholders": {
+            "name": "Introduce el nombre de tu tienda",
+            "location": "Añade la ubicación de tu tienda",
+            "description": "Cuéntales a tus clientes sobre tu negocio...",
+            "category": "Ej: Panadería, Lácteos, etc."
+        },
+        "contact_data": "Datos de Contacto",
+        "opening_hours": "Horario de Apertura",
+        "add_category": "Añadir Categoría",
+        "save_btn": "Guardar Perfil de Tienda",
+        "saving": "Guardando...",
+        "compliance": {
+            "title": "Configuración Legal Hacienda-Proof",
+            "desc": "Completa estos datos para que tus PDFs de donación sean totalmente legales.",
+            "legal_id": "IDENTIFICACIÓN LEGAL",
+            "legal_name": "Razón Social Completa",
+            "cif": "CIF",
+            "entity_type": "Tipo de Entidad",
+            "fiscal_address": "Dirección Fiscal",
+            "responsible": "RESPONSABLE / FIRMANTE",
+            "name": "Nombre y Apellidos",
+            "position": "Cargo",
+            "nif": "NIF/DNI",
+            "fiscal_params": "PARÁMETROS FISCALES",
+            "valuation_method": "Método de Valoración",
+            "fiscal_regime": "Régimen Fiscal",
+            "save_btn": "Guardar Configuración Legal",
+            "success": "Datos guardados. Tus PDFs se generarán automáticamente."
+        },
+        "payment": {
+            "method_title": "MÉTODO DE COBRO",
+            "method_label": "Método de Cobro",
+            "currency": "Moneda",
+            "account_details": "DETALLES DE CUENTA",
+            "bank_name": "Nombre del Banco",
+            "account_holder": "Nombre del Titular",
+            "account_number": "Número de Cuenta",
+            "routing": "Código BSB / Sucursal",
+            "paypal_email": "Email de PayPal",
+            "helper_text": "Tu información de cobro es segura y está encriptada.",
+            "delete_btn": "Eliminar Datos",
+            "save_btn": "Guardar Cobro",
+            "success": "Detalles de cobro actualizados con éxito.",
+            "select_placeholder": "Selecciona un método de cobro"
+        },
+        "dialog": {
+            "add_category": "Añadir Categoría",
+            "category_name": "Nombre de la categoría",
+            "cancel": "Cancelar",
+            "add": "Añadir",
+            "delete_title": "¿Estás seguro?",
+            "delete_desc": "Esta acción eliminará tus datos de cobro. No puedes deshacer esta acción.",
+            "delete_confirm": "Eliminar"
+        }
+    },
+    "settings": {
+        "square": {
+            "title": "Configuración Square",
+            "subtitle": "Actualiza tus credenciales y preferencias de integración",
+            "credentials_title": "Credenciales API",
+            "credentials_desc": "Actualiza tus credenciales API de Square",
+            "app_id": "Application ID",
+            "access_token": "Access Token",
+            "location_id": "Location ID",
+            "update_btn": "Actualizar Credenciales",
+            "updating": "Actualizando...",
+            "integration_title": "Configuración de Integración",
+            "integration_desc": "Configura notificaciones webhook y sincronización",
+            "webhook_url": "URL Webhook",
+            "webhook_helper": "Introduce tu URL de webhook de n8n para sincronización en tiempo real",
+            "enable_webhook": "Habilitar Notificaciones Webhook",
+            "enable_webhook_desc": "Recibe actualizaciones en tiempo real de Square",
+            "auto_sync": "Auto-Sincronizar Transacciones",
+            "auto_sync_desc": "Sincroniza automáticamente las transacciones con Square",
+            "save_btn": "Guardar Configuración",
+            "saving": "Guardando..."
+        }
+    },
+    "products": {
+        "sync": {
+            "title": "Sincronización de Productos (CSV)",
+            "subtitle": "Sube un CSV y ejecútalo ahora o espera la sincronización nocturna (03:00 UTC).",
+            "download_template": "Descargar plantilla CSV",
+            "upload_btn": "Subir CSV",
+            "uploading": "Subiendo...",
+            "run_now": "Ejecutar ahora",
+            "running": "Ejecutando...",
+            "helper_text": "Ruta usada: imports/products.csv • Columnas: name, price, quantity, category...",
+            "toast": {
+                "select_file": "Selecciona un archivo",
+                "uploaded": "CSV subido",
+                "upload_desc": "Se guardó en imports/products.csv",
+                "error_upload": "Error al subir",
+                "simulated": "Sync simulada",
+                "simulated_desc": "La función de sincronización se migrará a Cloud Functions pronto.",
+                "error_run": "Error al ejecutar"
+            }
+        }
     },
     "compliance_hub": {
         "title": "Centro de Impacto y Cumplimiento",
-        "subtitle": "Gestiona el cumplimiento de la Ley 1/2025 y las donaciones de alimentos en un solo lugar.",
+        "subtitle": "Gestión integral de la Ley 1/2025 y prevención de desperdicio.",
+        "header_desc": "Plataforma integral para el cumplimiento de la Ley 1/2025 de Prevención de las Pérdidas y el Desperdicio Alimentario.",
         "tabs": {
-            "overview": "Resumen de Cumplimiento",
-            "donations": "Gestión de Donaciones"
+            "overview": "Resumen",
+            "prevention": "Prevención",
+            "donations": "Donaciones",
+            "waste": "Residuos",
+            "training": "Formación"
         },
         "risk_score": {
-            "title": "Puntuación de Riesgo Regulatorio",
-            "medium": "Medio (45/100)",
-            "potential_fines": "Posibles multas: €2,001 - €60,000",
-            "reason": "¿Por qué? Faltan recibos de donación del mes pasado."
+            "title": "Nivel de Cumplimiento",
+            "level": "Media",
+            "attention_needed": "Atención requerida en 2 áreas",
+            "missing_plan": "Falta completar el Plan de Prevención"
         },
         "alerts": {
-            "title": "Alertas de Incumplimiento",
-            "quota_title": "Cuota de Donación Obligatoria No Cumplida",
-            "quota_desc": "Has donado el 12% del excedente. La ley requiere un 20% para tu nivel.",
-            "audit_title": "Informe de Auditoría Pendiente",
-            "audit_desc": "El informe anual de auditoría de residuos vence en 15 días."
+            "title": "Alertas de Cumplimiento",
+            "pending_plan_title": "Plan de Prevención Pendiente",
+            "pending_plan_desc": "El plazo para presentar el plan anual vence en 15 días.",
+            "update_agreements_title": "Actualizar Convenios",
+            "update_agreements_desc": "Revisar vigencia de convenios con ONGs receptoras."
+        },
+        "kpi": {
+            "donations_month": "Donaciones (Mes)",
+            "kg_recovered": "KG Recuperados",
+            "waste_registered": "Mermas Registradas"
+        },
+        "prevention": {
+            "title": "Plan de Prevención del Desperdicio",
+            "subtitle": "Art. 13 de la Ley 1/2025. Obligatorio para todas las empresas.",
+            "download_report": "Descargar Reporte Mensual (PDF)",
+            "create_record": "Crear Nuevo Registro",
+            "history_title": "Historial de Planes",
+            "history_desc": "Versiones guardadas y estado de aprobación",
+            "table": {
+                "document": "Documento",
+                "period": "Periodo",
+                "status": "Estado",
+                "generated_date": "Fecha Gen.",
+                "actions": "Acciones",
+                "loading": "Cargando...",
+                "empty": "No hay planes generados."
+            }
+        },
+        "donations": {
+            "agreements_title": "Convenios de Donación",
+            "register_ngo": "Registrar ONG",
+            "new_agreement": "Nuevo Convenio",
+            "contracts_desc": "Contratos vigentes con entidades receptoras",
+            "valid_until": "Vigente hasta: {{date}}",
+            "view_agreement": "Ver Convenio",
+            "upload_agreement": "Subir Convenio",
+            "proposals_title": "Propuestas de Donación Pendientes",
+            "no_candidates": "No hay candidatos actualmente",
+            "expires": "Caduca: {{date}}",
+            "schedule": "Programar",
+            "history_title": "Registros de Donación",
+            "generate_certificate": "Generar Certificado",
+            "history_desc": "Historial y certificados de entrega",
+            "table": {
+                "date": "Fecha",
+                "ngo": "ONG",
+                "qty": "Cant.",
+                "status": "Estado",
+                "evidence": "Evidencia",
+                "empty": "Sin registros",
+                "verified": "Verificada",
+                "scheduled": "Programada",
+                "pending": "Pendiente",
+                "download_delivery": "Descargar Albarán de Entrega (PDF)",
+                "download": "Descargar",
+                "view_evidence": "Ver evidencia"
+            }
+        },
+        "waste": {
+            "register_title": "Registro de Pérdidas y Mermas",
+            "register_btn": "Registrar/Generar Informe",
+            "register_desc": "Obligación de medición interna",
+            "table": {
+                "date": "Fecha",
+                "reason": "Motivo",
+                "product": "Producto",
+                "kg": "KG",
+                "destination": "Destino Final"
+            },
+            "manager_title": "Gestor de Residuos",
+            "manager_desc": "Acreditaciones y Contratos"
         },
         "legal_docs": {
             "title": "Documentos Legales",
@@ -201,7 +413,9 @@
             "dialog_title": "Generar Plan de Prevención",
             "dialog_desc": "Esto generará un nuevo Plan de Prevención de Desperdicio Alimentario basado en tu inventario y datos de ventas actuales, cumpliendo con las regulaciones locales.",
             "cancel": "Cancelar",
-            "generate": "Generar"
+            "generate": "Generar",
+            "generate_model_182": "Generar Modelo 182 (AEAT)",
+            "other_docs": "Resto de Documentación"
         },
         "traceability": {
             "title": "Registro Completo de Trazabilidad",
@@ -216,6 +430,17 @@
     },
     "actions": {
         "title": "Acciones Prescriptivas IA",
+        "flashSaleTitle": "Venta Flash: {{productName}}",
+        "expireDescription": "{{quantity}} unidades expliran pronto ({{date}}).",
+        "preventLoss": "Prever pérdida de ${{amount}}",
+        "bulkDonationTitle": "Donación Masiva Requerida",
+        "bulkDonationDescription": "{{count}} otros artículos expiran en 5 días.",
+        "complianceBenefit": "Cumplimiento y Beneficio Fiscal",
+        "highDemandTitle": "Alta Demanda Esperada",
+        "prophetPrediction": "Negentropy AI predice un pico de ventas del {{percentage}}% el {{date}}.",
+        "preventStockouts": "Prevenir Rotura de Stock",
+        "suggestedPrice": "Precio sugerido",
+        "execute": "Ejecutar",
         "loading": "Inicia un escenario para ver acciones...",
         "impact_high": "Impacto Alto",
         "impact_medium": "Impacto Medio",
@@ -394,6 +619,10 @@
             "avg_daily_sales": "Ventas Diarias Promedio",
             "risk": "Riesgo",
             "units_day": "unid/día"
+        },
+        "ai_summary": {
+            "title": "Resumen IA",
+            "recommendations": "Recomendaciones"
         },
         "recommendation_engine": {
             "title": "Recomendaciones Accionables",

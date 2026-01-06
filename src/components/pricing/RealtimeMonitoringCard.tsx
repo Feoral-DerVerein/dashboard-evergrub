@@ -82,7 +82,8 @@ const RealtimeMonitoringCard = () => {
         selectedProduct.id,
         price,
         'Ajuste manual de precio',
-        'manual'
+        'manual',
+        user.uid
       );
 
       toast.success('Precio actualizado correctamente');
