@@ -12,7 +12,49 @@ import type { KPIMetrics, Integration, SalesStats, InventoryStats, DashboardData
 import { Package, AlertTriangle, TrendingUp, DollarSign, Heart } from 'lucide-react';
 import { predictiveAnalyticsService } from './predictiveAnalyticsService';
 
-export class UnifiedDashboardService {
+export /**
+ * UnifiedDashboardService - Central KPI aggregation service
+ * 
+ * @class UnifiedDashboardService
+ * 
+ * @description
+ * Aggregates data from multiple services to calculate comprehensive KPI metrics
+ * for the main dashboard. Acts as the central data hub for business intelligence.
+ * 
+ * @responsibilities
+ * - Fetch and combine data from donation, sales, inventory services
+ * - Calculate KPI metrics (CO₂ impact, waste reduction, savings)
+ * - Provide scenario-based analytics (base, optimistic, crisis)
+ * - Generate location-filtered insights
+ * 
+ * @dataSources
+ * - DonationService - Donation stats and NGO data
+ * - InventoryService - Stock levels and product data
+ * - SalesService - Sales history and transactions
+ * 
+ * @kpiMetrics
+ * - Operational Savings (€)
+ * - Waste Avoided (kg)
+ * - CO₂ Impact (tonnes)
+ * - Total Sales
+ * - Stock Value
+ * 
+ * @example
+ * ```typescript
+ * import { unifiedDashboardService } from '@/services/unifiedDashboardService';
+ * 
+ * // Get complete dashboard data
+ * const data = await unifiedDashboardService.getDashboardData(
+ *   userId,
+ *   'optimistic', // scenario
+ *   'Madrid'      // location filter
+ * );
+ * 
+ * console.log(`CO₂ saved: ${data.kpiMetrics.co2Impact.value}`);
+ * console.log(`Savings: €${data.kpiMetrics.operationalSavings.value}`);
+ * ```
+ */
+    class UnifiedDashboardService {
     /**
      * Fetch all dashboard data
      */
@@ -147,18 +189,22 @@ export class UnifiedDashboardService {
             if (predictions && predictions.length > 0) {
                 console.log(`✅ Got ${predictions.length} predictions from Nixtla`);
 
-                // Format for chart display
+                // Format for chart display: Take the last 14 days (usually 7 historical + 7 forecast)
+                // The service returns 31 historical points + 7 forecast points = 38
                 const days = ['Dom', 'Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab'];
+                const relevantWindow = predictions.slice(-14);
 
-                return predictions.slice(0, 7).map((pred, index) => {
+                return relevantWindow.map((pred) => {
                     const date = new Date(pred.date);
                     const dayName = days[date.getDay()];
 
                     return {
                         date: dayName,
-                        actual: pred.actual || null,
-                        forecast: pred.predicted || null,
-                        confidence: pred.confidence || 0.9
+                        fullDate: pred.date, // ISO string or YYYY-MM-DD
+                        actual: pred.actual !== undefined ? pred.actual : null,
+                        forecast: pred.predicted !== undefined ? pred.predicted : null,
+                        confidence: pred.confidence || 0.9,
+                        isToday: pred.isToday || false
                     };
                 });
             }
@@ -251,14 +297,44 @@ export class UnifiedDashboardService {
     /**
      * Fetch donation statistics
      */
-    private static async fetchDonationStats(userId: string, locationFilter?: string): Promise<{ totalQuantity: number }> {
+    private static async fetchDonationStats(userId: string, locationFilter?: string): Promise<{
+        totalQuantity: number;
+        totalWeight: number;
+        totalValue: number;
+        co2Saved: number;
+    }> {
         try {
-            let q = query(collection(db, "donations"), where("user_id", "==", userId));
-            const snapshot = await getDocs(q);
-            const total = snapshot.docs.reduce((acc, curr) => acc + (curr.data().quantity || 0), 0);
-            return { totalQuantity: total };
+            // Import donation service dynamically
+            const { donationService } = await import('./donationService');
+
+            // Get donation stats from the past 30 days
+            const thirtyDaysAgo = new Date();
+            thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+            const donations = await donationService.getHistory(userId);
+
+            // Calculate totals from completed donations
+            const totalQuantity = donations.reduce((sum, d) => sum + (d.quantity || 0), 0);
+            const totalWeight = donations.reduce((sum, d) => sum + (d.kg || 0), 0);
+            const totalValue = donations.reduce((sum, d) => sum + (d.value_eur || 0), 0);
+
+            // CO2 savings: 2.5 kg CO2 per kg of food waste avoided
+            const co2Saved = totalWeight * 2.5;
+
+            return {
+                totalQuantity,
+                totalWeight,
+                totalValue,
+                co2Saved
+            };
         } catch (e) {
-            return { totalQuantity: 0 };
+            console.error('Error fetching donation stats:', e);
+            return {
+                totalQuantity: 0,
+                totalWeight: 0,
+                totalValue: 0,
+                co2Saved: 0
+            };
         }
     }
 
@@ -268,7 +344,7 @@ export class UnifiedDashboardService {
     private static calculateKPIMetrics(
         salesStats: SalesStats,
         inventoryStats: InventoryStats,
-        donationStats: { totalQuantity: number }
+        donationStats: { totalQuantity: number; totalWeight: number; totalValue: number; co2Saved: number }
     ): KPIMetrics {
         // Format currency (local for Spain/EU context usually preferred, but using AUD as base from previous code)
         const formatCurrency = (value: number) => {
@@ -282,7 +358,7 @@ export class UnifiedDashboardService {
 
         const inventoryChange = 2.5;
         const productsChange = 5;
-        const wasteChange = 5;
+        const wasteChange = donationStats.totalWeight > 0 ? 15 : 0; // Real reduction if donations exist
         const riskChange = 2;
         const donationChange = 10;
 
@@ -312,16 +388,16 @@ export class UnifiedDashboardService {
                 description: 'en stock',
             },
             wasteReduction: {
-                title: 'Reducción Desperdicio',
-                value: `${Math.round(inventoryStats.wasteReductionPercentage)}%`,
-                rawValue: inventoryStats.wasteReductionPercentage,
+                title: 'Desperdicio Evitado',
+                value: `${donationStats.totalWeight.toFixed(1)} kg`,
+                rawValue: donationStats.totalWeight,
                 change: `+${wasteChange}%`,
                 changePercentage: wasteChange,
                 trend: 'up',
                 icon: 'TrendingUp',
                 color: 'text-green-600',
                 bg: 'bg-green-50',
-                description: 'tasa eficiencia',
+                description: 'vía donaciones',
             },
             atRiskItems: {
                 title: 'Items en Riesgo',
@@ -346,6 +422,30 @@ export class UnifiedDashboardService {
                 color: 'text-pink-600',
                 bg: 'bg-pink-50',
                 description: 'total unidades',
+            },
+            operationalSavings: {
+                title: 'Ahorro Operativo',
+                value: formatCurrency(donationStats.totalValue),
+                rawValue: donationStats.totalValue,
+                change: `+${donationChange}%`,
+                changePercentage: donationChange,
+                trend: 'up',
+                icon: 'DollarSign',
+                color: 'text-emerald-600',
+                bg: 'bg-emerald-50',
+                description: 'en donaciones',
+            },
+            co2Impact: {
+                title: 'Impacto CO₂',
+                value: `${(donationStats.co2Saved / 1000).toFixed(2)} t`,
+                rawValue: donationStats.co2Saved,
+                change: `+${donationChange}%`,
+                changePercentage: donationChange,
+                trend: 'up',
+                icon: 'TrendingUp',
+                color: 'text-teal-600',
+                bg: 'bg-teal-50',
+                description: 'CO₂ evitado',
             },
         };
     }

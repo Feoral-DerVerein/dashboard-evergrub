@@ -26,34 +26,68 @@ const QuickDataInjector = () => {
         setIsComplete(false);
 
         try {
-            console.log('🚀 Starting quick data injection...');
-            console.log('User ID:', user.uid);
+            console.log('🚀 Starting comprehensive data injection...');
 
+            // 1. INJECT INVENTORY (Products)
+            const productsCollection = collection(db, 'products');
+            const sampleProducts = [
+                { name: 'Leche Orgánica', price: 4.50, category: 'Lácteos', quantity: 45, expiration_date: new Date(Date.now() + 5 * 86400000) },
+                { name: 'Pan Artesanal', price: 3.20, category: 'Panadería', quantity: 12, expiration_date: new Date(Date.now() + 2 * 86400000) },
+                { name: 'Queso Manchego', price: 12.00, category: 'Lácteos', quantity: 8, expiration_date: new Date(Date.now() + 15 * 86400000) },
+                { name: 'Manzanas Golden', price: 2.80, category: 'Frutas', quantity: 80, expiration_date: new Date(Date.now() + 10 * 86400000) },
+                { name: 'Yogurt Natural', price: 1.50, category: 'Lácteos', quantity: 25, expiration_date: new Date(Date.now() + 7 * 86400000) },
+                { name: 'Pollo Fresco', price: 9.50, category: 'Carnes', quantity: 5, expiration_date: new Date(Date.now() + 3 * 86400000) },
+                { name: 'Jugo de Naranja', price: 5.00, category: 'Bebidas', quantity: 30, expiration_date: new Date(Date.now() + 20 * 86400000) },
+                { name: 'Huevos de Campo', price: 6.00, category: 'Lácteos', quantity: 15, expiration_date: new Date(Date.now() + 12 * 86400000) },
+                { name: 'Pasta Italiana', price: 2.00, category: 'Despensa', quantity: 100, expiration_date: new Date(Date.now() + 180 * 86400000) },
+                { name: 'Tomates Rojos', price: 3.00, category: 'Verduras', quantity: 40, expiration_date: new Date(Date.now() + 6 * 86400000) }
+            ];
+
+            for (const p of sampleProducts) {
+                await addDoc(productsCollection, {
+                    ...p,
+                    tenant_id: user.uid,
+                    created_at: new Date().toISOString()
+                });
+            }
+            console.log('✅ Inventory injected');
+
+            // 2. INJECT SALES History (60 Days)
             const salesData = [];
             const now = new Date();
 
-            // Generate 60 sales over last 30 days
+            // Loop 60 days
             for (let i = 0; i < 60; i++) {
-                const daysAgo = Math.floor(Math.random() * 30);
                 const date = new Date(now);
-                date.setDate(date.getDate() - daysAgo);
+                date.setDate(date.getDate() - (59 - i)); // From 60 days ago to today
 
-                salesData.push({
-                    tenant_id: user.uid,
-                    sale_date: date.toISOString(),
-                    created_at: date.toISOString(),
-                    total_price: Math.floor(Math.random() * 100) + 20,
-                    amount: Math.floor(Math.random() * 100) + 20,
-                    products: [
-                        {
-                            name: 'Producto Test ' + Math.floor(Math.random() * 10),
-                            quantity: Math.floor(Math.random() * 5) + 1,
-                            price: Math.floor(Math.random() * 30) + 10
-                        }
-                    ],
-                    payment_method: ['credit_card', 'debit_card', 'cash'][Math.floor(Math.random() * 3)],
-                    status: 'completed'
-                });
+                // Random sales per day (5 to 15 transactions)
+                const transactions = Math.floor(Math.random() * 10) + 5;
+
+                for (let t = 0; t < transactions; t++) {
+                    const product = sampleProducts[Math.floor(Math.random() * sampleProducts.length)];
+                    const qty = Math.floor(Math.random() * 3) + 1;
+                    const total = product.price * qty;
+
+                    salesData.push({
+                        tenant_id: user.uid,
+                        sale_date: date.toISOString(), // String for compatibility
+                        date: date, // JS Date (Firestore Timestamp) for query
+                        created_at: date.toISOString(),
+                        total_price: total,
+                        total: total, // Nombres variantes para asegurar lectura
+                        amount: total,
+                        products: [
+                            {
+                                name: product.name,
+                                quantity: qty,
+                                price: product.price
+                            }
+                        ],
+                        payment_method: 'credit_card',
+                        status: 'completed'
+                    });
+                }
             }
 
             console.log(`📊 Generated ${salesData.length} sales records`);
@@ -62,11 +96,13 @@ const QuickDataInjector = () => {
             let successCount = 0;
             const salesCollection = collection(db, 'sales');
 
+            // Batch insert in chunks of promise all to be faster? 
+            // Better sequential to avoid rate limits or just simple loop
             for (const sale of salesData) {
                 try {
                     await addDoc(salesCollection, sale);
                     successCount++;
-                    setInjectedCount(successCount);
+                    if (successCount % 10 === 0) setInjectedCount(successCount);
                 } catch (error) {
                     console.error('Error inserting sale:', error);
                 }
@@ -75,8 +111,9 @@ const QuickDataInjector = () => {
             console.log(`✅ Successfully inserted ${successCount} sales!`);
 
             setIsComplete(true);
-            toast.success(`¡Éxito! ${successCount} ventas inyectadas`, {
-                description: 'Ahora ve al dashboard para ver las predicciones de Nixtla',
+            setInjectedCount(successCount);
+            toast.success(`Datos Inyectados: ${successCount} ventas y 10 productos`, {
+                description: 'Nixtla ahora tiene 2 meses de historia para predecir.',
             });
 
         } catch (error) {

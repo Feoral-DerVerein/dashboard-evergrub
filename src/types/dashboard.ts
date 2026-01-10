@@ -33,6 +33,8 @@ export interface KPIMetrics {
     wasteReduction: KPIMetric;
     atRiskItems: KPIMetric;
     donatedMeals?: KPIMetric;
+    operationalSavings?: KPIMetric;
+    co2Impact?: KPIMetric;
 }
 
 export interface Integration {
@@ -64,10 +66,12 @@ export interface InventoryStats {
 }
 
 export interface SalesHistoryItem {
-    date: string;
+    date: string; // Label (e.g., "Mie")
+    fullDate: string; // ID (e.g., "2026-01-07")
     actual: number;
     forecast: number;
     confidence: number;
+    isToday?: boolean;
 }
 
 export interface StockCategoryItem {

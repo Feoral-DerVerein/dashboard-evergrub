@@ -11,9 +11,53 @@ import {
     orderBy
 } from 'firebase/firestore';
 
+/**
+ * DonationService - Manages all donation-related operations
+ * 
+ * @class DonationService
+ * @implements {IDonationService}
+ * 
+ * @description
+ * Handles CRUD operations for donations, NGO management, and donation statistics.
+ * Integrates with Firebase Firestore for data persistence.
+ * 
+ * @responsibilities
+ * - Create and manage donation proposals
+ * - Track donation history and status
+ * - Manage NGO (Non-Governmental Organization) registry
+ * - Calculate donation statistics for KPI metrics
+ * - Handle donation workflow (pending → scheduled → completed)
+ * 
+ * @firebaseCollections
+ * - `/donations` - Main donations collection
+ * - `/ngos` - NGO registry collection
+ * 
+ * @example
+ * ```typescript
+ * import { donationService } from '@/services/donationService';
+ * 
+ * // Create a new donation
+ * const donation = await donationService.createProposal({
+ *   product_id: 123,
+ *   quantity: 50,
+ *   ngo: 'Banco de Alimentos',
+ *   kg: 25.5,
+ *   value_eur: 75.00
+ * }, userId);
+ * 
+ * // Get donation statistics
+ * const stats = await donation Service.calculateStats(userId);
+ * console.log(`Total donated: ${stats.totalKg} kg`);
+ * ```
+ */
 export class DonationService implements IDonationService {
 
-    // Helper to convert Firestore doc to Donation type
+    /**
+     * Converts a Firestore document to Donation type
+     * @private
+     * @param {any} doc - Firestore document snapshot
+     * @returns {Donation} Mapped donation object
+     */
     private mapDoc(doc: any): Donation {
         const data = doc.data();
         return {
@@ -22,6 +66,35 @@ export class DonationService implements IDonationService {
         } as Donation;
     }
 
+    /**
+     * Creates a new donation proposal
+     * 
+     * @async
+     * @param {CreateDonationDTO} data - Donation proposal data
+     * @param {number} data.product_id - Product ID to donate
+     * @param {number} data.quantity - Quantity of products
+     * @param {string} [data.ngo] - NGO name (defaults to 'Pendiente de asignar')
+     * @param {number} [data.kg] - Weight in kilograms
+     * @param {number} [data.value_eur] - Estimated value in EUR
+     * @param {string} [data.pickup_time] - Scheduled pickup time (ISO string)
+     * @param {string} [data.observations] - Additional notes
+     * @param {string} userId - Firebase user ID (tenant)
+     * 
+     * @returns {Promise<Donation>} Created donation object with generated ID
+     * 
+     * @throws {Error} If Firebase operation fails
+     * 
+     * @example
+     * ```typescript
+     * const donation = await donationService.createProposal({
+     *   product_id: 456,
+     *   quantity: 30,
+     *   ngo: 'Cruz Roja',
+     *   kg: 15.0,
+     *   value_eur: 45.00
+     * }, 'user123');
+     * ```
+     */
     async createProposal(data: CreateDonationDTO, userId: string): Promise<Donation> {
         try {
             const isDirectDonation = data.ngo && data.ngo !== 'Pendiente de asignar';

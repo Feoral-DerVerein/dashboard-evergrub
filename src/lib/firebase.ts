@@ -25,3 +25,20 @@ export const db = initializeFirestore(app, {
 });
 export const storage = getStorage(app);
 export const functions = getFunctions(app);
+
+// Initialize Firebase Messaging
+import { getMessaging, isSupported as isMessagingSupported } from 'firebase/messaging';
+let messaging: ReturnType<typeof getMessaging> | null = null;
+
+// Check if messaging is supported before initializing
+(async () => {
+    const supported = await isMessagingSupported();
+    if (supported) {
+        messaging = getMessaging(app);
+        console.log('✅ Firebase Messaging initialized');
+    } else {
+        console.warn('⚠️ Firebase Messaging not supported in this environment');
+    }
+})();
+
+export { messaging };

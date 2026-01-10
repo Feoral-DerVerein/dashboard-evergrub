@@ -29,7 +29,7 @@ end
 # Unset irrelevant variables.
 deactivate nondestructive
 
-set -gx VIRTUAL_ENV "/Users/felipeortegaalcantar/.gemini/antigravity/scratch/functions/venv"
+set -gx VIRTUAL_ENV "/Users/felipeortegaalcantar/.gemini/antigravity/scratch/python-forecasting-worker/venv"
 
 set -gx _OLD_VIRTUAL_PATH $PATH
 set -gx PATH "$VIRTUAL_ENV/bin" $PATH

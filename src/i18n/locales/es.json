@@ -14,6 +14,27 @@
         "notifications": {
             "badge": "{{count}}",
             "message": "Tienes {{count}} notificaciones pendientes: {{expiring}} productos caducando y {{lowStock}} con stock bajo."
+        },
+        "welcome_screen": {
+            "title": "¿En qué puedo ayudarte hoy?",
+            "predictions": {
+                "title": "Predicciones",
+                "q1": "Dame una predicción de ventas para los siguientes 7 días",
+                "q2": "¿Cuánto dinero voy a ganar la próxima semana?",
+                "q3": "¿Cuál será mi producto más vendido la próxima semana?"
+            },
+            "inventory": {
+                "title": "Inventario",
+                "q1": "¿Qué productos están por caducar?",
+                "q2": "¿Cuáles son mis productos más caros?",
+                "q3": "¿Cuál es la rotación de mi inventario actual?"
+            },
+            "analysis": {
+                "title": "Análisis",
+                "q1": "Analiza mi rendimiento del último mes",
+                "q2": "¿Qué día de la semana vendo más?",
+                "q3": "Comparar ventas de este mes vs el mes pasado"
+            }
         }
     },
     "dashboard": {
@@ -199,7 +220,35 @@
                 "error": "Error al actualizar stock",
                 "fetch_error": "Error al cargar datos de inventario"
             }
-        }
+        },
+        "add_batch": "+ Nuevo Lote",
+        "new_stock_entry": "Entrada de Mercancía",
+        "quantity": "Cantidad",
+        "expiration": "Caducidad",
+        "confirm_entry": "Confirmar Entrada",
+        "batch_added": "Lote añadido correctamente",
+        "no_batches": "No hay lotes registrados.",
+        "all_assigned": "Todo asignado"
+    },
+    "product_details": {
+        "title": "Detalles del Producto",
+        "subtitle": "Detalles del producto y acciones disponibles",
+        "price": "Precio",
+        "stock": "Stock",
+        "information": "Información del Producto",
+        "category": "Categoría",
+        "supplier": "Proveedor",
+        "barcode": "Código de Barras",
+        "location": "Ubicación",
+        "expiration": "Caducidad",
+        "expired": "¡CADUCADO!",
+        "days_left": "días restantes",
+        "cost": "Costo",
+        "actions": "Acciones Rápidas",
+        "batches": "Gestión de Lotes (FIFO)",
+        "send_marketplace": "Seleccionar Marketplaces...",
+        "create_offer": "Crear Oferta Especial",
+        "donate": "Preparar para Donación"
     },
     "profile": {
         "title": "Perfil de la Tienda",

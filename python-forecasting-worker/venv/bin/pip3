@@ -1,4 +1,4 @@
-#!/Users/felipeortegaalcantar/.gemini/antigravity/scratch/functions/venv/bin/python3
+#!/Users/felipeortegaalcantar/.gemini/antigravity/scratch/python-forecasting-worker/venv/bin/python3
 # -*- coding: utf-8 -*-
 import re
 import sys

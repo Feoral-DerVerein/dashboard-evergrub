@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -19,12 +19,16 @@ import {
   MapPin,
   Store,
   Gift,
-  Heart
+  Heart,
+  AlertTriangle
 } from "lucide-react";
 import { InventoryProduct } from "@/services/inventoryProductsService";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+
+import { useAuth } from "@/context/AuthContext";
+import { inventoryBatchesService, InventoryBatch } from "@/services/inventoryBatchesService";
 
 interface ProductDetailsDialogProps {
   product: InventoryProduct | null;
@@ -44,9 +48,75 @@ export function ProductDetailsDialog({
   const { toast } = useToast();
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const { user } = useAuth();
+
+  // State
   const [loading, setLoading] = useState(false);
+  const [showAddBatch, setShowAddBatch] = useState(false);
+  const [newBatchDate, setNewBatchDate] = useState<string>('');
+  const [newBatchQty, setNewBatchQty] = useState<number>(0);
+
+  // Marketplace State (Moved from below)
+  const [view, setView] = useState<'details' | 'marketplaces'>('details');
+  const [selectedMarketplaces, setSelectedMarketplaces] = useState<string[]>(['Desig', 'Too Good To Go']);
+
+  // Real Batches
+  const [batches, setBatches] = useState<InventoryBatch[]>([]);
+
+  useEffect(() => {
+    if (product && open) {
+      loadBatches();
+    }
+  }, [product, open]);
+
+  const loadBatches = async () => {
+    if (!product) return;
+    setLoading(true);
+    try {
+      const loadedBatches = await inventoryBatchesService.getBatchesByProduct(product.id);
+      setBatches(loadedBatches);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   if (!product) return null;
+
+  const handleAddBatch = async () => {
+    if (!newBatchQty || !newBatchDate) return;
+    setLoading(true);
+    try {
+      await inventoryBatchesService.addBatch({
+        product_id: product.id,
+        sku: product.barcode || '',
+        expiration_date: newBatchDate,
+        reception_date: new Date().toISOString(),
+        initial_quantity: newBatchQty,
+        current_quantity: newBatchQty,
+        status: 'active'
+      });
+
+      await loadBatches(); // Reload list
+
+      setNewBatchQty(0);
+      setNewBatchDate('');
+      setShowAddBatch(false);
+      toast({ title: t('inventory.batch_added', 'Lote añadido correctamente') });
+    } catch (error) {
+      toast({ title: "Error", description: "No se pudo añadir el lote", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getDaysUntilExpiration = (expirationDate: string | null) => {
+    if (!expirationDate) return null;
+    const today = new Date();
+    const expDate = new Date(expirationDate);
+    const diffTime = expDate.getTime() - today.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays;
+  };
 
   const getAlertVariant = (days: number | null) => {
     if (days === null) return 'secondary';
@@ -87,23 +157,38 @@ export function ProductDetailsDialog({
     navigate('/dashboard');
   };
 
-  const handleDonate = async (organization: string = 'Oz Harvest') => {
+  const handleDonate = async (organization: string = 'Banco de Alimentos') => {
     setLoading(true);
     try {
-      const { functions } = await import("@/lib/firebase");
-      const { httpsCallable } = await import("firebase/functions");
-      const donationFn = httpsCallable(functions, 'sendToDonation');
+      const { donationService } = await import("@/services/donationService");
 
-      await donationFn({ productId: product.id, organizationName: organization });
+      // Get current user from auth context (now available via top-level hook)
+      const userId = user?.uid;
+
+      if (!userId) {
+        throw new Error('Usuario no autenticado');
+      }
+
+      // Create donation record
+      await donationService.createProposal({
+        product_id: product.id,
+        quantity: product.stock_quantity,
+        ngo: organization,
+        pickup_time: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        observations: `${product.product_name} - ${product.category}`,
+        value_eur: product.price * product.stock_quantity,
+        kg: product.stock_quantity * 0.5, // Estimate: 0.5kg per unit
+        expiration_date: product.expiration_date,
+      }, userId);
 
       toast({
         title: "¡Éxito!",
-        description: `${product.product_name} preparado para donación a ${organization}`,
+        description: `${product.product_name} registrado para donación a ${organization}`,
       });
       onOpenChange(false);
       onRefresh?.();
     } catch (error: any) {
-      console.error('Error sending to donation:', error);
+      console.error('Error creating donation:', error);
       toast({
         title: "Error",
         description: `Error al procesar la donación: ${error.message}`,
@@ -116,9 +201,7 @@ export function ProductDetailsDialog({
 
 
 
-  const [showMarketplaceDialog, setShowMarketplaceDialog] = useState(false); // Deprecated, using view state
-  const [view, setView] = useState<'details' | 'marketplaces'>('details');
-  const [selectedMarketplaces, setSelectedMarketplaces] = useState<string[]>(['Desig', 'Too Good To Go']);
+
 
   const handleSendToSelectedMarketplaces = async () => {
     setLoading(true);
@@ -278,6 +361,130 @@ export function ProductDetailsDialog({
                     <p className="text-sm text-muted-foreground">${product.cost.toFixed(2)}</p>
                   </div>
                 </div>
+              </div>
+            </div>
+
+            <Separator />
+
+            {/* Batch Management (FIFO) */}
+            <div className="space-y-4">
+              {/* Stock Reconciliation Alert & Logic */}
+              {(() => {
+                const totalBatchStock = batches.reduce((acc, b) => acc + b.current_quantity, 0);
+                const unassignedStock = (product.stock_quantity || 0) - totalBatchStock;
+                const isStockFullyAssigned = unassignedStock <= 0;
+
+                return (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-semibold text-lg flex items-center gap-2">
+                        <Calendar className="w-5 h-5" />
+                        {t('product_details.batches', 'Gestión de Lotes (FIFO)')}
+                      </h3>
+                      {isStockFullyAssigned ? (
+                        <Badge variant="outline" className="text-green-600 border-green-600 bg-green-50">
+                          ✅ {t('inventory.all_assigned', 'Todo asignado')}
+                        </Badge>
+                      ) : (
+                        <Button variant="outline" size="sm" onClick={() => setShowAddBatch(!showAddBatch)}>
+                          {showAddBatch ? t('common.cancel', 'Cancelar') : t('inventory.add_batch', '+ Nuevo Lote')}
+                        </Button>
+                      )}
+                    </div>
+
+                    {unassignedStock > 0 && (
+                      <div className="bg-yellow-50 dark:bg-yellow-950/20 border-l-4 border-yellow-500 p-4 rounded-r-md">
+                        <div className="flex items-start">
+                          <AlertTriangle className="h-5 w-5 text-yellow-500 mt-0.5 mr-2" />
+                          <div className="flex-1">
+                            <h4 className="text-sm font-bold text-yellow-700 dark:text-yellow-400">
+                              🔍 Nuevo Stock Detectado
+                            </h4>
+                            <p className="text-sm text-yellow-600 dark:text-yellow-500 mt-1">
+                              Hay <strong>{unassignedStock} unidades</strong> recientes que aún no tienen fecha de vencimiento.
+                            </p>
+                            <Button
+                              variant="link"
+                              className="text-yellow-700 dark:text-yellow-400 h-auto p-0 mt-2 font-semibold"
+                              onClick={() => {
+                                setNewBatchQty(unassignedStock);
+                                setShowAddBatch(true);
+                              }}
+                            >
+                              → Asignar fecha a estas {unassignedStock} unidades
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {showAddBatch && (
+                      <div className="bg-muted/30 p-4 rounded-lg space-y-3 animate-in fade-in slide-in-from-top-2">
+                        <h4 className="text-sm font-medium">{t('inventory.new_stock_entry', 'Entrada de Mercancía')}</h4>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <label className="text-xs text-muted-foreground">
+                              {t('inventory.quantity', 'Cantidad')} (Máx: {unassignedStock})
+                            </label>
+                            <input
+                              type="number"
+                              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                              value={newBatchQty || ''}
+                              max={unassignedStock}
+                              onChange={(e) => {
+                                const val = Number(e.target.value);
+                                if (val <= unassignedStock) setNewBatchQty(val);
+                              }}
+                              placeholder="0"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-xs text-muted-foreground">{t('inventory.expiration', 'Caducidad')}</label>
+                            <input
+                              type="date"
+                              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                              value={newBatchDate}
+                              onChange={(e) => setNewBatchDate(e.target.value)}
+                            />
+                          </div>
+                        </div>
+                        <Button size="sm" className="w-full" onClick={handleAddBatch} disabled={!newBatchQty || !newBatchDate || loading}>
+                          {loading ? <span className="animate-spin mr-2">⏳</span> : null}
+                          {t('inventory.confirm_entry', 'Confirmar Entrada')}
+                        </Button>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+
+              <div className="space-y-2">
+                {batches.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-2">
+                    {t('inventory.no_batches', 'No hay lotes registrados.')}
+                  </p>
+                ) : (
+                  batches.map((batch, index) => {
+                    const days = getDaysUntilExpiration(batch.expiration_date);
+                    return (
+                      <div key={batch.id} className="flex items-center justify-between p-3 border rounded-md bg-white dark:bg-card">
+                        <div className="flex items-center gap-3">
+                          <div className={`w-2 h-8 rounded-full ${days !== null && days <= 3 ? 'bg-red-500' : days !== null && days <= 7 ? 'bg-yellow-500' : 'bg-green-500'}`} />
+                          <div>
+                            <p className="font-medium text-sm">Lote #{index + 1} <span className="text-xs text-muted-foreground">({batch.reception_date.split('T')[0]})</span></p>
+                            <p className="text-xs text-muted-foreground">Exp: {batch.expiration_date}</p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-bold">{batch.current_quantity} un.</p>
+                          <Badge variant="outline" className="text-xs scale-90">
+                            {days !== null ? `${days} días` : 'N/A'}
+                          </Badge>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
 

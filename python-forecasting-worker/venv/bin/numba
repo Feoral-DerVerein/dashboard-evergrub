@@ -1,4 +1,4 @@
-#!/Users/felipeortegaalcantar/.gemini/antigravity/scratch/functions/venv/bin/python3
+#!/Users/felipeortegaalcantar/.gemini/antigravity/scratch/python-forecasting-worker/venv/bin/python3
 # -*- coding: UTF-8 -*-
 from __future__ import print_function, division, absolute_import
 

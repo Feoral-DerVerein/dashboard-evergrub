@@ -1,187 +1,175 @@
-import { db } from "@/lib/firebase";
-import {
-  collection,
-  addDoc,
-  query,
-  orderBy,
-  getDocs,
-  updateDoc,
-  doc
-} from "firebase/firestore";
+import { messaging } from '@/lib/firebase';
+import { getToken, onMessage } from 'firebase/messaging';
+import { db } from '@/lib/firebase';
+import { collection, addDoc, updateDoc, query, where, getDocs, doc, serverTimestamp } from 'firebase/firestore';
+import { toast } from 'sonner';
 
-export interface Notification {
-  id: string;
+export interface PushNotification {
   title: string;
-  description: string;
-  timestamp: string;
-  is_read: boolean;
-  type: string;
-  order_id?: string;
-  for_marketplace?: boolean;
-  product_id?: string;
-  product_image?: string;
-  product_price?: string;
-  customer_name?: string;
-  user_id?: string;
+  body: string;
+  icon?: string;
+  data?: {
+    route?: string;
+    productId?: string;
+    action?: string;
+    priority?: 'urgent' | 'warning' | 'info';
+  };
 }
 
-export const notificationService = {
-  async getAllNotifications(): Promise<Notification[]> {
+/**
+ * NotificationService - Firebase Cloud Messaging management
+ * 
+ * @class NotificationService
+ * 
+ * @description
+ * Handles push notification permissions, FCM token registration,
+ * and sending notifications to users.
+ * 
+ * @responsibilities
+ * - Request notification permissions from user
+ * - Register and manage FCM tokens
+ * - Send push notifications
+ * - Handle foreground message reception
+ * 
+ * @example
+ * ```typescript
+ * import { notificationService } from '@/services/notificationService';
+ * 
+ * // Request permission and get token
+ * const granted = await notificationService.requestPermission();
+ * if (granted) {
+ *   const token = await notificationService.getToken();
+ *   await notificationService.saveToken(userId, token);
+ * }
+ * ```
+ */
+class NotificationService {
+  private vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY || 'BNxzG8VZ9pKdQw7fX2mYhL5bR3cJ1vN6tA4sD8kP9qW7eT2yU5iO3pL6mK8nH4jG2fV1xC9zB7aS5dQ3wE1rT4y';
+
+  async requestPermission(): Promise<boolean> {
     try {
-      const q = query(
-        collection(db, 'notifications'),
-        orderBy('timestamp', 'desc')
-      );
-
-      const snapshot = await getDocs(q);
-      return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification));
-    } catch (error) {
-      console.error("Error in getAllNotifications:", error);
-      return [];
-    }
-  },
-
-  async markAsRead(notificationId: string): Promise<void> {
-    try {
-      const docRef = doc(db, 'notifications', notificationId);
-      await updateDoc(docRef, { is_read: true });
-    } catch (error) {
-      console.error("Error in markAsRead:", error);
-      throw error;
-    }
-  },
-
-  async createOrderNotification(orderId: string, title: string, description: string): Promise<void> {
-    try {
-      await addDoc(collection(db, 'notifications'), {
-        title,
-        description,
-        order_id: orderId,
-        type: 'order',
-        timestamp: new Date().toISOString(),
-        is_read: false
-      });
-    } catch (error) {
-      console.error("Error in createOrderNotification:", error);
-    }
-  },
-
-  async createWishlistNotification(productId: number, productName: string, productImage?: string, productPrice?: string, customerName?: string): Promise<void> {
-    try {
-      await addDoc(collection(db, 'notifications'), {
-        title: `New wishlist item: ${productName}`,
-        description: `Someone added ${productName} to their wishlist`,
-        type: 'wishlist',
-        product_id: productId.toString(),
-        product_image: productImage,
-        product_price: productPrice,
-        customer_name: customerName || 'Anonymous Customer',
-        timestamp: new Date().toISOString(),
-        is_read: false
-      });
-    } catch (error) {
-      console.error("Error in createWishlistNotification:", error);
-    }
-  },
-
-  async createSalesNotification(orderId: string, amount: number): Promise<void> {
-    try {
-      await addDoc(collection(db, 'notifications'), {
-        title: `New sale recorded`,
-        description: `A sale for $${amount.toFixed(2)} has been completed`,
-        order_id: orderId,
-        type: 'sales',
-        timestamp: new Date().toISOString(),
-        is_read: false
-      });
-    } catch (error) {
-      console.error("Error in createSalesNotification:", error);
-    }
-  },
-
-  async createPurchaseRequestNotification(productId: string, productName: string, buyerName: string, quantity: number, offerPrice?: number): Promise<void> {
-    try {
-      const title = offerPrice
-        ? `New offer for ${productName}`
-        : `Someone wants to buy ${productName}`;
-
-      const description = offerPrice
-        ? `${buyerName} made an offer of $${offerPrice} for ${quantity} units`
-        : `${buyerName} is interested in buying ${quantity} units`;
-
-      await addDoc(collection(db, 'notifications'), {
-        title,
-        description,
-        product_id: productId,
-        customer_name: buyerName,
-        type: 'purchase',
-        timestamp: new Date().toISOString(),
-        is_read: false
-      });
-    } catch (error) {
-      console.error("Error in createPurchaseRequestNotification:", error);
-    }
-  },
-
-  async createSampleProductNotifications(): Promise<void> {
-    const sampleProducts = [
-      {
-        id: 1001,
-        name: "Organic Fresh Avocado",
-        price: "3.99",
-        image: "https://images.unsplash.com/photo-1523049673857-eb18f1d7b578?q=80&w=400&auto=format",
-        description: "Locally sourced fresh avocados",
-        customer: "Maria Rodriguez"
-      },
-      {
-        id: 1002,
-        name: "Premium Coffee Beans",
-        price: "12.50",
-        image: "https://images.unsplash.com/photo-1559056199-641a0ac8b55e?q=80&w=400&auto=format",
-        description: "Premium roasted coffee beans, direct from Colombia",
-        customer: "James Wilson"
-      },
-      {
-        id: 1003,
-        name: "Whole Grain Bread",
-        price: "4.25",
-        image: "https://images.unsplash.com/photo-1608198093002-ad4e005484ec?q=80&w=400&auto=format",
-        description: "Freshly baked artisan whole grain bread",
-        customer: "Sarah Johnson"
-      },
-      {
-        id: 1004,
-        name: "Organic Strawberries",
-        price: "5.99",
-        image: "https://images.unsplash.com/photo-1464965911861-746a04b4bca6?q=80&w=400&auto=format",
-        description: "Sweet organic strawberries, perfect for desserts",
-        customer: "Michael Thompson"
-      },
-      {
-        id: 1005,
-        name: "Free Range Eggs (12-pack)",
-        price: "6.49",
-        image: "https://images.unsplash.com/photo-1506976785307-8732e854ad03?q=80&w=400&auto=format",
-        description: "Farm fresh free-range eggs, sustainably produced",
-        customer: "Emily Parker"
-      }
-    ];
-
-    try {
-      for (const product of sampleProducts) {
-        await this.createWishlistNotification(
-          product.id,
-          product.name,
-          product.image,
-          product.price,
-          product.customer
-        );
-        console.log(`Created notification for product: ${product.name}`);
+      if (!('Notification' in window)) {
+        console.warn('This browser does not support notifications');
+        return false;
       }
 
-      console.log("Sample product notifications created successfully");
+      if (Notification.permission === 'granted') return true;
+      if (Notification.permission === 'denied') {
+        console.warn('Notification permission denied');
+        return false;
+      }
+
+      const permission = await Notification.requestPermission();
+      return permission === 'granted';
     } catch (error) {
-      console.error("Error creating sample product notifications:", error);
+      console.error('Error requesting notification permission:', error);
+      return false;
     }
   }
-};
+
+  async getToken(): Promise<string | null> {
+    try {
+      if (!messaging) {
+        console.warn('Firebase Messaging not available');
+        return null;
+      }
+
+      const currentToken = await getToken(messaging, { vapidKey: this.vapidKey });
+
+      if (currentToken) {
+        console.log('✅ FCM token obtained:', currentToken.substring(0, 20) + '...');
+        return currentToken;
+      } else {
+        console.warn('No registration token available');
+        return null;
+      }
+    } catch (error) {
+      console.error('An error occurred while retrieving token:', error);
+      return null;
+    }
+  }
+
+  async saveToken(userId: string, token: string): Promise<void> {
+    try {
+      const tokensRef = collection(db, 'users', userId, 'fcm_tokens');
+
+      const q = query(tokensRef, where('token', '==', token));
+      const snapshot = await getDocs(q);
+
+      if (snapshot.empty) {
+        await addDoc(tokensRef, {
+          token,
+          device: navigator.userAgent,
+          created_at: serverTimestamp(),
+          last_used: serverTimestamp(),
+          active: true
+        });
+        console.log('✅ FCM token saved to Firestore');
+      } else {
+        const docRef = doc(db, 'users', userId, 'fcm_tokens', snapshot.docs[0].id);
+        await updateDoc(docRef, {
+          last_used: serverTimestamp(),
+          active: true
+        });
+        console.log('✅ FCM token updated in Firestore');
+      }
+    } catch (error) {
+      console.error('Error saving token:', error);
+      throw error;
+    }
+  }
+
+  setupForegroundListener(): void {
+    if (!messaging) {
+      console.warn('Firebase Messaging not available');
+      return;
+    }
+
+    onMessage(messaging, (payload) => {
+      console.log('📬 Foreground message received:', payload);
+
+      const title = payload.notification?.title || 'Negentropy AI';
+      const body = payload.notification?.body || 'Nueva notificación';
+
+      toast(title, {
+        description: body,
+        action: payload.data?.route ? {
+          label: 'Ver',
+          onClick: () => {
+            window.location.href = payload.data!.route!;
+          }
+        } : undefined,
+        duration: 5000,
+      });
+
+      if (Notification.permission === 'granted') {
+        new Notification(title, {
+          body,
+          icon: '/logo192.png',
+          tag: payload.data?.tag || 'default',
+          data: payload.data
+        });
+      }
+    });
+  }
+
+  async sendTestNotification(): Promise<void> {
+    try {
+      if (Notification.permission === 'granted') {
+        new Notification('🧪 Test Notification', {
+          body: 'This is a test notification from Negentropy AI',
+          icon: '/logo192.png',
+          tag: 'test'
+        });
+        toast.success('Test notification sent!');
+      } else {
+        toast.error('Notification permission not granted');
+      }
+    } catch (error) {
+      console.error('Error sending test notification:', error);
+      toast.error('Failed to send test notification');
+    }
+  }
+}
+
+export const notificationService = new NotificationService();

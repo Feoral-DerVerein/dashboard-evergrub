@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { HelpTooltip } from '@/components/dashboard/HelpTooltip';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Search } from 'lucide-react';
+import { Package, Search, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/context/AuthContext';
 import { inventoryProductsService, type InventoryProduct } from '@/services/inventoryProductsService';
 import { useToast } from '@/hooks/use-toast';
 import { InventoryProductCard } from '@/components/inventory/InventoryProductCard';
-
 import { ProductDetailsDialog } from '@/components/inventory/ProductDetailsDialog';
 import { useTranslation } from 'react-i18next';
+import { CardSkeleton } from '@/components/skeleton/CardSkeleton';
+import { EmptyState } from '@/components/empty/EmptyState';
 
 export default function InventoryProducts() {
   const [products, setProducts] = useState<InventoryProduct[]>([]);

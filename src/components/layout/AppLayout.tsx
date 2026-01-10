@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { NavLink, Outlet, useLocation, Link } from "react-router-dom";
-import { BarChart3, LogOut, Package, Plug, FileText, CreditCard, User, Brain, Scale, Globe, Check, Network, Menu } from "lucide-react";
+import { BarChart3, LogOut, Package, Plug, FileText, CreditCard, User, Brain, Scale, Globe, Check, Network, Menu, DollarSign, LifeBuoy } from "lucide-react";
 
 import { OfflineIndicator } from "@/components/OfflineIndicator";
 import {
@@ -26,6 +26,7 @@ import AlertHeaderWidget from "@/components/widgets/AlertHeaderWidget";
 import ActionsHeaderWidget from "@/components/widgets/ActionsHeaderWidget";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { NotificationPermissionBanner } from "@/components/NotificationPermissionBanner";
 
 // Header Navigation Component
 function HeaderNavigation() {
@@ -50,7 +51,7 @@ function HeaderNavigation() {
                 <Button
                   variant={currentPath === item.url ? "default" : "ghost"}
                   size="sm"
-                  className={`h-9 w-9 p-0 ${currentPath === item.url ? "bg-primary text-primary-foreground" : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"}`}
+                  className={`h - 9 w - 9 p - 0 ${currentPath === item.url ? "bg-primary text-primary-foreground" : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"} `}
                 >
                   <item.icon className="h-4 w-4" />
                 </Button>
@@ -119,9 +120,15 @@ function AccountDropdown() {
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link to="/pricing" className="flex items-center gap-2 w-full cursor-pointer">
+          <Link to="/billing" className="flex items-center gap-2 w-full cursor-pointer">
             <CreditCard className="h-4 w-4" />
-            {t("sidebar.pricing")}
+            Facturación
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/support" className="flex items-center gap-2 w-full cursor-pointer">
+            <LifeBuoy className="h-4 w-4" />
+            Soporte
           </Link>
         </DropdownMenuItem>
 
@@ -137,7 +144,7 @@ function AccountDropdown() {
                 onClick={() => handleLanguageChange(lang.code)}
               >
                 <Check
-                  className={`mr-2 h-4 w-4 ${i18n.language === lang.code ? "opacity-100" : "opacity-0"}`}
+                  className={`mr - 2 h - 4 w - 4 ${i18n.language === lang.code ? "opacity-100" : "opacity-0"} `}
                 />
                 {lang.name}
               </DropdownMenuItem>
@@ -191,6 +198,9 @@ const AppLayout = () => {
           <AccountDropdown />
         </div>
       </header>
+
+      {/* Notification Permission Banner */}
+      <NotificationPermissionBanner />
 
       {/* Main Content */}
       <main className="flex-1">

@@ -24,9 +24,11 @@ export interface SalesForecast {
     forecast: number;
     actual?: number;
     confidence: number;
+    isToday?: boolean;
   }>;
   totalForecast: number;
   growthVsLastWeek: number;
+  confidenceScore: number;
 }
 
 export interface RiskEngine {
@@ -351,25 +353,70 @@ export const dashboardAnalyticsService = {
       const products = productsSnapshot.docs.map(d => d.data());
 
       const totalProducts = products.length || 1;
-      const lowStockProducts = products.filter((p: any) => (Number(p.stock_quantity) || 0) < 10);
-      const highStockProducts = products.filter((p: any) => (Number(p.stock_quantity) || 0) > 100);
 
-      const stockoutRisk = (lowStockProducts.length / totalProducts) * 100;
+      // Enhanced stockout risk: Consider expiring products and low stock
+      const today = new Date();
+      const lowStockProducts = products.filter((p: any) => (Number(p.stock_quantity) || Number(p.quantity) || 0) < 10);
+      const expiringProducts = products.filter((p: any) => {
+        if (!p.expiration_date) return false;
+        const expDate = new Date(p.expiration_date);
+        const diffDays = Math.ceil((expDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        return diffDays >= 0 && diffDays <= 7;
+      });
+
+      // Combine both metrics for more accurate risk
+      const atRiskProducts = new Set([...lowStockProducts, ...expiringProducts]);
+      const stockoutRisk = Math.min((atRiskProducts.size / totalProducts) * 100, 100);
+
+      // Overstock risk: Very high quantities (>100) relative to average
+      const highStockProducts = products.filter((p: any) => {
+        const qty = Number(p.stock_quantity) || Number(p.quantity) || 0;
+        return qty > 100;
+      });
       const overstockRisk = (highStockProducts.length / totalProducts) * 100;
 
-      const criticalProducts = lowStockProducts.slice(0, 5).map((p: any) => ({
-        sku: p.sku || 'N/A',
-        name: p.product_name || p.name || 'Unknown',
-        reason: 'Stock crítico (< 10 uds)',
-        severity: (Number(p.stock_quantity) || 0) === 0 ? 'high' : 'medium'
-      }));
+      // Critical products list: Show expiring AND low stock
+      const criticalProductsList: any[] = [];
+
+      // Add expiring products first (highest priority)
+      expiringProducts.slice(0, 3).forEach((p: any) => {
+        const expDate = new Date(p.expiration_date);
+        const diffDays = Math.ceil((expDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        criticalProductsList.push({
+          sku: p.sku || 'N/A',
+          name: p.product_name || p.name || 'Unknown',
+          reason: diffDays === 0 ? '¡Caduca hoy!' : diffDays === 1 ? 'Caduca mañana' : `Caduca en ${diffDays} días`,
+          severity: diffDays <= 1 ? 'high' : diffDays <= 3 ? 'medium' : 'low'
+        });
+      });
+
+      // Add low stock products
+      lowStockProducts.slice(0, 5 - criticalProductsList.length).forEach((p: any) => {
+        const qty = Number(p.stock_quantity) || Number(p.quantity) || 0;
+        criticalProductsList.push({
+          sku: p.sku || 'N/A',
+          name: p.product_name || p.name || 'Unknown',
+          reason: qty === 0 ? 'Agotado' : `Stock crítico (${qty} uds)`,
+          severity: qty === 0 ? 'high' : qty <= 3 ? 'medium' : 'low'
+        });
+      });
+
+      // Volatility index based on risk distribution
+      let volatilityIndex = 'Low';
+      if (stockoutRisk > 30 || overstockRisk > 30) volatilityIndex = 'High';
+      else if (stockoutRisk > 15 || overstockRisk > 15) volatilityIndex = 'Medium';
+
+      // Weather sensitivity (can be enhanced with actual weather API)
+      let weatherSensitivity = 'Low';
+      if (expiringProducts.length > 5) weatherSensitivity = 'High';
+      else if (expiringProducts.length > 2) weatherSensitivity = 'Medium';
 
       return {
-        stockoutRisk,
-        overstockRisk,
-        weatherSensitivity: 'Medium', // Placeholder until weather API integration
-        volatilityIndex: stockoutRisk > 20 ? 'High' : 'Low',
-        criticalProducts: criticalProducts as any
+        stockoutRisk: Number(stockoutRisk.toFixed(1)),
+        overstockRisk: Number(overstockRisk.toFixed(1)),
+        weatherSensitivity,
+        volatilityIndex,
+        criticalProducts: criticalProductsList.slice(0, 5) as any
       };
     } catch (error) {
       console.error('Error fetching risk engine:', error);

@@ -1,4 +1,4 @@
-import { Bell, Download, Lock, Home, Plus, User, Package, AlertTriangle, Sun, Cloud, Wind, Settings, Users, TrendingUp, Clock, Sparkles, BarChart3, DollarSign, ArrowUp, ArrowDown, ShoppingCart, CheckCircle, X, ExternalLink, Plug, LogOut, ThumbsUp, Truck, Send } from "lucide-react";
+import { CalendarIcon, Bell, Download, Lock, Home, Plus, User, Package, AlertTriangle, Sun, Cloud, Wind, Settings, Users, TrendingUp, Clock, Sparkles, BarChart3, DollarSign, ArrowUp, ArrowDown, ShoppingCart, CheckCircle, X, ExternalLink, Plug, LogOut, ThumbsUp, Truck, Send } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis, LineChart, Line, CartesianGrid, Tooltip } from "recharts";
 import { Link, useNavigate } from "react-router-dom";
@@ -48,6 +48,18 @@ import { useTranslation } from "react-i18next";
 import { storeProfileService } from "@/services/storeProfileService";
 import { StoreProfile } from "@/types/store.types";
 import { HelpTooltip } from "@/components/dashboard/HelpTooltip";
+import { MetricCard } from "@/components/dashboard/MetricCard";
+import { SustainabilityCard } from "@/components/dashboard/SustainabilityCard";
+import { TimeFilterButton } from "@/components/dashboard/TimeFilterButton";
+import { InsightCard } from "@/components/dashboard/InsightCard";
+
+// Date Picker Imports
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { format, subDays, isWithinInterval } from "date-fns";
+import { cn } from "@/lib/utils";
+import { DateRange } from "react-day-picker";
+
 type TimeFilterPeriod = "Today" | "Week" | "Month" | "Quarter" | "Year";
 const chartDataSamples: Record<TimeFilterPeriod, {
   label: string;
@@ -191,87 +203,16 @@ const chartDataSamples: Record<TimeFilterPeriod, {
     value: 17000
   }]
 };
-const TimeFilterButton = ({
-  label,
-  isActive = false,
-  onClick
-}: {
-  label: string;
-  isActive?: boolean;
-  onClick: () => void;
-}) => <button className={`px-4 py-1.5 rounded-full text-sm ${isActive ? "bg-blue-500 text-white" : "text-gray-500 hover:bg-gray-100"}`} onClick={onClick}>
-    {label}
-  </button>;
-const MetricCard = ({
-  icon: Icon,
-  value,
-  label,
-  trend
-}: {
-  icon: any;
-  value: string;
-  label: string;
-  trend?: string;
-}) => <div className="apple-card-hover p-3 h-full min-h-20 flex flex-col justify-between bg-white backdrop-blur-sm border border-gray-200 rounded-lg">
-    <div className="flex items-center justify-between mb-0.5">
-      <div className="flex items-center gap-1.5">
-        <Icon className="w-3.5 h-3.5 text-blue-600" />
-        <span className="text-muted-foreground text-xs font-medium">{label}</span>
-      </div>
-      <HelpTooltip kpiName={label} />
-    </div>
-    <div className="flex items-baseline gap-1.5">
-      <span className="text-xl font-semibold text-foreground">{value}</span>
-      {trend && <span className="text-emerald-600 text-xs font-medium">+{trend}</span>}
-    </div>
-  </div>;
-const SustainabilityCard = ({
-  label,
-  value,
-  subtext,
-  icon,
-  colorScheme = 'blue'
-}: {
-  label: string;
-  value: string;
-  subtext: string;
-  icon?: string;
-  colorScheme?: 'blue' | 'green';
-}) => {
-  return <div className="apple-card-hover p-3 h-full min-h-20 flex flex-col justify-between bg-white backdrop-blur-sm border border-gray-200 rounded-lg">
-    <div className="flex items-center justify-between mb-0.5">
-      <span className="text-muted-foreground text-xs font-medium">{label}</span>
-      <HelpTooltip kpiName={label} />
-    </div>
-    <div className="flex items-baseline gap-1.5">
-      <span className="text-xl font-semibold text-foreground">{value}</span>
-      <span className="text-emerald-600 text-xs font-medium">{subtext}</span>
-    </div>
-  </div>;
-};
-const InsightCard = ({
-  label,
-  value,
-  trend,
-  icon
-}: {
-  label: string;
-  value: string;
-  trend: string;
-  icon?: string;
-}) => <div className="apple-card-hover p-3 h-full min-h-20 flex flex-col justify-between bg-white backdrop-blur-sm border border-gray-200 rounded-lg">
-    <div className="flex items-center justify-between mb-0.5">
-      <span className="text-muted-foreground text-xs font-medium">{label}</span>
-      <HelpTooltip kpiName={label} />
-    </div>
-    <div className="flex items-baseline gap-1.5">
-      <span className="text-xl font-semibold text-foreground">{value}</span>
-      <span className="text-emerald-600 text-xs font-medium">+{trend}</span>
-    </div>
-  </div>;
+// Component definitions moved to separate files for better code organization
 const KPI = () => {
   const [activeTimeFilter, setActiveTimeFilter] = useState<TimeFilterPeriod>("Week");
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
+
+  // Date Range State
+  const [date, setDate] = useState<DateRange | undefined>({
+    from: subDays(new Date(), 30),
+    to: new Date(),
+  });
 
   // Inventory POS state
   const {
@@ -440,42 +381,64 @@ const KPI = () => {
     loadRealData();
   }, []);
 
-  // Update realData state when salesStats changes
+  // Update realData state when salesStats OR date change
   useEffect(() => {
-    console.log('🔍 salesStats effect triggered. salesStats:', salesStats);
-    console.log('🔍 isUnifiedLoading:', isUnifiedLoading);
-    console.log('🔍 unifiedError:', unifiedError);
+    // Helper to format currency
+    const formatCurrency = (value: number) => {
+      return new Intl.NumberFormat('en-AU', {
+        style: 'currency',
+        currency: 'AUD',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      }).format(value);
+    };
 
-    if (salesStats && salesStats.totalSales > 0) {
-      console.log('✅ Syncing sales stats to UI:', salesStats);
+    if (salesStats && salesStats.totalSales > 0 && date?.from && date?.to) {
+      // 1. Calculate Filtered Sales from History
+      const filteredSales = (salesHistory || [])
+        .filter(item => {
+          const itemDate = new Date(item.fullDate);
+          return isWithinInterval(itemDate, { start: date.from!, end: date.to! });
+        })
+        .reduce((sum, item) => sum + item.actual, 0);
 
-      const formatCurrency = (value: number) => {
-        return new Intl.NumberFormat('en-AU', {
-          style: 'currency',
-          currency: 'AUD',
-          minimumFractionDigits: 0,
-          maximumFractionDigits: 0,
-        }).format(value);
-      };
+      // 2. Calculate Ratio (Filtered / Total) to approximate other metrics
+      // If totalSales is 0 avoid NaN. If filteredSales is 0 ratio is 0.
+      const ratio = salesStats.totalSales > 0 ? filteredSales / salesStats.totalSales : 0;
+
+      console.log('📅 Date Filter Applied:', date.from, 'to', date.to);
+      console.log('📊 Filtered Sales:', filteredSales, 'Ratio:', ratio);
 
       setRealData(prev => ({
         ...prev,
-        totalSales: formatCurrency(salesStats.totalSales),
-        salesTrend: "+12.5%", // Mock trend for now or calculate from salesStats if available
-        transactions: salesStats.totalTransactions.toString(),
-        transactionsTrend: "+5.2%",
-        profit: formatCurrency(salesStats.totalProfit),
-        profitTrend: "+8.1%",
-        revenue: formatCurrency(salesStats.totalRevenue),
-        revenueTrend: "+12.5%",
-        avgOrderValue: formatCurrency(salesStats.averageOrderValue),
-        avgOrderTrend: "+2.3%",
-        // Keep other sustainability metrics as they are or map them if available
+        totalSales: formatCurrency(filteredSales),
+        salesTrend: "+0%", // Dynamic trend calculation is complex, keeping proportional or static for MVP
+        transactions: Math.round(salesStats.totalTransactions * ratio).toString(),
+        transactionsTrend: "+0%",
+        profit: formatCurrency(salesStats.totalProfit * ratio),
+        profitTrend: "+0%",
+        revenue: formatCurrency(salesStats.totalRevenue * ratio),
+        revenueTrend: "+0%",
+        avgOrderValue: formatCurrency(salesStats.averageOrderValue), // Average likely remains similar
+        avgOrderTrend: "+0%",
+        savings: formatCurrency((kpiMetrics?.operationalSavings?.rawValue || 0) * ratio),
+        // Applying ratio to sustainability metrics too if they are cumulative
+        co2Saved: `${Math.round((kpiMetrics?.co2Impact?.rawValue || 0) * ratio)} kg`,
+        foodWasteReduced: `${Math.round((kpiMetrics?.wasteReduction?.value ? parseFloat(kpiMetrics.wasteReduction.value as string) : 0) * ratio)} kg`
       }));
-    } else {
-      console.log('⚠️ salesStats is empty or zero:', salesStats);
+    } else if (salesStats && salesStats.totalSales > 0) {
+      // Fallback to Total if no date range
+      setRealData(prev => ({
+        ...prev,
+        totalSales: formatCurrency(salesStats.totalSales),
+        transactions: salesStats.totalTransactions.toString(),
+        profit: formatCurrency(salesStats.totalProfit),
+        revenue: formatCurrency(salesStats.totalRevenue),
+        avgOrderValue: formatCurrency(salesStats.averageOrderValue),
+        savings: kpiMetrics?.operationalSavings?.value ? String(kpiMetrics.operationalSavings.value) : "$0",
+      }));
     }
-  }, [salesStats, isUnifiedLoading, unifiedError]);
+  }, [salesStats, isUnifiedLoading, unifiedError, date, salesHistory, kpiMetrics]);
 
   // Derived chart data from active period
   const chartData = chartDataSamples[activeTimeFilter] ?? chartDataSamples["Week"];
@@ -598,7 +561,7 @@ const KPI = () => {
     }
   };
   return <div className="min-h-screen bg-white pb-20 md:pb-0">
-    <div className="w-full min-h-screen animate-fade-in">
+    <div className="w-full min-h-screen page-transition-enter">
       <header className="px-6 pt-8 pb-6">
         <div className="flex justify-between items-center mb-1">
           <div>
@@ -641,6 +604,54 @@ const KPI = () => {
 
       {/* Main dashboard content and chart - Moved to top */}
       <section className="px-6 mt-0 mb-8 space-y-6">
+
+        {/* Date Filter Bar */}
+        <div className="flex items-center justify-between bg-gray-50/50 p-2 rounded-lg border border-gray-100">
+          <div className="flex items-center gap-2">
+            <CalendarIcon className="w-5 h-5 text-gray-500 ml-2" />
+            <span className="text-sm font-medium text-gray-700">Periodo de Análisis:</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  id="date"
+                  variant={"outline"}
+                  className={cn(
+                    "w-[260px] justify-start text-left font-normal",
+                    !date && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {date?.from ? (
+                    date.to ? (
+                      <>
+                        {format(date.from, "LLL dd, y")} -{" "}
+                        {format(date.to, "LLL dd, y")}
+                      </>
+                    ) : (
+                      format(date.from, "LLL dd, y")
+                    )
+                  ) : (
+                    <span>Pick a date</span>
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="end">
+                <Calendar
+                  initialFocus
+                  mode="range"
+                  defaultMonth={date?.from}
+                  selected={date}
+                  onSelect={setDate}
+                  numberOfMonths={2}
+                />
+              </PopoverContent>
+            </Popover>
+          </div>
+        </div>
+
         {/* Time Filters */}
 
 
@@ -674,8 +685,20 @@ const KPI = () => {
         <div className="mt-6">
           <h3 className="text-lg font-semibold mb-3">{t('kpi_sections.sustainability_impact')}</h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-stretch">
-            <SustainabilityCard label={t('kpi.sustainability.co2_saved')} value={realData.co2Saved} subtext={`${realData.co2Change} ${t('kpi.metrics.waste_reduced').split(' vs ')[1] ? 'vs ' + t('kpi.metrics.waste_reduced').split(' vs ')[1] : 'vs last week'}`} />
-            <SustainabilityCard label={t('kpi.sustainability.waste_reduced')} value={realData.wasteReduced} subtext={`Target: ${realData.wasteTarget}`} />
+            <div className="stagger-item">
+              <SustainabilityCard
+                label={t('kpi.sustainability.co2_saved')}
+                value={kpiMetrics?.co2Impact?.value || "0 kg"}
+                subtext={kpiMetrics?.co2Impact?.change || "+0%"}
+              />
+            </div>
+            <div className="stagger-item">
+              <SustainabilityCard
+                label={t('kpi.sustainability.waste_reduced')}
+                value={kpiMetrics?.wasteReduction?.value || "0 kg"}
+                subtext={kpiMetrics?.wasteReduction?.description || "via donaciones"}
+              />
+            </div>
           </div>
         </div>
 
@@ -683,8 +706,16 @@ const KPI = () => {
         <div className="mt-6">
           <h3 className="text-lg font-semibold mb-3">{t('kpi_sections.savings_waste')}</h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-stretch">
-            <SustainabilityCard label={t('kpi.sustainability.cost_savings')} value={realData.costSavings} subtext={`${realData.costChange} vs last month`} />
-            <SustainabilityCard label={t('kpi.sustainability.food_waste_reduced')} value={realData.foodWasteReduced} subtext={`${realData.foodWasteChange} vs last month`} />
+            <SustainabilityCard
+              label={t('kpi.sustainability.cost_savings')}
+              value={kpiMetrics?.operationalSavings?.value || "$0"}
+              subtext={kpiMetrics?.operationalSavings?.change || "+0%"}
+            />
+            <SustainabilityCard
+              label={t('kpi.sustainability.food_waste_reduced')}
+              value={kpiMetrics?.wasteReduction?.value || "0 kg"}
+              subtext={kpiMetrics?.wasteReduction?.change || "+0%"}
+            />
           </div>
         </div>
 
@@ -774,16 +805,38 @@ const KPI = () => {
               {/* Sales Forecast Card - Adapted from Unified Data */}
               {(() => {
                 // Adapt salesHistory to SalesForecast format
-                const next7Days = (salesHistory || []).map(item => ({
+                const items = (salesHistory || []).map(item => ({
                   day: item.date,
-                  forecast: item.forecast || 0,
-                  actual: item.actual || 0,
-                  confidence: item.confidence || 0
-                })).slice(0, 7);
+                  fullDate: item.fullDate,
+                  forecast: item.forecast, // Keep as is (could be null)
+                  actual: item.actual, // Keep as is (could be null)
+                  confidence: item.confidence || 0,
+                  isToday: item.isToday || false
+                }));
 
+                console.log('📈 [KPI.tsx] Raw salesHistory:', salesHistory?.length || 0, 'items');
+                console.log('📈 [KPI.tsx] Mapped items:', items.length, items);
 
-                const totalForecast = next7Days.reduce((sum, item) => sum + (item.forecast || 0), 0);
-                const totalActual = next7Days.reduce((sum, item) => sum + (item.actual || 0), 0);
+                const todayIndex = items.findIndex(i => i.isToday);
+                // Important: Slice history and forecast correctly
+                // pastItems includes Today
+                const pastItems = todayIndex >= 0 ? items.slice(0, todayIndex + 1) : items;
+                // futureItems starts from the day AFTER today
+                const futureItems = todayIndex >= 0 ? items.slice(todayIndex + 1) : [];
+
+                console.log('📈 Chart Data Breakdown:', {
+                  totalPoints: items.length,
+                  todayIndex,
+                  pastPoints: pastItems.length,
+                  futurePoints: futureItems.length,
+                  firstFutureDay: futureItems[0]?.day,
+                  samplePast: pastItems.slice(-2),
+                  sampleFuture: futureItems.slice(0, 2)
+                });
+
+                const next7Days = items;
+                const totalForecast = futureItems.reduce((sum, item) => sum + (item.forecast || 0), 0);
+                const totalActual = pastItems.reduce((sum, item) => sum + (item.actual || 0), 0);
 
                 // Calculate real growth: (forecast - actual) / actual * 100
                 let growthVsLastWeek = 0;
@@ -793,10 +846,11 @@ const KPI = () => {
 
                 // Mock sales forecast object
                 const adaptedSalesForecast = {
-                  next7Days,
+                  next7Days: next7Days as any, // Temporary cast until interface update
                   totalForecast,
                   growthVsLastWeek: Number(growthVsLastWeek.toFixed(1)),
-                  confidenceScore: 88 // Mock confidence
+                  confidenceScore: 88,
+                  isToday: items.find(i => i.isToday)?.fullDate // Use fullDate as unique reference
                 };
 
 

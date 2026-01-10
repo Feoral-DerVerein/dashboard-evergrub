@@ -12,7 +12,61 @@ interface ForecastCache {
 
 class ForecastCacheService {
     private cache: ForecastCache = {};
-    private readonly CACHE_DURATION_MS = 60 * 60 * 1000; // 1 hour
+    private inFlightRequests: Map<string, Promise<ForecastResult[]>> = new Map();
+    private readonly CACHE_DURATION_MS = 4 * 60 * 60 * 1000; // Increased to 4 hours
+    private readonly STORAGE_KEY = 'negentropy_forecast_cache';
+    private readonly CACHE_VERSION = '2.0'; // Increment when data structure changes
+    private readonly VERSION_KEY = 'negentropy_forecast_cache_version';
+
+    constructor() {
+        this.checkCacheVersion();
+        this.loadFromStorage();
+    }
+
+    /**
+     * Check cache version and clear if outdated
+     */
+    private checkCacheVersion(): void {
+        const storedVersion = localStorage.getItem(this.VERSION_KEY);
+        if (storedVersion !== this.CACHE_VERSION) {
+            console.log(`🔄 Cache version mismatch (stored: ${storedVersion}, current: ${this.CACHE_VERSION}). Clearing cache...`);
+            localStorage.removeItem(this.STORAGE_KEY);
+            localStorage.setItem(this.VERSION_KEY, this.CACHE_VERSION);
+        }
+    }
+
+    /**
+     * Load cache from localStorage
+     */
+    private loadFromStorage(): void {
+        try {
+            const stored = localStorage.getItem(this.STORAGE_KEY);
+            if (stored) {
+                const parsed = JSON.parse(stored);
+                // Filter out expired entries immediately
+                this.cache = {};
+                Object.keys(parsed).forEach(key => {
+                    if (Date.now() < parsed[key].expiresAt) {
+                        this.cache[key] = parsed[key];
+                    }
+                });
+                console.log(`📦 Loaded ${Object.keys(this.cache).length} valid forecast entries from storage`);
+            }
+        } catch (e) {
+            console.warn('Failed to load forecast cache from storage', e);
+        }
+    }
+
+    /**
+     * Save cache to localStorage
+     */
+    private saveToStorage(): void {
+        try {
+            localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.cache));
+        } catch (e) {
+            console.warn('Failed to save forecast cache to storage', e);
+        }
+    }
 
     /**
      * Generate cache key from forecast parameters
@@ -39,36 +93,54 @@ class ForecastCacheService {
     ): Promise<ForecastResult[]> {
         const cacheKey = this.getCacheKey(userId, horizon, frequency);
 
-        // Check cache first
+        // 1. Check memory cache first
         if (this.cache[cacheKey] && this.isCacheValid(this.cache[cacheKey])) {
-            console.log('📦 Using cached Nixtla forecast');
+            console.log('📦 Using cached Nixtla forecast (Memory/Storage)');
             return this.cache[cacheKey].data;
         }
 
-        // Fetch fresh forecast
-        console.log('🔮 Fetching fresh Nixtla forecast');
-        try {
-            const forecast = await nixtlaService.forecast(historicalData, horizon, frequency);
-
-            // Cache the result
-            this.cache[cacheKey] = {
-                data: forecast,
-                timestamp: Date.now(),
-                expiresAt: Date.now() + this.CACHE_DURATION_MS
-            };
-
-            return forecast;
-        } catch (error) {
-            console.error('Error fetching Nixtla forecast:', error);
-
-            // Return stale cache if available
-            if (this.cache[cacheKey]) {
-                console.warn('⚠️ Using stale cache due to API error');
-                return this.cache[cacheKey].data;
-            }
-
-            throw error;
+        // 2. Check for an in-flight request (Deduplication)
+        if (this.inFlightRequests.has(cacheKey)) {
+            console.log('🔄 Joining existing in-flight Nixtla request...');
+            return this.inFlightRequests.get(cacheKey)!;
         }
+
+        // 3. Fetch fresh forecast
+        console.log('🔮 Fetching fresh Nixtla forecast');
+
+        const forecastPromise = (async () => {
+            try {
+                const forecast = await nixtlaService.forecast(historicalData, horizon, frequency);
+
+                // Cache the result
+                this.cache[cacheKey] = {
+                    data: forecast,
+                    timestamp: Date.now(),
+                    expiresAt: Date.now() + this.CACHE_DURATION_MS
+                };
+
+                this.saveToStorage();
+                return forecast;
+            } catch (error) {
+                console.error('Error fetching Nixtla forecast:', error);
+
+                // Return stale cache if available as a safety fallback
+                if (this.cache[cacheKey]) {
+                    console.warn('⚠️ Using stale cache due to API error');
+                    return this.cache[cacheKey].data;
+                }
+
+                throw error;
+            } finally {
+                // Clear from in-flight requests once settled
+                this.inFlightRequests.delete(cacheKey);
+            }
+        })();
+
+        // Track this promise
+        this.inFlightRequests.set(cacheKey, forecastPromise);
+
+        return forecastPromise;
     }
 
     /**
@@ -86,6 +158,7 @@ class ForecastCacheService {
             this.cache = {};
             console.log('🗑️ Invalidated all forecast cache');
         }
+        this.saveToStorage();
     }
 
     /**
@@ -101,12 +174,17 @@ class ForecastCacheService {
      * Clean expired cache entries
      */
     cleanExpiredCache(): void {
+        let deleted = 0;
         Object.keys(this.cache).forEach(key => {
             if (!this.isCacheValid(this.cache[key])) {
                 delete this.cache[key];
+                deleted++;
             }
         });
-        console.log('🧹 Cleaned expired cache entries');
+        if (deleted > 0) {
+            this.saveToStorage();
+            console.log(`🧹 Cleaned ${deleted} expired cache entries`);
+        }
     }
 }
 

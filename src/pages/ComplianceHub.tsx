@@ -100,13 +100,13 @@ const ComplianceHub = () => {
         if (!user?.uid) return;
 
         try {
-            // 1. Deduct Stock if Donation or Marketplace
+            // 1. Deduct Stock ALWAYS (any waste reduces inventory)
             const quantity = parseFloat(wasteForm.kg);
-            if ((wasteForm.destination === 'donation' || wasteForm.destination === 'marketplace') && wasteForm.productId && !isNaN(quantity)) {
-                // Local Update
+            if (wasteForm.productId && !isNaN(quantity)) {
+                // Local Update - Descuenta del inventario local
                 await inventoryProductsService.updateStock(wasteForm.productId, -quantity);
 
-                // Square POS Sync
+                // Square POS Sync (if connected)
                 const q = query(collection(db, 'square_connections'), where("tenant_id", "==", user.uid), limit(1));
                 const snapshot = await getDocs(q);
                 if (!snapshot.empty) {
@@ -120,10 +120,9 @@ const ComplianceHub = () => {
                                     access_token: creds.access_token,
                                     location_id: creds.location_id
                                 },
-                                product.product_id, // Assuming this maps to Square Catalog ID
+                                product.product_id,
                                 -quantity
                             );
-                            toast.success("Stock descontado de Square POS");
                         }
                     }
                 }
@@ -590,6 +589,13 @@ const ComplianceHub = () => {
                                     </div>
                                     <div className="flex gap-2">
                                         <Button
+                                            className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800"
+                                            onClick={() => openGenerator('prevention_plan')}
+                                        >
+                                            <FileText className="h-4 w-4 mr-2" />
+                                            Plan de Prevención
+                                        </Button>
+                                        <Button
                                             className="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800"
                                             onClick={() => setIsMonthlyReportOpen(true)}
                                         >
@@ -883,7 +889,7 @@ const ComplianceHub = () => {
                                                     </Select>
                                                 </div>
                                                 <div className="flex-1 space-y-2">
-                                                    <label className="text-xs font-medium text-slate-500">{t('compliance_hub.waste.table.kg')}</label>
+                                                    <label className="text-xs font-medium text-slate-500">Cantidad</label>
                                                     <Input
                                                         type="number"
                                                         placeholder="0.0"
@@ -947,7 +953,7 @@ const ComplianceHub = () => {
                                                         <TableHead>{t('compliance_hub.waste.table.date')}</TableHead>
                                                         <TableHead>{t('compliance_hub.waste.table.reason')}</TableHead>
                                                         <TableHead>{t('compliance_hub.waste.table.product')}</TableHead>
-                                                        <TableHead>{t('compliance_hub.waste.table.kg')}</TableHead>
+                                                        <TableHead>Cantidad</TableHead>
                                                         <TableHead>{t('compliance_hub.waste.table.destination')}</TableHead>
                                                     </TableRow>
                                                 </TableHeader>

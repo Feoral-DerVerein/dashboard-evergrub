@@ -13,11 +13,17 @@ import autoTable from 'jspdf-autotable';
 import { Donation } from "@/services/types";
 import { storeProfileService } from "@/services/storeProfileService";
 import { StoreProfile } from "@/types/store.types";
+import { wasteService, WasteRecord } from "@/services/wasteService";
 
-// Types of documents - SIMPLIFIED TO ONLY DONATION REGISTER
+// Types of documents
 const DOC_TYPES = [
-    { value: 'donation_register', label: 'Registro de Donaciones', desc: 'Trazabilidad oficial y Valoración Fiscal' },
+    { value: 'prevention_plan', label: 'Plan de Prevención', desc: 'Plan oficial para Ley 1/2025 (Obligatorio)' },
+    { value: 'donation_register', label: 'Registro de Donaciones', desc: 'Trazabilidad oficial y Valoración Fiscal (Modelo 182)' },
     { value: 'delivery_note', label: 'Albarán de Entrega', desc: 'Certificado individual de entrega para la ONG' },
+    { value: 'management_report', label: 'Informe de Gestión', desc: 'Reporte mensual de flujos y jerarquía' },
+    { value: 'internal_protocol', label: 'Protocolo Interno (SOP)', desc: 'Procedimientos operativos según normativa' },
+    { value: 'donation_agreement', label: 'Convenio Marco con ONG', desc: 'Acuerdo legal de colaboración' },
+    { value: 'compliance_cert', label: 'Certificado de Cumplimiento', desc: 'Certificación oficial ante autoridades' },
 ];
 
 interface ComplianceDocumentGeneratorProps {
@@ -231,7 +237,7 @@ export const ComplianceDocumentGenerator = ({
                 switch (docType) {
                     case 'prevention_plan':
                         actualTitle = "Plan de Prevención";
-                        generatePreventionPlan(doc, logoData);
+                        await generatePreventionPlan(doc, logoData);
                         break;
                     case 'management_report':
                         actualTitle = "Informe de Gestión";
@@ -344,84 +350,207 @@ export const ComplianceDocumentGenerator = ({
         }
     };
 
-    const generatePreventionPlan = (doc: jsPDF, logoData?: string) => {
-        addHeader(doc, "PLAN DE PREVENCIÓN Y REDUCCIÓN", "Normativa Vigente de Prevención del Desperdicio Alimentario", logoData);
+    const generatePreventionPlan = async (doc: jsPDF, logoData?: string) => {
+        if (!user?.uid) {
+            toast.error("Usuario no autenticado");
+            return;
+        }
+
+        // Fetch real waste data from last 3 months
+        const threeMonthsAgo = new Date();
+        threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+
+        let wasteRecords: WasteRecord[] = [];
+        try {
+            wasteRecords = await wasteService.getWasteRecords(user.uid, {
+                startDate: threeMonthsAgo
+            });
+        } catch (error) {
+            console.error("Error fetching waste records:", error);
+        }
+
+        // Calculate metrics
+        const totalWasteKg = wasteRecords.reduce((sum, r) => sum + r.weight_kg, 0);
+        const avgWastePerMonth = totalWasteKg / 3;
+
+        // Breakdown by reason
+        const reasonBreakdown = wasteRecords.reduce((acc, r) => {
+            acc[r.reason] = (acc[r.reason] || 0) + r.weight_kg;
+            return acc;
+        }, {} as Record<string, number>);
+
+        // Breakdown by destination (hierarchy compliance)
+        const destinationBreakdown = wasteRecords.reduce((acc, r) => {
+            acc[r.destination] = (acc[r.destination] || 0) + r.weight_kg;
+            return acc;
+        }, {} as Record<string, number>);
+
+        // Top 3 waste reasons
+        const topReasons = Object.entries(reasonBreakdown)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 3);
+
+        // Calculate donation percentage
+        const donationKg = destinationBreakdown['donation'] || 0;
+        const donationPercentage = totalWasteKg > 0 ? (donationKg / totalWasteKg * 100).toFixed(1) : '0';
+
+        addHeader(doc, "PLAN DE PREVENCIÓN Y REDUCCIÓN", "Ley 1/2025 - Prevención del Desperdicio Alimentario", logoData);
 
         // 1. Datos Empresa
         doc.setFontSize(12);
         doc.setFont("helvetica", "bold");
-        doc.text("1. DATOS IDENTIFICATIVOS", 14, 40);
+        doc.text("1. DATOS IDENTIFICATIVOS", 14, 50);
 
         autoTable(doc, {
-            startY: 45,
+            startY: 55,
             theme: 'plain',
             body: [
                 ['Razón Social:', businessName],
                 ['CIF:', cif],
                 ['Dirección:', address],
                 ['Responsable del Plan:', responsible],
-                ['Actividad Principal:', 'Hostelería / Distribución'],
+                ['Actividad Principal:', 'HORECA / Retail Alimentario'],
+                ['Fecha de Elaboración:', new Date().toLocaleDateString()],
+                ['Periodo de Revisión:', '6 meses']
             ],
             styles: { fontSize: 10, cellPadding: 2 }
         });
 
-        // 2. Jerarquía de Prioridades (NEW SECTION)
-        doc.text("2. JERARQUÍA DE PRIORIDADES APLICADA", 14, (doc as any).lastAutoTable.finalY + 15);
+        // 2. DIAGNÓSTICO INICIAL (REAL DATA)
+        doc.setFont("helvetica", "bold");
+        doc.text("2. DIAGNÓSTICO INICIAL (Últimos 3 meses)", 14, (doc as any).lastAutoTable.finalY + 15);
 
         autoTable(doc, {
             startY: (doc as any).lastAutoTable.finalY + 20,
-            head: [['Prioridad', 'Destino', 'Estimación %']],
+            head: [['Indicador', 'Valor Actual', 'Objetivo 2025']],
             body: [
-                ['1. PRIORITARIO', 'Consumo Humano (Donación)', '85%'],
-                ['2. SECUNDARIO', 'Transformación (Zumos, mermeladas)', '10%'],
-                ['3. TERCIARIO', 'Alimentación Animal', '3%'],
-                ['4. ÚLTIMO RECURSO', 'Compostaje / Industrial', '2%'],
+                ['Total Desperdicio Registrado', `${totalWasteKg.toFixed(1)} kg`, `< ${(totalWasteKg * 0.85).toFixed(1)} kg (-15%)`],
+                ['Promedio Mensual', `${avgWastePerMonth.toFixed(1)} kg/mes`, `< ${(avgWastePerMonth * 0.85).toFixed(1)} kg/mes`],
+                ['Tasa de Donación', `${donationPercentage}%`, '> 20%'],
+                ['Productos Registrados', `${wasteRecords.length} entradas`, 'Mantener Trazabilidad'],
             ],
             theme: 'grid',
             headStyles: { fillColor: [41, 128, 185] }
         });
 
-        // 3. Diagnóstico (Renumbered)
-        doc.text("3. DIAGNÓSTICO E INDICADORES", 14, (doc as any).lastAutoTable.finalY + 15);
+        // 3. PUNTOS CRÍTICOS IDENTIFICADOS
+        doc.setFont("helvetica", "bold");
+        doc.text("3. PUNTOS CRÍTICOS DETECTADOS", 14, (doc as any).lastAutoTable.finalY + 15);
 
-        // Mock calculations
-        const totalKg = donations.reduce((sum, d) => sum + (d.kg || 0), 0);
-        const estimatedWaste = totalKg * 0.15; // Mock 15% waste
+        const criticalPoints = topReasons.length > 0
+            ? topReasons.map(([reason, kg]) => [
+                reason.charAt(0).toUpperCase() + reason.slice(1).replace('_', ' '),
+                `${kg.toFixed(1)} kg`,
+                `${(kg / totalWasteKg * 100).toFixed(1)}%`
+            ])
+            : [['Sin datos suficientes', '-', '-']];
 
         autoTable(doc, {
             startY: (doc as any).lastAutoTable.finalY + 20,
-            head: [['Indicador', 'Valor Actual', 'Objetivo']],
-            body: [
-                ['Volumen Mensual Gestionado', '1,250 kg', '-'],
-                ['Porcentaje de Merma Estimado', '12.5%', '< 10%'],
-                ['KG Donados (Recuperados)', `${totalKg.toFixed(1)} kg`, 'Aumentar 10%'],
-                ['KG Residuos Finales', `${estimatedWaste.toFixed(1)} kg`, 'Reducir 15%'],
-            ],
+            head: [['Causa Principal', 'Pérdidas (kg)', '% del Total']],
+            body: criticalPoints,
+            theme: 'striped',
+            headStyles: { fillColor: [231, 76, 60] }
         });
 
-        // 4. Medidas
-        doc.text("4. MEDIDAS DE PREVENCIÓN IMPLEMENTADAS", 14, (doc as any).lastAutoTable.finalY + 15);
-        const measures = [
-            "[X] Control de stocks (FIFO) digitalizado",
-            "[X] Donación de excedentes aptos para consumo (Prioridad 1)",
-            "[X] Transformación de mermas en otros productos (Prioridad 2)",
-            "[ ] Venta a precios reducidos (Happy Hour)",
-            "[X] Formación del personal en Normativa Vigente"
+        // 4. JERARQUÍA DE PRIORIDADES APLICADA
+        doc.setFont("helvetica", "bold");
+        doc.text("4. JERARQUÍA DE PRIORIDADES (Art. 6 Ley 1/2025)", 14, (doc as any).lastAutoTable.finalY + 15);
+
+        const hierarchyData = [
+            ['1. Prevención', 'Predicción IA, FEFO digital', '-'],
+            ['2. Consumo Humano (Donación)', 'ONGs registradas', `${(destinationBreakdown['donation'] || 0).toFixed(1)} kg`],
+            ['3. Venta Flash', 'Marketplace Negentropy', `${(destinationBreakdown['marketplace'] || 0).toFixed(1)} kg`],
+            ['4. Transformación', 'Biogás, Zumos', `${(destinationBreakdown['biogas'] || 0).toFixed(1)} kg`],
+            ['5. Alimentación Animal', 'Gestores autorizados', `${(destinationBreakdown['animal_feed'] || 0).toFixed(1)} kg`],
+            ['6. Compostaje', 'Reciclaje orgánico', `${(destinationBreakdown['compost'] || 0).toFixed(1)} kg`],
+            ['7. Último Recurso', 'Gestor residuos', `${(destinationBreakdown['gestor'] || 0).toFixed(1)} kg`],
         ];
+
+        autoTable(doc, {
+            startY: (doc as any).lastAutoTable.finalY + 20,
+            head: [['Nivel', 'Medida Implementada', 'Volumen Actual']],
+            body: hierarchyData,
+            theme: 'grid',
+            headStyles: { fillColor: [41, 128, 185] },
+            styles: { fontSize: 9 }
+        });
+
+        // 5. MEDIDAS CORRECTORAS ACTIVAS
+        doc.setFont("helvetica", "bold");
+        doc.text("5. MEDIDAS CORRECTORAS IMPLEMENTADAS", 14, (doc as any).lastAutoTable.finalY + 15);
+
+        const measures = [
+            "[✓] Sistema de predicción IA (Negentropy AI) para detección temprana de caducidades",
+            "[✓] Registro digital de mermas con trazabilidad completa (Causa + Destino)",
+            "[✓] Programa de donaciones activo con convenios firmados",
+            "[✓] Cumplimiento jerarquía de prioridades (Art. 6 Ley 1/2025)",
+            "[✓] Formación del personal en prevención de desperdicio",
+            "[ ] Descuentos dinámicos para productos próximos a caducar (En desarrollo)"
+        ];
+
         let y = (doc as any).lastAutoTable.finalY + 25;
         doc.setFont("helvetica", "normal");
         doc.setFontSize(10);
         measures.forEach(m => {
+            if (y > 260) { // Page overflow check
+                doc.addPage();
+                addHeader(doc, "PLAN DE PREVENCIÓN Y REDUCCIÓN (Cont.)", "Ley 1/2025", logoData);
+                y = 50;
+            }
             doc.text(m, 14, y);
             y += 7;
         });
 
-        // Signatures
-        doc.text("Firma del Responsable:", 14, y + 20);
-        doc.line(14, y + 35, 80, y + 35);
+        // 6. OBJETIVOS MEDIBLES
+        doc.setFont("helvetica", "bold");
+        doc.text("6. OBJETIVOS MEDIBLES (2025-2026)", 14, y + 10);
+
+        autoTable(doc, {
+            startY: y + 15,
+            head: [['Objetivo', 'Meta', 'Plazo']],
+            body: [
+                ['Reducir desperdicio total', '-15% respecto a baseline actual', '6 meses'],
+                ['Incrementar tasa de donación', `De ${donationPercentage}% a >20%`, '6 meses'],
+                ['Reducir mermas por caducidad', '-25% mediante IA predictiva', '12 meses'],
+                ['Mantener trazabilidad 100%', 'Registro digital completo', 'Continuo'],
+            ],
+            theme: 'striped',
+            headStyles: { fillColor: [39, 174, 96] }
+        });
+
+        // 7. RESPONSABLES Y REVISIÓN
+        y = (doc as any).lastAutoTable.finalY + 15;
+        doc.setFont("helvetica", "bold");
+        doc.text("7. RESPONSABLES Y CALENDARIO DE REVISIÓN", 14, y);
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(10);
+        y += 10;
+        doc.text(`Responsable del Plan: ${responsible} (${cargo})`, 14, y);
+        y += 7;
+        doc.text(`Herramienta de Seguimiento: Negentropy AI - Dashboard Legal`, 14, y);
+        y += 7;
+        const nextReview = new Date();
+        nextReview.setMonth(nextReview.getMonth() + 6);
+        doc.text(`Próxima Revisión Obligatoria: ${nextReview.toLocaleDateString()}`, 14, y);
+
+        // Signature
+        y += 25;
+        if (y > 260) {
+            doc.addPage();
+            y = 50;
+        }
+        doc.text("Firma del Responsable:", 14, y);
+        doc.line(14, y + 15, 80, y + 15);
+        doc.setFontSize(8);
+        doc.setTextColor(100);
+        doc.text(`Documento generado automáticamente por Negentropy AI el ${new Date().toLocaleDateString()}`, 14, y + 25);
+        doc.setTextColor(0);
 
         addFooter(doc, logoData);
     };
+
 
     const generateDonationRegister = (doc: jsPDF, logoData?: string) => {
         addHeader(doc, "REGISTRO DE DONACIONES", "Normativa Vigente - Trazabilidad y Valoración", logoData);
@@ -835,13 +964,11 @@ export const ComplianceDocumentGenerator = ({
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {DOC_TYPES
-                                        .filter(t => t.value === 'donation_register' || (t.value === 'delivery_note' && singleDonation))
-                                        .map(Type => (
-                                            <SelectItem key={Type.value} value={Type.value}>
-                                                {Type.label}
-                                            </SelectItem>
-                                        ))}
+                                    {DOC_TYPES.map(Type => (
+                                        <SelectItem key={Type.value} value={Type.value}>
+                                            {Type.label}
+                                        </SelectItem>
+                                    ))}
                                 </SelectContent>
                             </Select>
                             <p className="text-xs text-gray-500">

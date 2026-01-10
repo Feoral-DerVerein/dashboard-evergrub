@@ -11,10 +11,10 @@ import KPI from "@/pages/KPI";
 import Dashboard from "@/components/Dashboard";
 import Ads from "@/pages/Ads";
 import CreateAd from "@/pages/CreateAd";
-import DonationsPage from "@/pages/DonationsPage";
+// import DonationsPage from "@/pages/DonationsPage";
 import Users from "@/pages/Users";
 import PaymentPortal from "@/pages/PaymentPortal";
-import Pricing from "@/pages/Pricing";
+
 import Index from "@/pages/Index";
 
 import Login from "@/pages/Login";
@@ -45,6 +45,10 @@ import LegalCompliance from "@/pages/LegalCompliance";
 import NegentropyAI from "@/pages/NegentropyAI";
 import ComplianceHub from "@/pages/ComplianceHub";
 import OnboardingWizard from "@/pages/OnboardingWizard";
+import { Billing } from "@/pages/Billing";
+
+// import LinkAuth from "@/pages/LinkAuth";
+import Support from "@/pages/Support";
 
 const MainRoutes = () => {
   const { user } = useAuth();
@@ -56,8 +60,7 @@ const MainRoutes = () => {
       <Route path="/apple" element={<AuthRoute><Apple /></AuthRoute>} />
 
 
-      {/* Pricing route */}
-      <Route path="/pricing" element={<ProtectedRoute><Pricing /></ProtectedRoute>} />
+
 
       {/* Onboarding route - full screen without sidebar */}
       <Route path="/onboarding" element={<ProtectedRoute><OnboardingWizard /></ProtectedRoute>} />
@@ -65,6 +68,7 @@ const MainRoutes = () => {
       {/* Protected routes - only accessible when logged in */}
       <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/billing" element={<Billing />} />
         <Route path="/docs" element={<Documentation />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/sales" element={<Sales />} />
@@ -97,6 +101,7 @@ const MainRoutes = () => {
         <Route path="/inventory-enterprise" element={<InventoryEnterprise />} />
         <Route path="/forecasting" element={<ForecastingEnterprise />} />
         <Route path="/legal" element={<ComplianceHub />} />
+        <Route path="/support" element={<Support />} />
         {/* Redirect /negentropy to main dashboard - AI is now integrated there */}
         <Route path="/negentropy" element={<NegentropyAI />} />
 

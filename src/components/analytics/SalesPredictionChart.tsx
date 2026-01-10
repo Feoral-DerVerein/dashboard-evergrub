@@ -65,9 +65,9 @@ const SalesPredictionChart = () => {
     if (!cx || !cy) return null;
     return (
       <g>
-        <circle cx={cx} cy={cy} r={6} fill="hsl(var(--background))" stroke={stroke} strokeWidth={2} />
-        <circle cx={cx} cy={cy} r={4} fill={stroke} className="animate-pulse" />
-        <circle cx={cx} cy={cy} r={12} fill={stroke} opacity={0.2} filter="url(#glow)" />
+        <circle cx={cx} cy={cy} r={6} fill="#ffffff" stroke="#22c55e" strokeWidth={2} />
+        <circle cx={cx} cy={cy} r={4} fill="#22c55e" className="animate-pulse" />
+        <circle cx={cx} cy={cy} r={12} fill="#22c55e" opacity={0.2} filter="url(#glow)" />
       </g>
     );
   };
@@ -122,13 +122,9 @@ const SalesPredictionChart = () => {
             <ResponsiveContainer width="100%" height={400}>
               <LineChart data={chartData} margin={{ top: 20, right: 30, left: 0, bottom: 10 }}>
                 <defs>
-                  <linearGradient id="lineGradient" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor="#06b6d4" /> {/* Cyan */}
-                    <stop offset="100%" stopColor="#8b5cf6" /> {/* Violet */}
-                  </linearGradient>
                   <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#8b5cf6" stopOpacity={0.2} />
-                    <stop offset="100%" stopColor="#06b6d4" stopOpacity={0} />
+                    <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.2} />
+                    <stop offset="100%" stopColor="#3b82f6" stopOpacity={0} />
                   </linearGradient>
                   <filter id="glow" height="300%" width="300%" x="-75%" y="-75%">
                     <feGaussianBlur stdDeviation="4" result="coloredBlur" />
@@ -154,13 +150,14 @@ const SalesPredictionChart = () => {
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: 'rgba(17, 24, 39, 0.8)',
-                    backdropFilter: 'blur(8px)',
-                    border: '1px solid rgba(139, 92, 246, 0.3)',
+                    backgroundColor: '#ffffff',
+                    border: '1px solid #e2e8f0',
                     borderRadius: '12px',
-                    boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.3)',
+                    padding: '12px',
+                    boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
                   }}
-                  itemStyle={{ padding: '4px 0' }}
+                  itemStyle={{ color: '#000000', padding: '4px 0' }}
+                  labelStyle={{ color: '#000000', fontWeight: 'bold' }}
                   formatter={(value: number, name: string) => [
                     `€${value.toFixed(2)}`,
                     name === 'Actual Sales' ? 'Ventas Reales' : 'Predicción AI'
@@ -170,7 +167,7 @@ const SalesPredictionChart = () => {
                 <Line
                   type="monotone"
                   dataKey="actual"
-                  stroke="url(#lineGradient)"
+                  stroke="#3b82f6"
                   strokeWidth={4}
                   name="Actual Sales"
                   dot={<CustomDot />}
@@ -181,12 +178,12 @@ const SalesPredictionChart = () => {
                 <Line
                   type="monotone"
                   dataKey="predicted"
-                  stroke="#ec4899" // Pink for prediction
+                  stroke="#475569" // Muted gray/blue for prediction
                   strokeWidth={2}
                   strokeDasharray="4 4"
                   name="Prediction"
-                  dot={{ r: 3, fill: '#ec4899', strokeWidth: 0 }}
-                  activeDot={{ r: 6, fill: '#ec4899', filter: 'url(#glow)' }}
+                  dot={{ r: 3, fill: '#22c55e', strokeWidth: 0 }}
+                  activeDot={{ r: 6, fill: '#22c55e', filter: 'url(#glow)' }}
                   opacity={0.8}
                 />
               </LineChart>

@@ -202,8 +202,7 @@ const Login = () => {
 
     <div className="w-full max-w-md bg-white/10 backdrop-blur-xl rounded-3xl p-8 shadow-2xl border border-white/20 relative z-10">
       <div className="flex flex-col items-center mb-8 space-y-3">
-        <img src="/gnu-logo.png" alt="GNU" className="h-20 w-auto object-contain" />
-        <span className="text-2xl font-bold tracking-tight text-white">GNU</span>
+        <img src="/negentropy-logo.png" alt="Negentropy AI" className="h-24 w-auto object-contain brightness-0 invert" />
       </div>
 
       {/* Login Title */}

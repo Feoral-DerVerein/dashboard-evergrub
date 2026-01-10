@@ -1,4 +1,27 @@
 {
+    "chat": {
+        "welcome_screen": {
+            "title": "Wie kann ich Ihnen heute helfen?",
+            "predictions": {
+                "title": "Vorhersagen",
+                "q1": "Gib mir eine Verkaufsprognose für die nächsten 7 Tage",
+                "q2": "Wie viel Geld werde ich nächste Woche verdienen?",
+                "q3": "Was wird nächste Woche mein meistverkauftes Produkt sein?"
+            },
+            "inventory": {
+                "title": "Inventar",
+                "q1": "Welche Produkte laufen bald ab?",
+                "q2": "Welche sind meine teuersten Produkte?",
+                "q3": "Wie hoch ist mein aktueller Lagerumschlag?"
+            },
+            "analysis": {
+                "title": "Analyse",
+                "q1": "Analysiere meine Leistung im letzten Monat",
+                "q2": "An welchem Wochentag verkaufe ich am meisten?",
+                "q3": "Vergleiche Umsätze diesen Monat vs. letzten Monat"
+            }
+        }
+    },
     "common": {
         "dashboard": "Dashboard",
         "forecasting": "Prognose",
@@ -593,12 +616,6 @@
                 "simulated_desc": "Die Synchronisierungsfunktion wird bald zu Cloud Functions migriert.",
                 "error_run": "Fehler bei der Ausführung"
             }
-        }
-    },
-    "cards": {
-        "ai_summary": {
-            "title": "KI-Zusammenfassung",
-            "recommendations": "Empfehlungen"
         }
     }
 }

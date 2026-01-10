@@ -1,12 +1,15 @@
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs, orderBy, limit } from 'firebase/firestore';
 import { nixtlaService } from './nixtlaService';
+import { forecastCacheService } from './forecastCacheService';
 
 export interface SalesPrediction {
   date: string;
+  fullDate?: string; // Unique ID for chart keys
   actual?: number;
-  predicted: number;
+  predicted?: number;
   confidence: number;
+  isToday?: boolean;
 }
 
 export interface ClimateData {
@@ -64,6 +67,16 @@ export const predictiveAnalyticsService = {
       // 2. Aggregate sales by date bucket
       const resultMap = new Map<string, number>();
 
+      const spainTZ = 'Europe/Madrid';
+      const formatDateInTZ = (d: Date, tz: string) => {
+        return new Intl.DateTimeFormat('en-CA', {
+          timeZone: tz,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }).format(d);
+      };
+
       sales.forEach(sale => {
         // Filter by product if needed
         if (productId) {
@@ -71,25 +84,25 @@ export const predictiveAnalyticsService = {
           if (!hasProduct) return;
         }
 
-        const date = new Date(sale.sale_date || sale.created_at); // UTC
+        const spainTZ = 'Europe/Madrid';
+        const date = new Date(sale.sale_date || sale.created_at);
         let key = '';
 
         if (timeRange === 'hour') {
-          // Round to hour
-          date.setMinutes(0, 0, 0);
-          key = date.toISOString();
+          const dParts = new Intl.DateTimeFormat('en-CA', { timeZone: spainTZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false }).formatToParts(date);
+          const p = (type: string) => dParts.find(part => part.type === type)?.value;
+          key = `${p('year')}-${p('month')}-${p('day')}T${p('hour')}:00:00`;
         } else if (timeRange === 'day') {
-          // Round to YYYY-MM-DD
-          key = date.toISOString().split('T')[0];
+          key = formatDateInTZ(date, spainTZ);
         } else if (timeRange === 'week') {
-          // Start of week
-          const day = date.getDay();
-          const diff = date.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is sunday
-          const monday = new Date(date.setDate(diff));
-          key = monday.toISOString().split('T')[0];
+          const dSpain = new Date(formatDateInTZ(date, spainTZ));
+          const day = dSpain.getDay();
+          const diff = dSpain.getDate() - day + (day === 0 ? -6 : 1);
+          dSpain.setDate(diff);
+          key = formatDateInTZ(dSpain, spainTZ);
         } else {
-          // Month
-          key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-01`;
+          const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: spainTZ, year: 'numeric', month: '2-digit' });
+          key = `${formatter.format(date)}-01`;
         }
 
         const current = resultMap.get(key) || 0;
@@ -103,68 +116,95 @@ export const predictiveAnalyticsService = {
         console.log('   API Key configured:', nixtlaService.isConfigured());
 
         if (nixtlaService.isConfigured()) {
-          const history = Array.from(resultMap.entries())
-            .sort((a, b) => new Date(a[0]).getTime() - new Date(b[0]).getTime())
-            .map(([date, value]) => ({ date, value }));
+          // 3.1 Ensure continuous historical series
+          // EXCLUDE today from Nixtla to stabilize predictions
+          const spainTZ = 'Europe/Madrid';
+          const nowSpain = new Date(new Date().toLocaleString('en-US', { timeZone: spainTZ }));
 
-          console.log(`📊 Historical data points: ${history.length}`);
-          console.log('   Sample data:', history.slice(0, 3));
+          const sortedResult = Array.from(resultMap.entries())
+            .sort((a, b) => new Date(a[0]).getTime() - new Date(b[0]).getTime());
 
-          // Determine horizon
-          const horizon = 7; // Default for 'day'
-          // Map 'timeRange' to Nixtla freq
-          const freq = timeRange === 'hour' ? 'H' : timeRange === 'week' ? 'W' : 'D';
+          const history: { date: string, value: number }[] = [];
+          if (sortedResult.length > 0) {
+            const startDate = new Date(sortedResult[0][0]);
+            // Yesterday in Spain
+            const yesterday = new Date(nowSpain);
+            yesterday.setDate(yesterday.getDate() - 1);
 
-          console.log(`🚀 Calling Nixtla API with horizon=${horizon}, freq=${freq}...`);
-
-          // Attempt Forecast via Nixtla
-          const nixtlaForecast = await nixtlaService.forecast(history, horizon, freq);
-
-          console.log(`✅ Nixtla returned ${nixtlaForecast.length} predictions`);
-          if (nixtlaForecast.length > 0) {
-            console.log('   Sample forecast:', nixtlaForecast.slice(0, 3));
-          }
-
-          if (nixtlaForecast.length > 0) {
-            // Append historical data
-            const finalData: SalesPrediction[] = [];
-
-            // Historical (Past)
-            const intervals = timeRange === 'hour' ? 24 : timeRange === 'day' ? 30 : timeRange === 'week' ? 12 : 12;
-            for (let i = intervals; i >= 0; i--) {
-              const d = new Date();
-              let key = '';
-              if (timeRange === 'hour') { d.setHours(d.getHours() - i); d.setMinutes(0, 0, 0); key = d.toISOString(); }
-              else if (timeRange === 'day') { d.setDate(d.getDate() - i); key = d.toISOString().split('T')[0]; }
-              else if (timeRange === 'week') { d.setDate(d.getDate() - i * 7); const day = d.getDay(); const diff = d.getDate() - day + (day === 0 ? -6 : 1); d.setDate(diff); key = d.toISOString().split('T')[0]; }
-              else { d.setMonth(d.getMonth() - i); key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; }
-
-              const val = resultMap.get(key);
-              finalData.push({
-                date: d.toISOString(),
-                actual: val !== undefined ? val : 0,
-                predicted: val !== undefined ? val : 0, // In past, predicted ~= actual for chart continuity
-                confidence: 1
+            for (let d = new Date(startDate); d <= yesterday; d.setDate(d.getDate() + 1)) {
+              const key = formatDateInTZ(d, spainTZ);
+              history.push({
+                date: key,
+                value: resultMap.get(key) || 0
               });
             }
+          }
 
+          console.log(`📊 Sent to Nixtla: ${history.length} days (excluding today)`);
+          console.log('   Last 3 history items sent:', history.slice(-3));
 
-            // Future (Nixtla)
-            nixtlaForecast.forEach(f => {
-              finalData.push({
-                date: f.timestamp,
-                predicted: f.value,
-                actual: undefined,
-                confidence: 0.95 // High confidence from TimeGPT
-              });
-            });
+          const nixtlaForecast = await forecastCacheService.getForecast(userId, history, 7, 'D');
 
-            console.log('✅ Using REAL Nixtla predictions');
-            return finalData;
-          } else {
+          console.log(`🔮 Nixtla returned ${nixtlaForecast.length} forecast items`);
+          if (nixtlaForecast.length > 0) {
+            console.log('   First 3 forecast items:', nixtlaForecast.slice(0, 3));
+          }
+
+          if (nixtlaForecast.length === 0) {
             console.error('⚠️ Nixtla returned 0 predictions');
             throw new Error('Nixtla returned no predictions. Please check your data or try again.');
           }
+
+          // 4. Construct Final Series
+          const finalData: SalesPrediction[] = [];
+
+          // History (7 days + Today)
+          for (let i = 7; i >= 0; i--) {
+            const d = new Date(nowSpain);
+            d.setDate(d.getDate() - i);
+            const key = formatDateInTZ(d, spainTZ);
+            const val = resultMap.get(key) || 0; // FILL GAPS WITH 0 FOR CONTINUITY
+
+            finalData.push({
+              date: d.toISOString(),
+              fullDate: key,
+              actual: val,
+              // JUNCTION POINT: Today (i===0) gets both actual and predicted to connect lines
+              predicted: i === 0 ? val : undefined,
+              confidence: 1,
+              isToday: i === 0
+            });
+          }
+
+          // Future (7 days from Nixtla)
+          console.log(`Adding ${nixtlaForecast.length} Nixtla predictions to finalData...`);
+          let addedCount = 0;
+          nixtlaForecast.forEach((f, idx) => {
+            // FIX: Nixtla Cloud Function returns timestamps with incorrect year (2016 instead of 2026)
+            // We need to correct the year offset
+            const fDateRaw = new Date(f.timestamp);
+            // Calculate the correct year based on the year difference
+            const yearOffset = nowSpain.getFullYear() - fDateRaw.getFullYear();
+            const fDate = new Date(fDateRaw);
+            fDate.setFullYear(fDate.getFullYear() + yearOffset);
+
+            console.log(`   Nixtla [${idx}]: raw=${f.timestamp}, corrected=${fDate.toISOString()}, value=${f.value}, fDate>${nowSpain}=${fDate > nowSpain}`);
+            // Ensure we don't duplicate today
+            if (fDate > nowSpain) {
+              finalData.push({
+                date: fDate.toISOString(),
+                fullDate: formatDateInTZ(fDate, spainTZ),
+                predicted: Math.round(f.value * 100) / 100,
+                actual: undefined,
+                confidence: 0.95
+              });
+              addedCount++;
+            }
+          });
+
+          console.log(`✅ Added ${addedCount} future predictions to finalData (total: ${finalData.length} items)`);
+          console.log('   Final data sample:', finalData.slice(-3));
+          return finalData;
         } else {
           console.error('⚠️ Nixtla not configured');
           throw new Error('Nixtla forecasting service is not configured');
@@ -387,7 +427,7 @@ export const predictiveAnalyticsService = {
               .sort((a, b) => new Date(a[0]).getTime() - new Date(b[0]).getTime())
               .map(([date, value]) => ({ date, value }));
 
-            const forecasts = await nixtlaService.forecast(history, 7, 'D');
+            const forecasts = await forecastCacheService.getForecast(userId, history, 7, 'D');
             if (forecasts.length > 0) {
               avgDailyDemand = forecasts.reduce((sum, f) => sum + f.value, 0) / forecasts.length;
             }

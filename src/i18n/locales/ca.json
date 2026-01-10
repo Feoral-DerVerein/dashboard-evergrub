@@ -1,4 +1,27 @@
 {
+    "chat": {
+        "welcome_screen": {
+            "title": "En què et puc ajudar avui?",
+            "predictions": {
+                "title": "Prediccions",
+                "q1": "Dona'm una predicció de vendes per als propers 7 dies",
+                "q2": "Quants diners guanyaré la setmana vinent?",
+                "q3": "Quin serà el meu producte més venut la setmana vinent?"
+            },
+            "inventory": {
+                "title": "Inventari",
+                "q1": "Quins productes estan a punt de caducar?",
+                "q2": "Quins són els meus productes més cars?",
+                "q3": "Quina és la rotació del meu inventari actual?"
+            },
+            "analysis": {
+                "title": "Anàlisi",
+                "q1": "Analitza el meu rendiment del darrer mes",
+                "q2": "Quin dia de la setmana venc més?",
+                "q3": "Compara vendes d'aquest mes vs el mes passat"
+            }
+        }
+    },
     "common": {
         "dashboard": "Tauler de Control",
         "forecasting": "Previsió",
@@ -677,12 +700,6 @@
                 "simulated_desc": "La funció de sincronització es migrarà a Cloud Functions aviat.",
                 "error_run": "Error en executar"
             }
-        }
-    },
-    "cards": {
-        "ai_summary": {
-            "title": "Resum IA",
-            "recommendations": "Recomanacions"
         }
     }
 }

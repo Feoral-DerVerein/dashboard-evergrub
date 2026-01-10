@@ -49,6 +49,8 @@ interface DonationDialogProps {
 export function DonationDialog({ open, onOpenChange, product, onSuccess }: DonationDialogProps) {
     const [quantity, setQuantity] = useState<number>(1);
     const [observations, setObservations] = useState("");
+    const [pickupAddress, setPickupAddress] = useState("");
+    const [pickupDate, setPickupDate] = useState("");
     const [selectedNgo, setSelectedNgo] = useState("");
     const [ngoList, setNgoList] = useState<Array<{ id: string, name: string, email: string }>>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -87,7 +89,7 @@ export function DonationDialog({ open, onOpenChange, product, onSuccess }: Donat
                 product_id: product?.id && product.id !== 'demo-001' ? product.id : null,
                 quantity: quantity,
                 ngo: selectedNgo || 'Pendiente de asignar',
-                pickup_time: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+                pickup_time: pickupDate ? new Date(pickupDate).toISOString() : new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
                 observations: `${productName} - ${observations || 'Sin observaciones'}`,
                 value_eur: productPrice * quantity,
                 kg: quantity * 0.5,
@@ -150,6 +152,7 @@ export function DonationDialog({ open, onOpenChange, product, onSuccess }: Donat
                             contactPhone = profile.phone || '';
                         }
 
+                        // Send email with dynamic pickup details
                         await emailService.sendDonationEmail({
                             donationId: donation.id,
                             ngoName: ngo.name,
@@ -160,14 +163,14 @@ export function DonationDialog({ open, onOpenChange, product, onSuccess }: Donat
                                 expiryDate: product.expirationDate || new Date().toISOString()
                             }],
                             totalValue: parseFloat(estimatedValue),
-                            pickupAddress: businessAddress,
+                            pickupAddress: pickupAddress || businessAddress || 'Dirección del comercio',
                             contactPerson: businessName,
                             contactPhone: contactPhone,
-                            notes: observations
+                            notes: `Fecha de Recogida Preferente: ${pickupDate ? new Date(pickupDate).toLocaleDateString() : 'A coordinar'}\n\n${observations}`
                         });
 
-                        toast.success("PDF generado y descargado", {
-                            description: "El certificado de donación se ha generado correctamente."
+                        toast.success("PDF generado y enviado a la ONG", {
+                            description: `Se ha notificado a ${ngo.email}`
                         });
                     }
                 } catch (error) {
@@ -175,6 +178,7 @@ export function DonationDialog({ open, onOpenChange, product, onSuccess }: Donat
                     toast.error('Error al generar el PDF de donación');
                 }
             }
+
 
             toast.success("¡Propuesta de donación creada y stock actualizado!", {
                 description: "La donación se ha registrado y descontado del inventario.",
@@ -266,6 +270,28 @@ export function DonationDialog({ open, onOpenChange, product, onSuccess }: Donat
                                 ))}
                             </SelectContent>
                         </Select>
+                    </div>
+
+                    {/* Pickup Details */}
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="pickupAddress">Lugar de Recogida</Label>
+                            <Input
+                                id="pickupAddress"
+                                value={pickupAddress}
+                                onChange={(e) => setPickupAddress(e.target.value)}
+                                placeholder="Dirección del local..."
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="pickupDate">Fecha de Recogida</Label>
+                            <Input
+                                id="pickupDate"
+                                type="date"
+                                value={pickupDate}
+                                onChange={(e) => setPickupDate(e.target.value)}
+                            />
+                        </div>
                     </div>
 
                     {/* Observations */}

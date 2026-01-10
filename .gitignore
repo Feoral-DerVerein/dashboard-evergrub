@@ -30,3 +30,4 @@ dist-ssr
 # Test scripts
 test-*.ts
 scratch/
+.env.local

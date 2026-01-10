@@ -14,6 +14,27 @@
         "notifications": {
             "badge": "{{count}}",
             "message": "You have {{count}} pending notifications: {{expiring}} products expiring soon and {{lowStock}} with low stock."
+        },
+        "welcome_screen": {
+            "title": "How can I help you today?",
+            "predictions": {
+                "title": "Predictions",
+                "q1": "Give me a sales prediction for the next 7 days",
+                "q2": "How much money will I make next week?",
+                "q3": "What will be my best-selling product next week?"
+            },
+            "inventory": {
+                "title": "Inventory",
+                "q1": "Which products are expiring soon?",
+                "q2": "Which are my most expensive items?",
+                "q3": "What is my current inventory turnover?"
+            },
+            "analysis": {
+                "title": "Analysis",
+                "q1": "Analyze my performance for the last month",
+                "q2": "Which day of the week do I sell the most?",
+                "q3": "Compare sales this month vs last month"
+            }
         }
     },
     "dashboard": {

@@ -37,7 +37,7 @@ deactivate () {
 # unset irrelevant variables
 deactivate nondestructive
 
-VIRTUAL_ENV="/Users/felipeortegaalcantar/.gemini/antigravity/scratch/functions/venv"
+VIRTUAL_ENV="/Users/felipeortegaalcantar/.gemini/antigravity/scratch/python-forecasting-worker/venv"
 export VIRTUAL_ENV
 
 _OLD_VIRTUAL_PATH="$PATH"

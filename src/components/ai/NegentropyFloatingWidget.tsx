@@ -39,7 +39,7 @@ export function NegentropyFloatingWidget() {
                 side="top"
                 align="end"
                 sideOffset={20}
-                className="w-[380px] sm:w-[450px] h-[600px] p-0 border border-gray-100 shadow-2xl bg-white/95 backdrop-blur-md rounded-2xl overflow-hidden"
+                className="w-[380px] sm:w-[450px] h-[600px] p-0 border-none shadow-none bg-white/95 backdrop-blur-md rounded-2xl overflow-hidden"
             >
                 <NegentropyChatPanel className="h-full" />
             </PopoverContent>

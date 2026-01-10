@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { useTranslation } from 'react-i18next';
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,12 +22,12 @@ import { useNegentropyChat } from '@/context/NegentropyChatContext'
 import { storageService } from '@/services/storageService'
 import { useAuth } from '@/context/AuthContext'
 
-// Interface definitions moved to context or kept if needed locally
 interface NegentropyChatPanelProps {
     className?: string
 }
 
 export function NegentropyChatPanel({ className }: NegentropyChatPanelProps) {
+    const { t } = useTranslation();
     const { messages, loading, sendMessage, isListening, setIsListening } = useNegentropyChat();
     const { user } = useAuth();
     const [input, setInput] = useState('')
@@ -121,16 +122,108 @@ export function NegentropyChatPanel({ className }: NegentropyChatPanelProps) {
 
     return (
         <Card className={`flex flex-col border-none shadow-none bg-transparent relative ${className || 'h-[calc(100vh-100px)]'}`}>
-            {/* Animated Dynamic Logo - Only show when chat hasn't started */}
+            {/* Welcome Screen - ChatGPT Style */}
             {!isChatStarted && (
-                <div
-                    className="absolute z-20 top-1/2 left-1/2 -translate-x-1/2 -translate-y-[180%] transition-all duration-700 ease-in-out"
-                >
-                    <img
-                        src="/negentropy-chat-logo.png"
-                        alt="Negentropy AI"
-                        className="h-16 opacity-100 drop-shadow-sm object-contain"
-                    />
+                <div className="flex-1 flex flex-col items-center justify-center p-8 z-10 animate-in fade-in duration-700 slide-in-from-bottom-10">
+
+                    <div className="mb-12 flex flex-col items-center gap-4">
+                        <div className="h-20 w-20 bg-white rounded-full flex items-center justify-center mb-4">
+                            <img
+                                src="/negentropy-chat-logo.png"
+                                alt="Negentropy AI"
+                                className="h-12 w-12 object-contain"
+                            />
+                        </div>
+                        <h2 className="text-2xl font-semibold text-gray-800">{t('chat.welcome_screen.title')}</h2>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl w-full">
+                        {/* Column 1: Predicciones */}
+                        <div className="flex flex-col items-center gap-4">
+                            <div className="flex flex-col items-center gap-2 mb-2">
+                                <Sparkles className="h-6 w-6 text-purple-500" />
+                                <h3 className="font-medium text-gray-900">{t('chat.welcome_screen.predictions.title')}</h3>
+                            </div>
+                            <div className="flex flex-col gap-3 w-full">
+                                <button
+                                    onClick={() => setInput(t('chat.welcome_screen.predictions.q1'))}
+                                    className="bg-gray-50 hover:bg-gray-100 p-3 rounded-xl text-sm text-gray-600 text-center transition-colors border border-gray-100"
+                                >
+                                    "{t('chat.welcome_screen.predictions.q1')}"
+                                </button>
+                                <button
+                                    onClick={() => setInput(t('chat.welcome_screen.predictions.q2'))}
+                                    className="bg-gray-50 hover:bg-gray-100 p-3 rounded-xl text-sm text-gray-600 text-center transition-colors border border-gray-100"
+                                >
+                                    "{t('chat.welcome_screen.predictions.q2')}"
+                                </button>
+                                <button
+                                    onClick={() => setInput(t('chat.welcome_screen.predictions.q3'))}
+                                    className="bg-gray-50 hover:bg-gray-100 p-3 rounded-xl text-sm text-gray-600 text-center transition-colors border border-gray-100"
+                                >
+                                    "{t('chat.welcome_screen.predictions.q3')}"
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Column 2: Inventario */}
+                        <div className="flex flex-col items-center gap-4">
+                            <div className="flex flex-col items-center gap-2 mb-2">
+                                <div className="h-6 w-6 flex items-center justify-center">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-blue-500"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                                </div>
+                                <h3 className="font-medium text-gray-900">{t('chat.welcome_screen.inventory.title')}</h3>
+                            </div>
+                            <div className="flex flex-col gap-3 w-full">
+                                <button
+                                    onClick={() => setInput(t('chat.welcome_screen.inventory.q1'))}
+                                    className="bg-gray-50 hover:bg-gray-100 p-3 rounded-xl text-sm text-gray-600 text-center transition-colors border border-gray-100"
+                                >
+                                    "{t('chat.welcome_screen.inventory.q1')}"
+                                </button>
+                                <button
+                                    onClick={() => setInput(t('chat.welcome_screen.inventory.q2'))}
+                                    className="bg-gray-50 hover:bg-gray-100 p-3 rounded-xl text-sm text-gray-600 text-center transition-colors border border-gray-100"
+                                >
+                                    "{t('chat.welcome_screen.inventory.q2')}"
+                                </button>
+                                <button
+                                    onClick={() => setInput(t('chat.welcome_screen.inventory.q3'))}
+                                    className="bg-gray-50 hover:bg-gray-100 p-3 rounded-xl text-sm text-gray-600 text-center transition-colors border border-gray-100"
+                                >
+                                    "{t('chat.welcome_screen.inventory.q3')}"
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Column 3: Análisis */}
+                        <div className="flex flex-col items-center gap-4">
+                            <div className="flex flex-col items-center gap-2 mb-2">
+                                <TrendingUp className="h-6 w-6 text-green-500" />
+                                <h3 className="font-medium text-gray-900">{t('chat.welcome_screen.analysis.title')}</h3>
+                            </div>
+                            <div className="flex flex-col gap-3 w-full">
+                                <button
+                                    onClick={() => setInput(t('chat.welcome_screen.analysis.q1'))}
+                                    className="bg-gray-50 hover:bg-gray-100 p-3 rounded-xl text-sm text-gray-600 text-center transition-colors border border-gray-100"
+                                >
+                                    "{t('chat.welcome_screen.analysis.q1')}"
+                                </button>
+                                <button
+                                    onClick={() => setInput(t('chat.welcome_screen.analysis.q2'))}
+                                    className="bg-gray-50 hover:bg-gray-100 p-3 rounded-xl text-sm text-gray-600 text-center transition-colors border border-gray-100"
+                                >
+                                    "{t('chat.welcome_screen.analysis.q2')}"
+                                </button>
+                                <button
+                                    onClick={() => setInput(t('chat.welcome_screen.analysis.q3'))}
+                                    className="bg-gray-50 hover:bg-gray-100 p-3 rounded-xl text-sm text-gray-600 text-center transition-colors border border-gray-100"
+                                >
+                                    "{t('chat.welcome_screen.analysis.q3')}"
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             )}
 
