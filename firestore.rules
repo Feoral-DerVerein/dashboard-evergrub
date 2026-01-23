@@ -1,8 +1,168 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+    
+    function isTenantOwner(tenantId) {
+      return request.auth.uid == tenantId;
+    }
+    
+    // Products: Only accessible by owner tenant
+    match /products/{productId} {
+      allow read: if isAuthenticated() && 
+                     (resource.data.tenant_id == request.auth.uid || 
+                      resource.data.user_id == request.auth.uid);
+      allow create: if isAuthenticated() && 
+                       (request.resource.data.tenant_id == request.auth.uid || 
+                        request.resource.data.user_id == request.auth.uid);
+      allow update, delete: if isAuthenticated() && 
+                               (resource.data.tenant_id == request.auth.uid || 
+                                resource.data.user_id == request.auth.uid);
+    }
+    
+    // Sales: Only accessible by owner tenant
+    match /sales/{saleId} {
+      allow read: if isAuthenticated() && 
+                     (resource.data.tenant_id == request.auth.uid || 
+                      resource.data.user_id == request.auth.uid);
+      allow create: if isAuthenticated() && 
+                       (request.resource.data.tenant_id == request.auth.uid || 
+                        request.resource.data.user_id == request.auth.uid);
+      allow update, delete: if isAuthenticated() && 
+                               (resource.data.tenant_id == request.auth.uid || 
+                                resource.data.user_id == request.auth.uid);
+    }
+    
+    // Donations: Only accessible by owner tenant
+    match /donations/{donationId} {
+      allow read: if isAuthenticated() && 
+                     (resource.data.tenant_id == request.auth.uid || 
+                      resource.data.user_id == request.auth.uid);
+      allow create: if isAuthenticated() && 
+                       (request.resource.data.tenant_id == request.auth.uid || 
+                        request.resource.data.user_id == request.auth.uid);
+      allow update, delete: if isAuthenticated() && 
+                               (resource.data.tenant_id == request.auth.uid || 
+                                resource.data.user_id == request.auth.uid);
+    }
+    
+    // Forecasts: System-generated, read-only for users
+    // Written by Cloud Function nightlyForecastSync
+    // Users can only read their own tenant's forecasts
+    match /forecasts/{forecastId} {
+      allow read: if isAuthenticated() && 
+                     resource.data.tenant_id == request.auth.uid;
+      // Only Cloud Functions can write forecasts
+      allow create, write, update, delete: if false;
+    }
+    
+    // Marketplace Notifications: Public read, owner write
+    match /marketplace_notifications/{notificationId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && 
+                       request.resource.data.seller_id == request.auth.uid;
+      allow update, delete: if isAuthenticated() && 
+                               resource.data.seller_id == request.auth.uid;
+    }
+    
+    // User chat sessions: Only accessible by owner
+    match /users/{userId}/chat_sessions/{sessionId} {
+      allow read, write: if isAuthenticated() && isOwner(userId);
+      
+      // Chat messages subcollection
+      match /messages/{messageId} {
+        allow read, write: if isAuthenticated() && isOwner(userId);
+      }
+    }
+    
+    // Legacy chat collection (if still used)
+    match /negentropy_chats/{chatId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+    
+    // Store profiles: Only accessible by owner
+    match /store_profiles/{profileId} {
+      allow read: if isAuthenticated() && 
+                     (resource.data.userId == request.auth.uid);
+      allow create: if isAuthenticated() && 
+                       (request.resource.data.userId == request.auth.uid);
+      allow update, delete: if isAuthenticated() && 
+                               (resource.data.userId == request.auth.uid);
+    }
+    
+    // User preferences/settings
+    match /users/{userId} {
+      allow read, write: if isAuthenticated() && isOwner(userId);
+      
+      // User-specific subcollections
+      match /{document=**} {
+        allow read, write: if isAuthenticated() && isOwner(userId);
+      }
+    }
+    
+    // Waste logs: Only accessible by owner tenant
+    match /waste_logs/{wasteId} {
+      allow read: if isAuthenticated() && 
+                     resource.data.tenant_id == request.auth.uid;
+      allow create: if isAuthenticated() && 
+                       request.resource.data.tenant_id == request.auth.uid;
+      allow update, delete: if isAuthenticated() && 
+                               resource.data.tenant_id == request.auth.uid;
+    }
+    
+    // Legal documents: Only accessible by owner tenant
+    match /legal_documents/{docId} {
+      allow read: if isAuthenticated() && 
+                     resource.data.tenant_id == request.auth.uid;
+      allow create: if isAuthenticated() && 
+                       request.resource.data.tenant_id == request.auth.uid;
+      allow update, delete: if isAuthenticated() && 
+                               resource.data.tenant_id == request.auth.uid;
+    }
+    
+    // Training sessions: Only accessible by owner tenant
+    match /training_sessions/{sessionId} {
+      allow read: if isAuthenticated() && 
+                     resource.data.tenant_id == request.auth.uid;
+      allow create: if isAuthenticated() && 
+                       request.resource.data.tenant_id == request.auth.uid;
+      allow update, delete: if isAuthenticated() && 
+                               resource.data.tenant_id == request.auth.uid;
+    }
+    
+    // NGOs: Only accessible by owner tenant
+    match /ngos/{ngoId} {
+      allow read: if isAuthenticated() && 
+                     resource.data.tenant_id == request.auth.uid;
+      allow create: if isAuthenticated() && 
+                       request.resource.data.tenant_id == request.auth.uid;
+      allow update, delete: if isAuthenticated() && 
+                               resource.data.tenant_id == request.auth.uid;
+    }
+    
+    // Square connections: Only accessible by owner
+    match /square_connections/{connectionId} {
+      allow read: if isAuthenticated() && 
+                     resource.data.tenant_id == request.auth.uid;
+      allow create: if isAuthenticated() && 
+                       request.resource.data.tenant_id == request.auth.uid;
+      allow update, delete: if isAuthenticated() && 
+                               resource.data.tenant_id == request.auth.uid;
+    }
+    
+    // Deny all other paths by default
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
   }
 }
