@@ -46,7 +46,7 @@ export const PLAN_FEATURES: Record<PlanType, PlanFeatures> = {
             '✅ Productos ilimitados',
             '✅ Donaciones ilimitadas',
             '🤖 30 consultas AI/día',
-            '📊 Forecasting con IA (Nixtla)',
+            '📊 Forecasting con IA (Google TimesFM)',
             '💬 Asistente Aladdin (Gemini)',
             '🔔 Push notifications',
             '🔄 Integración Square',

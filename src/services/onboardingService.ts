@@ -94,9 +94,10 @@ export const onboardingService = {
             const docRef = doc(db, 'users', userId);
             const docSnap = await getDoc(docRef);
 
-            const currentData = docSnap.exists()
-                ? ((docSnap.data() as UserProfileData).onboarding_data || {})
-                : {};
+            const profileData = docSnap.exists() ? (docSnap.data() as any) : {};
+            const currentData = profileData.onboarding_data || {};
+            // Retrieve PIN from profile (saved during signup) or fallback to default
+            const storePin = profileData.store_pin || '1234';
 
             const mergedData = { ...currentData, ...finalData };
 
@@ -109,17 +110,31 @@ export const onboardingService = {
 
             // 2. Create/Update Store Profile
             // Firestore: store_profiles collection
-            // Assuming store profile ID is same as userID for 1:1 relationship or we query by userId.
-            // Let's use userId as document ID for store_profile ensures uniqueness easily.
             const storeDocRef = doc(db, 'store_profiles', userId);
+            const storeName = mergedData.businessName || 'My Business';
 
             await setDoc(storeDocRef, {
                 userId: userId,
-                name: mergedData.businessName || 'My Business',
+                name: storeName,
                 description: `${mergedData.businessType || ''} - ${mergedData.businessSize || ''}`,
                 categories: mergedData.businessType ? [mergedData.businessType] : [],
                 logoUrl: (mergedData as any).logoUrl,
                 location: mergedData.country,
+            }, { merge: true });
+
+            // 3. Create Default Integration (Store) 
+            // This enables it to appear in StoreContext
+            const integrationId = `manual_${userId}`;
+            const integrationRef = doc(db, 'integrations', integrationId);
+
+            await setDoc(integrationRef, {
+                tenantId: userId,
+                platform: 'manual', // Identified as manually created store
+                status: 'active',
+                connected_at: new Date().toISOString(),
+                location_nick: storeName,
+                location_id: mergedData.country || 'ES',
+                pin: storePin // Save the PIN here!
             }, { merge: true });
 
         } catch (err) {
@@ -142,5 +157,8 @@ export const onboardingService = {
         }
     }
 };
+
+
+
 
 export default onboardingService;

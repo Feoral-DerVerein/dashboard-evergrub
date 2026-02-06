@@ -13,5 +13,9 @@
     "compileOnSave": true,
     "include": [
         "src"
+    ],
+    "exclude": [
+        "src/api/forecast.ts",
+        "src/sync-forecasts.ts"
     ]
 }

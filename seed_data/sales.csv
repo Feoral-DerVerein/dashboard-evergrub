@@ -1,0 +1,34 @@
+fecha,producto,categoria,cantidad,precio_unitario,costo_unitario,total
+2026-01-01,Pan Integral de Espelta,Panadería,2,3.50,1.50,7.00
+2026-01-01,Leche Entera Bio,Lácteos,5,1.20,0.60,6.00
+2026-01-02,Yogur Griego Natural,Lácteos,3,2.50,1.20,7.50
+2026-01-03,Manzanas Golden,Frutas,2,2.00,0.80,4.00
+2026-01-03,Pan Integral de Espelta,Panadería,1,3.50,1.50,3.50
+2026-01-04,Queso Manchego Curado,Charcutería,1,12.50,8.00,12.50
+2026-01-05,Leche Entera Bio,Lácteos,4,1.20,0.60,4.80
+2026-01-06,Huevos Camperos (12),Huevos,2,3.80,2.00,7.60
+2026-01-07,Pan Integral de Espelta,Panadería,3,3.50,1.50,10.50
+2026-01-08,Tomate Pera,Verduras,2,1.80,0.70,3.60
+2026-01-08,Lechuga Iceberg,Verduras,1,1.00,0.40,1.00
+2026-01-09,Yogur Griego Natural,Lácteos,2,2.50,1.20,5.00
+2026-01-10,Pan de Masa Madre,Panadería,2,4.00,1.80,8.00
+2026-01-11,Pollo de Corral Entero,Carnicería,1,9.50,5.50,9.50
+2026-01-12,Leche Entera Bio,Lácteos,6,1.20,0.60,7.20
+2026-01-13,Pan Integral de Espelta,Panadería,4,3.50,1.50,14.00
+2026-01-14,Manzanas Golden,Frutas,3,2.00,0.80,6.00
+2026-01-15,Queso Manchego Curado,Charcutería,2,12.50,8.00,25.00
+2026-01-16,Huevos Camperos (12),Huevos,3,3.80,2.00,11.40
+2026-01-17,Tomate Pera,Verduras,4,1.80,0.70,7.20
+2026-01-18,Pan de Masa Madre,Panadería,1,4.00,1.80,4.00
+2026-01-19,Yogur Griego Natural,Lácteos,5,2.50,1.20,12.50
+2026-01-20,Leche Entera Bio,Lácteos,3,1.20,0.60,3.60
+2026-01-21,Pollo de Corral Entero,Carnicería,2,9.50,5.50,19.00
+2026-01-22,Pan Integral de Espelta,Panadería,2,3.50,1.50,7.00
+2026-01-23,Lechuga Iceberg,Verduras,2,1.00,0.40,2.00
+2026-01-24,Queso Manchego Curado,Charcutería,1,12.50,8.00,12.50
+2026-01-25,Manzanas Golden,Frutas,5,2.00,0.80,10.00
+2026-01-26,Huevos Camperos (12),Huevos,1,3.80,2.00,3.80
+2026-01-27,Pan de Masa Madre,Panadería,3,4.00,1.80,12.00
+2026-01-28,Leche Entera Bio,Lácteos,4,1.20,0.60,4.80
+2026-01-29,Yogur Griego Natural,Lácteos,2,2.50,1.20,5.00
+2026-01-30,Pan Integral de Espelta,Panadería,1,3.50,1.50,3.50

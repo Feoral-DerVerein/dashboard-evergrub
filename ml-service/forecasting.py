@@ -99,6 +99,65 @@ class Forecaster:
             })
         return forecast
 
+    def batch_predict(self, df, periods=7):
+        """
+        Trains and predicts for multiple series in a single batch.
+        Expected df columns: ['unique_id', 'ds', 'y']
+        """
+        if df.empty:
+            return []
+            
+        # Ensure timestamp format
+        df['ds'] = pd.to_datetime(df['ds'])
+        
+        if NIXTLA_AVAILABLE:
+            try:
+                # logger.info(f"Running Batch Prediction for {df['unique_id'].nunique()} products...")
+                models = [AutoARIMA(season_length=7)]
+                sf = StatsForecast(models=models, freq='D', n_jobs=1) # n_jobs=1 for stability in small containers
+                sf.fit(df)
+                
+                forecast_df = sf.predict(h=periods)
+                forecast_df = forecast_df.reset_index()
+                
+                results = []
+                for _, row in forecast_df.iterrows():
+                    pred = max(0, row['AutoARIMA'])
+                    results.append({
+                        'product_id': row['unique_id'],
+                        'date': row['ds'].strftime('%Y-%m-%d'),
+                        'predicted_demand': pred,
+                        'confidence_lower': pred * 0.9,
+                        'confidence_upper': pred * 1.1
+                    })
+                return results
+            except Exception as e:
+                logger.error(f"Batch Nixtla failed: {e}. Falling back to iterative heuristic.")
+        
+        # Fallback or if Nixtla not available: Loop efficiently
+        results = []
+        for uid in df['unique_id'].unique():
+            sub_df = df[df['unique_id'] == uid].copy()
+            # Reuse existing logic per series
+            # Ideally we would vectorise this too, but for fallback iterative is fine
+            last_val = sub_df['y'].iloc[-1]
+            avg_val = sub_df['y'].mean()
+            last_date = sub_df['ds'].max()
+            
+            for i in range(periods):
+                date = last_date + timedelta(days=i+1)
+                base = (avg_val * 0.7) + (last_val * 0.3)
+                if date.weekday() >= 5: base *= 1.1
+                
+                results.append({
+                    'product_id': uid,
+                    'date': date.strftime('%Y-%m-%d'),
+                    'predicted_demand': round(base, 2),
+                    'confidence_lower': round(base*0.8, 2),
+                    'confidence_upper': round(base*1.2, 2)
+                })
+        return results
+
     # Keep the risk calculation methods as they are pure math
     def calculate_expiration_risk(self, stock, days_to_expiry, avg_daily_sales):
         if avg_daily_sales <= 0: avg_daily_sales = 0.1

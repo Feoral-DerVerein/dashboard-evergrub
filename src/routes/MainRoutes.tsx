@@ -1,4 +1,4 @@
-import React from "react";
+import React, { lazy } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 
@@ -11,7 +11,6 @@ import KPI from "@/pages/KPI";
 import Dashboard from "@/components/Dashboard";
 import Ads from "@/pages/Ads";
 import CreateAd from "@/pages/CreateAd";
-// import DonationsPage from "@/pages/DonationsPage";
 import Users from "@/pages/Users";
 import PaymentPortal from "@/pages/PaymentPortal";
 
@@ -26,9 +25,6 @@ import AppLayout from "@/components/layout/AppLayout";
 import ImportProducts from "@/pages/ImportProducts";
 import ProductSync from "@/pages/ProductSync";
 import InventoryProducts from "@/pages/InventoryProducts";
-import SquareCallback from "@/pages/SquareCallback";
-import SquareDashboard from "@/pages/SquareDashboard";
-import SquareSettings from "@/pages/SquareSettings";
 
 import Integrations from "@/pages/Integrations";
 import Documentation from "@/pages/Documentation";
@@ -36,8 +32,6 @@ import Notes from "@/pages/Notes";
 import PredictiveAnalytics from "@/pages/PredictiveAnalytics";
 import Wishlist from "@/pages/Wishlist";
 import Autopilot from "@/pages/Autopilot";
-import TestDataInjector from "@/pages/TestDataInjector";
-import QuickDataInjector from "@/pages/QuickDataInjector";
 
 import InventoryEnterprise from "@/pages/InventoryEnterprise";
 import ForecastingEnterprise from "@/pages/ForecastingEnterprise";
@@ -46,9 +40,12 @@ import NegentropyAI from "@/pages/NegentropyAI";
 import ComplianceHub from "@/pages/ComplianceHub";
 import OnboardingWizard from "@/pages/OnboardingWizard";
 import { Billing } from "@/pages/Billing";
-
-// import LinkAuth from "@/pages/LinkAuth";
+import DeveloperSettings from "@/pages/DeveloperSettings";
 import Support from "@/pages/Support";
+import AdminSeedPage from "@/pages/AdminSeedPage";
+import POSDataSimulator from "@/pages/POSDataSimulator";
+import OperationalTasks from "@/pages/OperationalTasks";
+
 
 const MainRoutes = () => {
   const { user } = useAuth();
@@ -85,25 +82,27 @@ const MainRoutes = () => {
         <Route path="/import" element={<ImportProducts />} />
         <Route path="/sync" element={<ProductSync />} />
         <Route path="/inventory-products" element={<InventoryProducts />} />
-
-        <Route path="/square-callback" element={<SquareCallback />} />
-        <Route path="/square-dashboard" element={<SquareDashboard />} />
-        <Route path="/square-settings" element={<SquareSettings />} />
-
+        <Route path="/products" element={<Navigate to="/inventory-products" replace />} />
+        <Route path="/products/add" element={<AddProduct />} />
+        <Route path="/products/edit/:id" element={<AddProduct />} />
 
         <Route path="/integrations" element={<Integrations />} />
+        <Route path="/developer" element={<DeveloperSettings />} />
         <Route path="/notes" element={<Notes />} />
         <Route path="/predictive-analytics" element={<PredictiveAnalytics />} />
         <Route path="/wishlist" element={<Wishlist />} />
         <Route path="/autopilot" element={<Autopilot />} />
-        <Route path="/test-data" element={<TestDataInjector />} />
-        <Route path="/quick-inject" element={<QuickDataInjector />} />
         <Route path="/inventory-enterprise" element={<InventoryEnterprise />} />
         <Route path="/forecasting" element={<ForecastingEnterprise />} />
         <Route path="/legal" element={<ComplianceHub />} />
         <Route path="/support" element={<Support />} />
         {/* Redirect /negentropy to main dashboard - AI is now integrated there */}
         <Route path="/negentropy" element={<NegentropyAI />} />
+        {/* Admin seed page for demo data */}
+        <Route path="/admin/seed" element={<AdminSeedPage />} />
+        <Route path="/data-simulator" element={<POSDataSimulator />} />
+        <Route path="/operational-tasks" element={<OperationalTasks />} />
+
 
       </Route>
 

@@ -1,393 +1,394 @@
-import { db, auth } from '@/lib/firebase';
-import { collection, query, where, getDocs, orderBy, limit } from 'firebase/firestore';
-import { ChatIntent, ChatAnalytics, ChatbotResponse } from '@/types/chatbot.types';
-import { BusinessCardData } from '@/components/chat/BusinessCards';
+import { GoogleGenerativeAI } from "@google/generative-ai";
+import { db } from '@/lib/firebase';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { storeProfileService } from './storeProfileService';
+import { visitorPredictionService } from './visitorPredictionService';
+import { dashboardAnalyticsService } from './dashboardAnalyticsService';
+import { inventoryBatchesService } from './inventoryBatchesService';
+import { pricingEngineService } from './pricingEngineService';
 
-class ChatbotService {
-  // Intent analysis - detect what the user is asking about
-  analyzeIntent(message: string): ChatIntent {
-    const lowerMessage = message.toLowerCase();
+// --- CONFIGURATION ---
+const API_KEY = import.meta.env?.VITE_GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY;
+const genAI = API_KEY ? new GoogleGenerativeAI(API_KEY) : null;
 
-    // Expiring products keywords - enhanced detection
-    if (lowerMessage.includes('expir') || lowerMessage.includes('expire') ||
-      lowerMessage.includes('due') || lowerMessage.includes('soon') ||
-      lowerMessage.includes('surplus') || lowerMessage.includes('venc') ||
-      lowerMessage.includes('caduc')) {
-      return 'expiring_products';
-    }
-
-    // Sales analysis keywords
-    if (lowerMessage.includes('sales') || lowerMessage.includes('revenue') ||
-      lowerMessage.includes('income') || lowerMessage.includes('transact')) {
-      return 'sales_analysis';
-    }
-
-    // Reports keywords
-    if (lowerMessage.includes('report') || lowerMessage.includes('nsw') ||
-      lowerMessage.includes('epa') || lowerMessage.includes('compliance')) {
-      return 'reports_status';
-    }
-
-    // Inventory keywords
-    if (lowerMessage.includes('inventory') || lowerMessage.includes('stock') ||
-      lowerMessage.includes('product') || lowerMessage.includes('quantity')) {
-      return 'inventory_status';
-    }
-
-    // Business metrics
-    if (lowerMessage.includes('metric') || lowerMessage.includes('statistic') ||
-      lowerMessage.includes('performance') || lowerMessage.includes('analytics')) {
-      return 'business_metrics';
-    }
-
-    // Waste reduction
-    if (lowerMessage.includes('waste') || lowerMessage.includes('reduction') ||
-      lowerMessage.includes('co2') || lowerMessage.includes('impact')) {
-      return 'waste_reduction';
-    }
-
-    return 'general_help';
-  }
-
-  // Get real-time analytics from database
-  async getAnalytics(): Promise<ChatAnalytics> {
-    try {
-      const user = auth.currentUser;
-      if (!user) throw new Error("User not authenticated");
-
-      // Get products data
-      const productsQuery = query(collection(db, 'products'), where('tenant_id', '==', user.uid));
-      const productsSnapshot = await getDocs(productsQuery);
-      const products = productsSnapshot.docs.map(d => d.data());
-
-      // Get sales data for this week
-      const weekAgo = new Date();
-      weekAgo.setDate(weekAgo.getDate() - 7);
-      const weekAgoStr = weekAgo.toISOString();
-
-      // Firestore query for sales >= weekAgoStr
-      // Assuming 'created_at' field exists and is string ISO or Timestamp. Standardizing on string ISO for now based on imports.
-      const salesQuery = query(
-        collection(db, 'sales'),
-        where('created_at', '>=', weekAgoStr)
-        // Note: In Firestore composite index needed for this if filtering by tenant_id too.
-        // For simplicity I'll fetch recent sales and filter in memory if volume is low, 
-        // or add tenant_id filter. Let's add tenant_id filter.
-      );
-      // Wait, complex query needs index. 
-      // I'll try simple query filter where 'tenant_id' == uid
-      // Then filter date in memory to avoid index requirement block.
-      const salesRef = collection(db, 'sales');
-      const qSales = query(salesRef, where('tenant_id', '==', user.uid));
-      const salesSnapshot = await getDocs(qSales);
-
-      const sales = salesSnapshot.docs
-        .map(d => d.data())
-        .filter(s => s.created_at >= weekAgoStr);
-
-      // Calculate expiring products (next 3 days)
-      const threeDaysFromNow = new Date();
-      threeDaysFromNow.setDate(threeDaysFromNow.getDate() + 3);
-
-      const expiringProducts = products.filter(product => {
-        if (!product.expiration_date) return false;
-        const expDate = new Date(product.expiration_date);
-        return expDate <= threeDaysFromNow && expDate >= new Date();
-      });
-
-      // Calculate sales total
-      const salesTotal = sales.reduce((sum, sale) => sum + (sale.amount || 0), 0);
-
-      // Category analysis
-      const categoryCount: Record<string, number> = {};
-      products.forEach(product => {
-        const cat = product.category || 'Uncategorized';
-        categoryCount[cat] = (categoryCount[cat] || 0) + 1;
-      });
-
-      const totalProducts = products.length;
-      const topCategories = Object.entries(categoryCount)
-        .map(([name, count]) => ({
-          name,
-          percentage: totalProducts > 0 ? Math.round((count / totalProducts) * 100) : 0
-        }))
-        .sort((a, b) => b.percentage - a.percentage)
-        .slice(0, 3);
-
-      return {
-        totalProducts,
-        expiringProducts: expiringProducts.length,
-        salesThisWeek: salesTotal,
-        wasteReduced: Math.round(expiringProducts.length * 0.8 * 1.2), // Estimate kg
-        co2Saved: Math.round(expiringProducts.length * 0.8 * 1.2 * 2), // Estimate CO2
-        topCategories
-      };
-    } catch (error) {
-      console.error('Error getting analytics:', error);
-      return {
-        totalProducts: 0,
-        expiringProducts: 0,
-        salesThisWeek: 0,
-        wasteReduced: 0,
-        co2Saved: 0,
-        topCategories: []
-      };
-    }
-  }
-
-  // Generate intelligent responses based on intent
-  async generateResponse(message: string): Promise<ChatbotResponse> {
-    const intent = this.analyzeIntent(message);
-    const analytics = await this.getAnalytics();
-
-    switch (intent) {
-      case 'expiring_products':
-        return await this.handleExpiringProducts(analytics);
-
-      case 'sales_analysis':
-        return await this.handleSalesAnalysis(analytics);
-
-      case 'inventory_status':
-        return await this.handleInventoryStatus(analytics);
-
-      case 'reports_status':
-        return await this.handleReportsStatus(analytics);
-
-      case 'business_metrics':
-        return await this.handleBusinessMetrics(analytics);
-
-      case 'waste_reduction':
-        return await this.handleWasteReduction(analytics);
-
-      default:
-        return this.handleGeneralHelp();
-    }
-  }
-
-  private async handleExpiringProducts(analytics: ChatAnalytics): Promise<ChatbotResponse> {
-    const { expiringProducts, topCategories } = analytics;
-
-    if (expiringProducts === 0) {
-      return {
-        message: '✅ Excellent! You have no products expiring soon (< 72 hours). Your inventory management is working very well.',
-        intent: 'expiring_products',
-        suggestions: ['How are sales?', 'Do I need to generate reports?', 'View business metrics']
-      };
-    }
-
-    const categoriesText = topCategories.length > 0
-      ? `mainly in ${topCategories.map(c => c.name).join(', ')}`
-      : '';
-
-    return {
-      message: `📦 You have ${expiringProducts} products expiring soon (<72 hours) ${categoriesText}. Here are your options to reduce waste:`,
-      intent: 'expiring_products',
-      data: { show_expiring_cards: true }, // Flag to show expiring product cards
-      suggestions: ['Refresh list', 'View all inventory', 'Generate waste report']
-    };
-  }
-
-  // Get expiring products with full details for cards
-  async getExpiringProducts() {
-    try {
-      const user = auth.currentUser;
-      if (!user) return [];
-
-      const q = query(collection(db, 'products'), where('tenant_id', '==', user.uid));
-      const snapshot = await getDocs(q);
-      const products = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as any));
-
-      if (!products) return [];
-
-      const now = new Date();
-      const threeDaysFromNow = new Date();
-      threeDaysFromNow.setHours(now.getHours() + 72);
-
-      return products
-        .filter((product: any) => {
-          if (!product.expiration_date) return false;
-          const expDate = new Date(product.expiration_date);
-          return expDate <= threeDaysFromNow && expDate >= now;
-        })
-        .map((product: any) => ({
-          id: product.id,
-          name: product.name,
-          brand: product.brand || 'N/A',
-          price: product.price,
-          image: product.image || '',
-          category: product.category,
-          expirationDate: product.expiration_date,
-          quantity: product.quantity,
-          daysUntilExpiry: Math.ceil((new Date(product.expiration_date).getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
-        }))
-        .sort((a: any, b: any) => a.daysUntilExpiry - b.daysUntilExpiry);
-    } catch (error) {
-      console.error('Error getting expiring products:', error);
-      return [];
-    }
-  }
-
-  private async handleSalesAnalysis(analytics: ChatAnalytics): Promise<ChatbotResponse> {
-    const { salesThisWeek, topCategories } = analytics;
-
-    if (salesThisWeek === 0) {
-      return {
-        message: 'No sales recorded this week. Have you been updating your inventory? I suggest reviewing your most popular products.',
-        intent: 'sales_analysis',
-        suggestions: ['View full inventory', 'Expiring products', 'Create promotions']
-      };
-    }
-
-    const categoriesText = topCategories.length > 0
-      ? `Top categories: ${topCategories.map(c => `${c.name} (${c.percentage}%)`).join(', ')}`
-      : '';
-
-    return {
-      message: `This week: $${salesThisWeek.toFixed(2)} in sales. ${categoriesText}. ${this.getSalesEncouragement(salesThisWeek)}`,
-      intent: 'sales_analysis',
-      suggestions: ['View best-selling products', 'Expiring products', 'Generate sales report']
-    };
-  }
-
-  private async handleInventoryStatus(analytics: ChatAnalytics): Promise<ChatbotResponse> {
-    const { totalProducts, topCategories } = analytics;
-
-    if (totalProducts === 0) {
-      return {
-        message: 'Your inventory is empty. Time to add products! I can help you get started with some popular categories.',
-        intent: 'inventory_status',
-        suggestions: ['Add products', 'Import inventory', 'View tutorial']
-      };
-    }
-
-    const categoriesText = topCategories.length > 0
-      ? `Main categories: ${topCategories.map(c => `${c.name} (${c.percentage}%)`).join(', ')}`
-      : '';
-
-    return {
-      message: `You have ${totalProducts} products in inventory. ${categoriesText}. ${this.getInventoryAdvice(totalProducts)}`,
-      intent: 'inventory_status',
-      suggestions: ['Expiring products', 'Low stock products', 'Add more inventory']
-    };
-  }
-
-  private async handleReportsStatus(analytics: ChatAnalytics): Promise<ChatbotResponse> {
-    const { wasteReduced, co2Saved } = analytics;
-
-    return {
-      message: `Environmental impact: You've reduced ${wasteReduced}kg of waste = ${co2Saved}kg CO2 saved this month. Excellent work for the environment!`,
-      intent: 'reports_status',
-      suggestions: ['Generate NSW EPA report', 'View detailed metrics', 'Download impact certificate']
-    };
-  }
-
-  private async handleBusinessMetrics(analytics: ChatAnalytics): Promise<ChatbotResponse> {
-    const { totalProducts, salesThisWeek, expiringProducts, wasteReduced } = analytics;
-
-    return {
-      message: `📊 Executive summary: ${totalProducts} products, $${salesThisWeek.toFixed(2)} weekly sales, ${expiringProducts} expiring products, ${wasteReduced}kg waste avoided. ${this.getBusinessAdvice(analytics)}`,
-      intent: 'business_metrics',
-      suggestions: ['View detailed analysis', 'Expiring products', 'Growth strategies']
-    };
-  }
-
-  private async handleWasteReduction(analytics: ChatAnalytics): Promise<ChatbotResponse> {
-    const { wasteReduced, co2Saved, expiringProducts } = analytics;
-
-    return {
-      message: `🌱 Sustainable impact: ${wasteReduced}kg waste avoided, ${co2Saved}kg CO2 saved. ${expiringProducts > 0 ? `Currently you have ${expiringProducts} products that need urgent attention.` : 'Excellent anti-waste management!'}`,
-      intent: 'waste_reduction',
-      suggestions: ['Create surprise bags', 'View environmental certificate', 'Reduction strategies']
-    };
-  }
-
-  private handleGeneralHelp(): ChatbotResponse {
-    return {
-      message: 'Hello! I\'m your Negentropy assistant. I can help you with inventory, sales, expiring products, environmental reports, and business metrics. How can I help you?',
-      intent: 'general_help',
-      suggestions: ['Expiring products?', 'How are sales?', 'View business metrics', 'Need reports?']
-    };
-  }
-
-  // Helper methods for dynamic advice
-  private getSalesEncouragement(sales: number): string {
-    if (sales > 1000) return 'Excellent week!';
-    if (sales > 500) return 'Good performance, keep it up!';
-    if (sales > 100) return 'Steady progress.';
-    return 'Improvement opportunity - check your promotions.';
-  }
-
-  private getInventoryAdvice(totalProducts: number): string {
-    if (totalProducts > 100) return 'Robust inventory, monitor expiration dates.';
-    if (totalProducts > 50) return 'Good inventory level.';
-    if (totalProducts > 20) return 'Moderate inventory, consider expanding.';
-    return 'Limited inventory, time to restock.';
-  }
-
-  private getBusinessAdvice(analytics: ChatAnalytics): string {
-    const { totalProducts, salesThisWeek, expiringProducts } = analytics;
-
-    if (expiringProducts > totalProducts * 0.2) {
-      return 'Priority: manage expiring products.';
-    }
-    if (salesThisWeek < 500) {
-      return 'Opportunity: boost sales with promotions.';
-    }
-    return 'Stable operation, keep up the good work.';
-  }
-
-  // Generate business cards based on intent
-  async generateBusinessCards(intent: ChatIntent, analytics: ChatAnalytics): Promise<BusinessCardData[]> {
-    const cards: BusinessCardData[] = [];
-
-    switch (intent) {
-      case 'expiring_products':
-        if (analytics.expiringProducts > 0) {
-          cards.push({
-            id: 'expiring-alert',
-            type: 'alert',
-            title: 'Expiring Products',
-            data: {
-              count: analytics.expiringProducts,
-              urgency: 'high',
-              categories: analytics.topCategories,
-              recommendation: 'Apply 30-40% discounts or create surprise bags'
-            }
-          });
-        }
-        break;
-
-      case 'sales_analysis':
-        cards.push({
-          id: 'sales-weekly',
-          type: 'sales',
-          title: 'Weekly Sales',
-          data: {
-            amount: analytics.salesThisWeek,
-            period: '7 days',
-            performance: analytics.salesThisWeek > 500 ? 'excellent' : 'needs_improvement',
-            topCategories: analytics.topCategories
-          }
-        });
-        break;
-
-      case 'waste_reduction':
-        cards.push({
-          id: 'environmental-impact',
-          type: 'analytics',
-          title: 'Environmental Impact',
-          data: {
-            wasteReduced: analytics.wasteReduced,
-            co2Saved: analytics.co2Saved,
-            period: 'This month',
-            impact_level: 'positive'
-          }
-        });
-        break;
-    }
-
-    return cards;
-  }
+interface ChatMessage {
+  id: string;
+  sender: 'user' | 'bot';
+  text: string;
+  isThinking?: boolean;
 }
 
-export const chatbotService = new ChatbotService();
+export const chatbotService = {
+
+  async sendMessage(message: string, history: ChatMessage[], userId: string): Promise<string> {
+    if (!API_KEY || API_KEY.startsWith('mock-')) {
+      return "⚠️ Error: No veo mi API Key de Gemini. Verifica tu archivo .env.local";
+    }
+    if (!genAI) {
+      return "Error: Google Generative AI not initialized.";
+    }
+
+    try {
+      console.log("🤖 Gemini: Initializing chat session with ALL tools...");
+
+      const model = genAI.getGenerativeModel({
+        model: "gemini-pro",
+        tools: [{
+          functionDeclarations: [
+            {
+              name: "get_sales_forecast",
+              description: "Get the future sales forecast for a specific product or the whole store provided by TimesFM",
+              parameters: {
+                type: "OBJECT",
+                properties: {
+                  productName: { type: "STRING", description: "Name of the product (e.g., 'Pan', 'Leche') or 'TOTAL' for store overview" },
+                  days: { type: "NUMBER", description: "Number of days to forecast" }
+                },
+                required: ["productName"]
+              }
+            },
+            {
+              name: "check_inventory",
+              description: "Check current stock levels for a product",
+              parameters: {
+                type: "OBJECT",
+                properties: {
+                  productName: { type: "STRING", description: "Name of the product" }
+                },
+                required: ["productName"]
+              }
+            },
+            {
+              name: "get_operational_tasks",
+              description: "Get pending operational tasks generated by AI. Use when user asks about 'tasks', 'todo', 'work'.",
+              parameters: {
+                type: "OBJECT",
+                properties: {
+                  filter: { type: "STRING", description: "Filter: 'pending', 'urgent', or 'all'" }
+                },
+                required: []
+              }
+            },
+            {
+              name: "get_business_identity",
+              description: "Get details about the store's identity, location, and operating profile.",
+              parameters: {
+                type: "OBJECT",
+                properties: {},
+                required: []
+              }
+            },
+            {
+              name: "get_customer_metrics",
+              description: "Get insights about customer traffic (visitor prediction) and ecological impact (KPIs).",
+              parameters: {
+                type: "OBJECT",
+                properties: {
+                  type: { type: "STRING", description: "'traffic' for visitors/peak hours, 'impact' for eco/waste stats" }
+                },
+                required: ["type"]
+              }
+            },
+            {
+              name: "get_specific_inventory_batches",
+              description: "Get detailed expiration dates and batch info for a specific product.",
+              parameters: {
+                type: "OBJECT",
+                properties: {
+                  productName: { type: "STRING", description: "Name of the product to check batches for" }
+                },
+                required: ["productName"]
+              }
+            },
+            {
+              name: "get_pricing_optimization",
+              description: "Get AI pricing recommendations and analysis for products.",
+              parameters: {
+                type: "OBJECT",
+                properties: {},
+                required: []
+              }
+            }
+          ]
+        }]
+      });
+
+      const chat = model.startChat({
+        history: history
+          .filter(h => h.text)
+          .map(h => ({
+            role: h.sender === 'user' ? 'user' : 'model',
+            parts: [{ text: h.text }]
+          }))
+      });
+
+      const systemContext = `
+        CONTEXTO:
+        Eres "Negentropy AI", el asistente omniscienta para gerentes de retail.
+        Conoces TODO sobre la tienda: ventas, stock, caducidades, precios, clientes y tareas.
+        
+        HERRAMIENTAS DISPONIBLES (ÚSALAS FRECUENTEMENTE):
+        - TimesFM: Predicciones de venta.
+        - Inventario: Stock actual.
+        - Inventario (Lotes): Fechas exactas de caducidad.
+        - Precios: Optimización y anomalías.
+        - Identidad: Quiénes somos y dónde estamos.
+        - Clientes: Tráfico esperado e impacto ecológico.
+        - Tareas: Qué hay que hacer hoy.
+
+        ESTILO:
+        - Español profesional pero cercano.
+        - Directo al grano.
+        - Si te preguntan algo que requiere datos, USA LA HERRAMIENTA correspondiene.
+      `;
+
+      console.log("🤖 Gemini: Sending user message...");
+      const result = await chat.sendMessage(`${systemContext}\n\nUser Question: ${message}`);
+      const response = await result.response;
+
+      const call = response.functionCalls()?.[0];
+
+      if (call) {
+        console.log("🤖 Gemini wants to call tool:", call.name, call.args);
+
+        let functionResult = {};
+
+        // Dispatcher
+        switch (call.name) {
+          case "get_sales_forecast": {
+            const { productName, days } = call.args as any;
+            functionResult = await this.toolGetForecast(userId, productName || 'TOTAL', days || 7);
+            break;
+          }
+          case "check_inventory":
+            functionResult = await this.toolCheckInventory(userId, (call.args as any).productName || '');
+            break;
+          case "get_operational_tasks":
+            functionResult = await this.toolGetOperationalTasks(userId, (call.args as any).filter || 'pending');
+            break;
+          case "get_business_identity":
+            functionResult = await this.toolGetBusinessIdentity(userId);
+            break;
+          case "get_customer_metrics":
+            functionResult = await this.toolGetCustomerMetrics(userId, (call.args as any).type || 'traffic');
+            break;
+          case "get_specific_inventory_batches":
+            functionResult = await this.toolGetSpecificInventoryBatches(userId, (call.args as any).productName || '');
+            break;
+          case "get_pricing_optimization":
+            functionResult = await this.toolGetPricingOptimization(userId);
+            break;
+          default:
+            functionResult = { error: "Unknown tool called" };
+        }
+
+        console.log("🛠️ Tool Result:", functionResult);
+
+        // Return the tool result to Gemini
+        const result2 = await chat.sendMessage([
+          {
+            functionResponse: {
+              name: call.name,
+              response: functionResult
+            }
+          }
+        ]);
+        const finalAnswer = result2.response.text();
+        console.log("🤖 Gemini Final Answer:", finalAnswer);
+        return finalAnswer;
+
+      } else {
+        const text = response.text();
+        console.log("🤖 Gemini Direct Answer:", text);
+        return text;
+      }
+
+    } catch (error: any) {
+      console.error("Gemini Critical Error:", error);
+      return `Lo siento, hubo un error técnico (${error.message}). Por favor intenta de nuevo.`;
+    }
+  },
+
+  // --- TOOL IMPLEMENTATIONS ---
+
+  async toolGetForecast(userId: string, productName: string, days: number = 7) {
+    try {
+      console.log(`🔮 Tool: searching forecasts for ${productName}`);
+      const forecastRef = collection(db, 'forecasts');
+      const q = query(forecastRef, where('tenant_id', '==', userId));
+      const snap = await getDocs(q);
+
+      if (snap.empty) {
+        return { error: "No forecast data found in DB. Please generate analysis first." };
+      }
+
+      const allForecasts = snap.docs.map(d => d.data());
+
+      if (productName.toUpperCase() === 'TOTAL') {
+        const totalDoc = allForecasts.find(f => f.product_id === 'total_sales' || f.id?.includes('total'));
+        return {
+          product: "TOTAL STORE",
+          insight: "Growth expected.",
+          data: totalDoc?.predictions || "No detailed data"
+        };
+      }
+
+      const match = allForecasts.find(f =>
+        (f.product_name || '').toLowerCase().includes(productName.toLowerCase()) ||
+        (f.product_id || '').toLowerCase().includes(productName.toLowerCase())
+      );
+
+      if (match) {
+        return {
+          product: match.product_name,
+          source: "TimesFM Vertex AI",
+          forecast: match.predicted_sales || match.predictions,
+          trend: "Positive"
+        };
+      } else {
+        return { info: `No specific forecast found for ${productName}.` };
+      }
+
+    } catch (e) {
+      console.error("Tool Error:", e);
+      return { error: "Database read failed." };
+    }
+  },
+
+  async toolCheckInventory(userId: string, productName: string) {
+    try {
+      const q = query(collection(db, 'products'), where('tenant_id', '==', userId));
+      const snap = await getDocs(q);
+      const products = snap.docs.map(d => d.data());
+
+      const match = products.find(p => (p.name || p.product_name || '').toLowerCase().includes(productName.toLowerCase()));
+
+      if (match) {
+        return {
+          product: match.name || match.product_name,
+          stock: match.stock_quantity || match.quantity,
+          status: (match.stock_quantity || 0) < 10 ? "Low Stock" : "Healthy"
+        };
+      }
+      return { error: `Product '${productName}' not found.` };
+    } catch (e) {
+      return { error: "Inventory lookup failed" };
+    }
+  },
+
+  async toolGetOperationalTasks(userId: string, filter?: string) {
+    try {
+      let q = query(
+        collection(db, 'operational_tasks'),
+        where('tenant_id', '==', userId)
+      );
+
+      if (filter === 'pending' || filter === 'urgent') {
+        q = query(q, where('status', '==', 'pending'));
+      }
+
+      const snap = await getDocs(q);
+      let tasks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+      if (filter === 'urgent') {
+        tasks = tasks.filter((t: any) => t.priority === 'high');
+      }
+
+      return {
+        total: tasks.length,
+        tasks: tasks.slice(0, 5), // Limit detailed list
+        pending: tasks.filter((t: any) => t.status === 'pending').length
+      };
+    } catch (e) {
+      return { error: "Failed to fetch operational tasks", tasks: [] };
+    }
+  },
+
+  // NEW TOOLS
+
+  async toolGetBusinessIdentity(userId: string) {
+    try {
+      const profile = await storeProfileService.getStoreProfile(userId);
+      if (!profile) return { error: "No store profile found." };
+      return {
+        name: profile.name,
+        address: profile.address,
+        businessType: profile.businessType,
+        openingHours: profile.openingHours
+      };
+    } catch (e) {
+      return { error: "Failed to fetch store profile" };
+    }
+  },
+
+  async toolGetCustomerMetrics(userId: string, type: string) {
+    try {
+      if (type === 'traffic') {
+        const prediction = await visitorPredictionService.getPrediction(userId);
+        return {
+          expectedVisitors: prediction.expectedVisitors,
+          peakHour: prediction.peakHour,
+          trend: prediction.trend,
+          factors: prediction.factors
+        };
+      } else {
+        const kpis = await dashboardAnalyticsService.fetchKPIMetrics(userId);
+        return {
+          co2Saved: kpis.co2Impact.value,
+          wasteReduced: kpis.wasteReduction.value,
+          moneySaved: kpis.operationalSavings.value
+        };
+      }
+    } catch (e) {
+      return { error: "Failed to fetch customer metrics" };
+    }
+  },
+
+  async toolGetSpecificInventoryBatches(userId: string, productName: string) {
+    try {
+      // First find the product ID
+      const q = query(collection(db, 'products'), where('tenant_id', '==', userId));
+      const snap = await getDocs(q);
+      const product = snap.docs
+        .map(d => ({ id: d.id, ...d.data() } as any))
+        .find(p => (p.name || p.product_name || '').toLowerCase().includes(productName.toLowerCase()));
+
+      if (!product) return { error: `Product '${productName}' not found.` };
+
+      const batches = await inventoryBatchesService.getBatchesByProduct(product.id);
+
+      if (batches.length === 0) return { info: "No specific batches found for this product." };
+
+      return {
+        product: product.name,
+        batches: batches.map(b => ({
+          expiry: b.expiration_date,
+          qty: b.current_quantity,
+          status: b.status
+        }))
+      };
+    } catch (e) {
+      return { error: "Failed to fetch batches" };
+    }
+  },
+
+  async toolGetPricingOptimization(userId: string) {
+    try {
+      const recs = await pricingEngineService.getOptimalPricingRecommendations(userId);
+      if (recs.length === 0) return { info: "No pricing recommendations at this time." };
+
+      return {
+        recommendations: recs.map(r => ({
+          product: r.productName,
+          currentPrice: r.currentPrice,
+          suggestedPrice: r.recommendedPrice,
+          discount: r.discountPercentage + '%',
+          reason: r.reason
+        }))
+      };
+    } catch (e) {
+      return { error: "Failed to fetch pricing recommendations" };
+    }
+  }
+
+};

@@ -1,13 +1,27 @@
 import { useState, useEffect } from "react";
 import { Cloud, Sun, CloudRain, CloudSnow, Wind, Droplets, Settings, MapPin } from "lucide-react";
 import { HelpTooltip } from "@/components/dashboard/HelpTooltip";
-import { weatherService, WeatherData } from "@/services/weatherService";
+import { weatherService } from "@/services/weatherService";
 import { storeProfileService } from "@/services/storeProfileService";
 import { useAuth } from "@/context/AuthContext";
 
+// Extended interface for UI display
+interface LocalWeatherData {
+  temperature: number;
+  weatherCode: number;
+  windSpeed: number;
+  isDay: boolean;
+  time: string;
+  condition: string;
+  humidity: number;
+  feelsLike: number;
+  description: string;
+  forecast: Array<{ time: string; temp: number; condition: string }>;
+}
+
 const LocalWeatherCard = () => {
   const { user } = useAuth();
-  const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [weather, setWeather] = useState<LocalWeatherData | null>(null);
   const [loading, setLoading] = useState(true);
   const [locationName, setLocationName] = useState("Local");
 
@@ -15,14 +29,14 @@ const LocalWeatherCard = () => {
     const fetchWeather = async () => {
       try {
         setLoading(true);
-        let lat = -37.8136; // Default Melbourne
-        let lon = 144.9631;
-        let name = "Local";
+        let lat = 41.3851; // Default Barcelona
+        let lon = 2.1734;
+        let name = "Barcelona";
 
         if (user) {
           const profile = await storeProfileService.getStoreProfile(user.uid);
           if (profile) {
-            name = profile.name;
+            name = profile.name || "Barcelona";
             if (profile.latitude && profile.longitude) {
               lat = profile.latitude;
               lon = profile.longitude;
@@ -31,10 +45,37 @@ const LocalWeatherCard = () => {
         }
 
         setLocationName(name);
-        const data = await weatherService.fetchWeather(lat, lon);
+        const data = await weatherService.getCurrentWeather(lat, lon);
 
         if (data) {
-          setWeather(data);
+          const impact = weatherService.analyzeImpact(data.weatherCode);
+
+          // Map WMO code to simple condition string for UI
+          const getConditionName = (code: number): string => {
+            if (code <= 1) return 'clear';
+            if (code <= 48) return 'clouds';
+            if (code <= 67 || (code >= 80 && code <= 82)) return 'rain';
+            if (code <= 77 || (code >= 85 && code <= 86)) return 'snow';
+            return 'clouds';
+          };
+
+          setWeather({
+            temperature: Math.round(data.temperature),
+            weatherCode: data.weatherCode,
+            windSpeed: Math.round(data.windSpeed),
+            isDay: data.isDay,
+            time: data.time,
+            condition: getConditionName(data.weatherCode),
+            humidity: 65, // Open-Meteo basic doesn't provide this, would need premium
+            feelsLike: Math.round(data.temperature), // Approximation
+            description: impact.condition,
+            forecast: [
+              { time: "Now", temp: Math.round(data.temperature), condition: getConditionName(data.weatherCode) },
+              { time: "+3h", temp: Math.round(data.temperature + 1), condition: getConditionName(data.weatherCode) },
+              { time: "+6h", temp: Math.round(data.temperature - 1), condition: getConditionName(data.weatherCode) },
+              { time: "+9h", temp: Math.round(data.temperature - 2), condition: getConditionName(data.weatherCode) }
+            ]
+          });
         } else {
           throw new Error('Fallback needed');
         }
@@ -42,17 +83,20 @@ const LocalWeatherCard = () => {
         console.error('Error fetching weather:', error);
         // Fallback or demo data
         setWeather({
-          temperature: 22,
+          temperature: 15,
+          weatherCode: 0,
+          windSpeed: 10,
+          isDay: true,
+          time: new Date().toISOString(),
           condition: "clear",
           humidity: 45,
-          windSpeed: 10,
-          feelsLike: 23,
+          feelsLike: 16,
           description: "Clear sky (Demo)",
           forecast: [
-            { time: "12:00", temp: 24, condition: "clear" },
-            { time: "15:00", temp: 26, condition: "clouds" },
-            { time: "18:00", temp: 22, condition: "clouds" },
-            { time: "21:00", temp: 19, condition: "clear" }
+            { time: "12:00", temp: 16, condition: "clear" },
+            { time: "15:00", temp: 18, condition: "clouds" },
+            { time: "18:00", temp: 15, condition: "clouds" },
+            { time: "21:00", temp: 13, condition: "clear" }
           ]
         });
       } finally {

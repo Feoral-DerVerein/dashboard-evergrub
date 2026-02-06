@@ -58,16 +58,21 @@ export /**
     /**
      * Fetch all dashboard data
      */
-    static async fetchDashboardData(userId: string, scenario: 'base' | 'optimistic' | 'crisis' = 'base', locationFilter?: string): Promise<DashboardData> {
-        console.log('🚀 fetchDashboardData START for userId:', userId, 'scenario:', scenario, 'location:', locationFilter);
+    static async fetchDashboardData(
+        userId: string,
+        scenario: 'base' | 'optimistic' | 'crisis' = 'base',
+        locationFilter?: string,
+        dateRange?: { from: Date, to: Date }
+    ): Promise<DashboardData> {
+        console.log('🚀 fetchDashboardData START for userId:', userId, 'scenario:', scenario, 'location:', locationFilter, 'dateRange:', dateRange);
 
         try {
             const [salesStats, inventoryStats, integrations, donationStats, salesHistory, stockByCategory] = await Promise.all([
-                this.fetchSalesStats(userId, locationFilter),
-                this.fetchInventoryStats(userId, locationFilter),
+                this.fetchSalesStats(userId, locationFilter, dateRange),
+                this.fetchInventoryStats(userId, locationFilter), // Inventory is point-in-time, date range less relevant usually
                 this.fetchIntegrations(userId),
-                this.fetchDonationStats(userId, locationFilter),
-                this.fetchSalesHistory(userId, scenario, locationFilter),
+                this.fetchDonationStats(userId, locationFilter, dateRange),
+                this.fetchSalesHistory(userId, scenario, locationFilter, dateRange),
                 this.fetchStockByCategory(userId, locationFilter),
             ]);
 
@@ -93,7 +98,11 @@ export /**
     /**
      * Fetch sales statistics from Firestore
      */
-    private static async fetchSalesStats(userId: string, locationFilter?: string): Promise<SalesStats> {
+    private static async fetchSalesStats(
+        userId: string,
+        locationFilter?: string,
+        dateRange?: { from: Date, to: Date }
+    ): Promise<SalesStats> {
         try {
             let q = query(collection(db, "sales"), where("tenant_id", "==", userId));
             if (locationFilter) {
@@ -101,18 +110,40 @@ export /**
             }
 
             const snapshot = await getDocs(q);
-            const sales = snapshot.docs.map(d => d.data());
+            let sales = snapshot.docs.map(d => {
+                const data = d.data();
+                return {
+                    ...data,
+                    sale_date: data.sale_date ? new Date(data.sale_date) : (data.created_at?.toDate ? data.created_at.toDate() : new Date())
+                };
+            });
 
-            const totalSales = sales.reduce((acc, curr) => acc + (curr.total_price || 0), 0);
+            // Filter by date range if provided
+            if (dateRange && dateRange.from && dateRange.to) {
+                sales = sales.filter((s: any) => {
+                    return s.sale_date >= dateRange.from && s.sale_date <= dateRange.to;
+                });
+            }
+
+            const totalSales = sales.reduce((acc: number, curr: any) => acc + (Number(curr.total_price) || Number(curr.amount) || Number(curr.total) || 0), 0);
             const totalTransactions = sales.length;
             const averageOrderValue = totalTransactions > 0 ? totalSales / totalTransactions : 0;
+
+            // Use the 'profit' field if it exists (from new importer), otherwise fallback to 30% estimate
+            const totalProfit = sales.reduce((acc: number, curr: any) => {
+                if (curr.profit !== undefined) {
+                    return acc + Number(curr.profit);
+                }
+                const saleAmount = Number(curr.total_price) || Number(curr.amount) || Number(curr.total) || 0;
+                return acc + (saleAmount * 0.3);
+            }, 0);
 
             return {
                 totalSales,
                 totalTransactions,
                 averageOrderValue,
                 totalRevenue: totalSales,
-                totalProfit: totalSales * 0.3, // Estimated 30% margin
+                totalProfit: totalProfit,
             };
         } catch (e) {
             return { totalSales: 0, totalTransactions: 0, averageOrderValue: 0, totalRevenue: 0, totalProfit: 0 };
@@ -179,22 +210,38 @@ export /**
     /**
      * Fetch sales history for charts from Firestore + Nixtla predictions
      */
-    private static async fetchSalesHistory(userId: string, scenario: string = 'base', locationFilter?: string): Promise<any[]> {
+    private static async fetchSalesHistory(
+        userId: string,
+        scenario: string = 'base',
+        locationFilter?: string,
+        dateRange?: { from: Date, to: Date }
+    ): Promise<any[]> {
         try {
             console.log("🔮 Fetching sales history with Nixtla predictions...");
 
-            // Use predictiveAnalyticsService which has Nixtla integration
+            // Use predictiveAnalyticsService which has Google TimesFM integration
+            // Note: TimesFM usually predicts forward from "now", ignoring historical date range for the prediction part itself.
+            // But we should filter the *historical* part if dateRange is in the past.
             const predictions = await predictiveAnalyticsService.getSalesPrediction(userId, 'day');
 
             if (predictions && predictions.length > 0) {
-                console.log(`✅ Got ${predictions.length} predictions from Nixtla`);
+                console.log(`✅ Got ${predictions.length} predictions from TimesFM`);
 
-                // Format for chart display: Take the last 14 days (usually 7 historical + 7 forecast)
-                // The service returns 31 historical points + 7 forecast points = 38
+                // Filter predictions based on date range if provided
+                let filteredPredictions = predictions;
+                if (dateRange && dateRange.from && dateRange.to) {
+                    filteredPredictions = predictions.filter(p => {
+                        const pDate = new Date(p.date);
+                        return pDate >= dateRange.from && pDate <= dateRange.to;
+                    });
+                } else {
+                    // Default fallback: Last 14 days
+                    filteredPredictions = predictions.slice(-14);
+                }
+
                 const days = ['Dom', 'Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab'];
-                const relevantWindow = predictions.slice(-14);
 
-                return relevantWindow.map((pred) => {
+                return filteredPredictions.map((pred) => {
                     const date = new Date(pred.date);
                     const dayName = days[date.getDay()];
 
@@ -209,8 +256,10 @@ export /**
                 });
             }
 
-            // Fallback: If Nixtla fails, show historical data only
-            console.log("⚠️ Nixtla predictions not available, showing historical data only");
+            // Fallback: If TimesFM fails, show historical data only
+            console.warn("⚠️ TimesFM predictions not available/failed. Falling back to robust historical data query.");
+
+            // Fetch all sales for filtering (or range-limited if index allows)
             let q = query(
                 collection(db, "sales"),
                 where("tenant_id", "==", userId)
@@ -224,31 +273,70 @@ export /**
             const sales = snapshot.docs.map(d => {
                 const data = d.data();
                 let dateObj = new Date();
-                if (data.created_at?.toDate) {
-                    dateObj = data.created_at.toDate();
-                } else if (data.sale_date) {
+                if (data.sale_date) {
                     dateObj = new Date(data.sale_date);
+                } else if (data.created_at?.toDate) {
+                    dateObj = data.created_at.toDate();
                 }
                 return {
                     date: dateObj,
-                    total_price: data.total_price || data.amount || 0
+                    total_price: Number(data.total_price || data.amount || 0)
                 };
             });
 
-            const days = ['Dom', 'Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab'];
-            const historyMap: Record<string, number> = {};
+            // Aggregate by date (YYYY-MM-DD)
+            const salesByDate = new Map<string, number>();
+            const spainTZ = 'Europe/Madrid';
+            const formatDate = (d: Date) => {
+                return new Intl.DateTimeFormat('en-CA', {
+                    timeZone: spainTZ,
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit'
+                }).format(d);
+            };
 
             sales.forEach(s => {
-                const dayName = days[s.date.getDay()];
-                historyMap[dayName] = (historyMap[dayName] || 0) + s.total_price;
+                if (!isNaN(s.date.getTime())) {
+                    // Filter here
+                    if (dateRange && dateRange.from && dateRange.to) {
+                        if (s.date < dateRange.from || s.date > dateRange.to) return;
+                    }
+                    const key = formatDate(s.date);
+                    const current = salesByDate.get(key) || 0;
+                    salesByDate.set(key, current + s.total_price);
+                }
             });
 
-            return days.map(day => ({
-                date: day,
-                actual: historyMap[day] || null,
-                forecast: null,
-                confidence: 0
-            }));
+            // If date range provided, generate series for stored dates. 
+            // If NOT provided, default to last 30 days.
+            let startDate = new Date();
+            startDate.setDate(startDate.getDate() - 30);
+            let endDate = new Date();
+
+            if (dateRange && dateRange.from && dateRange.to) {
+                startDate = dateRange.from;
+                endDate = dateRange.to;
+            }
+
+            const historySeries = [];
+
+            // Loop from start to end date
+            for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+                const key = formatDate(d);
+                const val = salesByDate.get(key) || 0;
+                const daysOfWeek = ['Dom', 'Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab'];
+                historySeries.push({
+                    date: daysOfWeek[d.getDay()], // Display Label
+                    fullDate: d.toISOString(),   // Crucial for KPI filter
+                    actual: val,
+                    forecast: null,
+                    confidence: 0,
+                    isToday: d.toDateString() === new Date().toDateString()
+                })
+            }
+
+            return historySeries;
         } catch (e) {
             console.error("❌ Error in fetchSalesHistory:", e);
             return [];
@@ -297,7 +385,11 @@ export /**
     /**
      * Fetch donation statistics
      */
-    private static async fetchDonationStats(userId: string, locationFilter?: string): Promise<{
+    private static async fetchDonationStats(
+        userId: string,
+        locationFilter?: string,
+        dateRange?: { from: Date, to: Date }
+    ): Promise<{
         totalQuantity: number;
         totalWeight: number;
         totalValue: number;
@@ -306,29 +398,99 @@ export /**
         try {
             // Import donation service dynamically
             const { donationService } = await import('./donationService');
+            // Import emission factors
+            const { getEmissionFactor } = await import('../constants/emissionFactors');
 
-            // Get donation stats from the past 30 days
-            const thirtyDaysAgo = new Date();
-            thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
+            // 1. Fetch Donations
+            // Use getHistory to get all donations. Logic can be refined for timeframe if needed.
             const donations = await donationService.getHistory(userId);
 
-            // Calculate totals from completed donations
-            const totalQuantity = donations.reduce((sum, d) => sum + (d.quantity || 0), 0);
-            const totalWeight = donations.reduce((sum, d) => sum + (d.kg || 0), 0);
-            const totalValue = donations.reduce((sum, d) => sum + (d.value_eur || 0), 0);
+            let donationWeight = 0;
+            let donationQuantity = 0;
+            let donationValue = 0;
+            let donationCo2 = 0;
 
-            // CO2 savings: 2.5 kg CO2 per kg of food waste avoided
-            const co2Saved = totalWeight * 2.5;
+            donations.forEach(d => {
+                // Apply Date Filtering
+                if (dateRange && dateRange.from && dateRange.to) {
+                    const dDate = new Date(d.created_at);
+                    if (dDate < dateRange.from || dDate > dateRange.to) return;
+                }
 
+                const qty = d.quantity || 0;
+                const weight = d.kg || (qty * 0.5); // 0.5kg fallback
+                const value = d.value_eur || 0;
+                // Safe property access using known structure or fallback
+                const category = (d as any).category || (d as any).product_category || 'default';
+                const factor = getEmissionFactor(category);
+
+                donationQuantity += qty;
+                donationWeight += weight;
+                donationValue += value;
+                donationCo2 += (weight * factor);
+            });
+
+            // 2. Fetch Marketplace Sales (Verified Sold Items)
+            // Sales in this context (surplus management) count towards sustainability
+            let salesQuery = query(collection(db, "sales"), where("tenant_id", "==", userId));
+            if (locationFilter) {
+                salesQuery = query(salesQuery, where("location_nick", "==", locationFilter));
+            }
+            const salesSnap = await getDocs(salesQuery);
+            const sales = salesSnap.docs.map(doc => {
+                const d = doc.data();
+                return {
+                    ...d,
+                    // Normalize date
+                    sale_date: d.sale_date ? new Date(d.sale_date) : (d.created_at?.toDate ? d.created_at.toDate() : new Date())
+                }
+            });
+
+            let salesWeight = 0;
+            let salesQuantity = 0;
+            let salesValue = 0;
+            let salesCo2 = 0;
+
+            sales.forEach((s: any) => {
+                // Apply Date Filtering
+                if (dateRange && dateRange.from && dateRange.to) {
+                    if (s.sale_date < dateRange.from || s.sale_date > dateRange.to) return;
+                }
+
+                if (s.products && Array.isArray(s.products)) {
+                    s.products.forEach((p: any) => {
+                        const qty = p.quantity || 1;
+                        const weight = p.kg || (qty * 0.5);
+                        const price = p.price || 0;
+                        const category = p.category || p.product_category || 'default';
+                        const factor = getEmissionFactor(category);
+
+                        salesQuantity += qty;
+                        salesWeight += weight;
+                        salesValue += (price * qty);
+                        salesCo2 += (weight * factor);
+                    });
+                } else {
+                    const qty = s.quantity || 1;
+                    const weight = (qty * 0.5);
+                    const factor = getEmissionFactor('default');
+
+                    salesQuantity += qty;
+                    salesWeight += weight;
+                    salesValue += (s.total_price || 0);
+                    salesCo2 += (weight * factor);
+                }
+            });
+
+            // 3. Aggregate Totals
             return {
-                totalQuantity,
-                totalWeight,
-                totalValue,
-                co2Saved
+                totalQuantity: donationQuantity + salesQuantity,
+                totalWeight: donationWeight + salesWeight,
+                totalValue: donationValue + salesValue,
+                co2Saved: donationCo2 + salesCo2
             };
         } catch (e) {
-            console.error('Error fetching donation stats:', e);
+            console.error('Error fetching sustainability stats:', e);
             return {
                 totalQuantity: 0,
                 totalWeight: 0,

@@ -81,5 +81,6 @@ export const kpiDefinitions: Record<string, string> = {
     "Registro de Pérdidas y Mermas": "Libro digital obligatorio para registrar y justificar cualquier alimento desechado.",
     "Gestor de Residuos": "Información y contratos con las empresas autorizadas para la recolección de residuos.",
     "Registro de Formación del Personal": "Evidencias de capacitación a empleados sobre protocolos de prevención de desperdicio.",
-    "Inventario de Productos": "Gestión completa del stock con alertas de caducidad y sugerencias de acción."
+    "Inventario de Productos": "Gestión completa del stock con alertas de caducidad y sugerencias de acción.",
+    "Análisis de Ciclo de Vida (IA)": "Clasifica automáticamente tus productos en 'Estrellas en Ascenso' (tendencia positiva) o 'En Declive' (tendencia negativa) basándose en las predicciones futuras de la IA."
 };

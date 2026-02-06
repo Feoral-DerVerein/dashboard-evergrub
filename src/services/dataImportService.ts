@@ -1,22 +1,16 @@
 import { db } from "@/lib/firebase";
 import {
   collection,
-  addDoc,
   writeBatch,
   doc,
-  Timestamp,
   setDoc,
-  query,
-  where,
-  getDocs
 } from "firebase/firestore";
-import { v4 as uuidv4 } from 'uuid';
 import { geminiService } from "./geminiService";
 
 export interface DataImportResult {
   success: boolean;
   message: string;
-  dataType: 'products' | 'sales' | 'transactions' | 'unknown';
+  dataType: 'products' | 'sales' | 'transactions' | 'consumption' | 'waste' | 'unknown';
   recordsImported: number;
 }
 
@@ -72,6 +66,29 @@ interface TransactionRow {
   [key: string]: any;
 }
 
+interface ConsumptionRow {
+  fecha?: string;
+  date?: string;
+  menu?: string;
+  item?: string;
+  comensales_planificados?: number;
+  planned_diners?: number;
+  comensales_reales?: number;
+  served_diners?: number;
+  [key: string]: any;
+}
+
+interface WasteLogRow {
+  fecha?: string;
+  date?: string;
+  item?: string;
+  cantidad?: number;
+  quantity?: number;
+  motivo?: string;
+  reason?: string;
+  [key: string]: any;
+}
+
 /**
  * Convert Excel serial number to JavaScript Date
  */
@@ -124,7 +141,7 @@ const normalizeKeys = (data: any[]): any[] => {
 };
 
 // Detect data type
-const detectDataType = (data: any[]): 'products' | 'sales' | 'transactions' | 'unknown' => {
+const detectDataType = (data: any[]): 'products' | 'sales' | 'transactions' | 'consumption' | 'waste' | 'unknown' => {
   if (data.length === 0) return 'unknown';
 
   const firstRow = data[0];
@@ -138,6 +155,16 @@ const detectDataType = (data: any[]): 'products' | 'sales' | 'transactions' | 'u
 
   const transactionIndicators = ['transaccion', 'transaction', 'tipo', 'type', 'descripcion', 'description'];
   const transactionScore = transactionIndicators.filter(ind => keys.some(k => k.includes(ind))).length;
+
+  // CPI / Public Sector Detection
+  const consumptionIndicators = ['menu', 'comensales', 'diners', 'consumo', 'platos', 'servidos'];
+  const consumptionScore = consumptionIndicators.filter(ind => keys.some(k => k.includes(ind))).length;
+
+  const wasteIndicators = ['residuos', 'mermas', 'sobrante', 'waste', 'motivo', 'reason', 'destino'];
+  const wasteScore = wasteIndicators.filter(ind => keys.some(k => k.includes(ind))).length;
+
+  if (consumptionScore > 1) return 'consumption';
+  if (wasteScore > 1) return 'waste';
 
   if (productScore >= salesScore && productScore >= transactionScore && productScore > 2) {
     return 'products';
@@ -280,8 +307,6 @@ const importSales = async (data: SalesRow[], userId: string): Promise<number> =>
   });
 
   // Process groups
-  // We can't easily batch across multiple collections with logic in between (getting IDs).
-  // But we can batch the inserts if we generate IDs client-side.
   const batch = writeBatch(db);
   let batchCount = 0;
   const MAX_BATCH = 450;
@@ -346,13 +371,6 @@ const importSales = async (data: SalesRow[], userId: string): Promise<number> =>
       if (batchCount >= MAX_BATCH) {
         await batch.commit();
         batchCount = 0;
-        // create new batch? writeBatch() returns a new batch object
-        // Actually no, we need to re-assign or loop differently.
-        // Simplest is to just commit and get a new one, but vars are scoped.
-        // For simplicity in this logic, let's just commit and return if bulk.
-        // Ideally we should manage batch lifecycle carefully.
-        // Let's break for now to avoid complexity or potential errors with re-using committed batch variable name if not careful.
-        // Re-declaring 'batch' is tricky in loop.
       }
 
     } catch (error) {
@@ -419,6 +437,89 @@ const importTransactions = async (data: TransactionRow[], userId: string): Promi
   return imported;
 };
 
+// Import Consumption Logs (CPI)
+const importConsumptionLogs = async (data: ConsumptionRow[], userId: string): Promise<number> => {
+  console.log(`🍽️ Starting consumption log import for user ${userId}`);
+  let imported = 0;
+  const batch = writeBatch(db);
+  let batchCount = 0;
+
+  for (const row of data) {
+    const date = convertExcelDate(row.fecha || row.date);
+    const item = row.menu || row.item || 'Menu del día';
+    const planned = parseInt(String(row.comensales_planificados || row.planned_diners || 0));
+    const served = parseInt(String(row.comensales_reales || row.served_diners || 0));
+
+    if (!date) continue;
+
+    const ref = doc(collection(db, "consumption_logs"));
+    batch.set(ref, {
+      user_id: userId,
+      tenant_id: userId,
+      date,
+      item,
+      planned_quantity: planned,
+      served_quantity: served,
+      difference: planned - served,
+      type: 'menu_execution',
+      source: 'import',
+      created_at: new Date().toISOString()
+    });
+
+    imported++;
+    batchCount++;
+
+    if (batchCount >= 450) {
+      await batch.commit();
+      batchCount = 0;
+    }
+  }
+
+  if (batchCount > 0) await batch.commit();
+  return imported;
+};
+
+// Import Waste Logs (CPI)
+const importWasteLogs = async (data: WasteLogRow[], userId: string): Promise<number> => {
+  console.log(`🗑️ Starting waste log import for user ${userId}`);
+  let imported = 0;
+  const batch = writeBatch(db);
+  let batchCount = 0;
+
+  for (const row of data) {
+    const date = convertExcelDate(row.fecha || row.date);
+    const item = row.item || row.producto || row.nombre || 'Desconocido';
+    const quantity = parseFloat(String(row.cantidad || row.quantity || 0));
+    const reason = row.motivo || row.reason || 'Sobrante de producción';
+
+    if (!quantity) continue;
+
+    const ref = doc(collection(db, "waste_logs"));
+    batch.set(ref, {
+      user_id: userId,
+      tenant_id: userId,
+      date, // Support legacy date field if needed, or stick to created_at
+      created_at: new Date(date).toISOString(), // Map excel date to created_at
+      product_name: item,
+      quantity_kg: quantity, // Assuming kg for public sector limits
+      reason,
+      status: 'recorded',
+      source: 'import'
+    });
+
+    imported++;
+    batchCount++;
+
+    if (batchCount >= 450) {
+      await batch.commit();
+      batchCount = 0;
+    }
+  }
+
+  if (batchCount > 0) await batch.commit();
+  return imported;
+};
+
 export const dataImportService = {
   async processImportedData(jsonData: any[], userId: string): Promise<DataImportResult> {
     try {
@@ -428,7 +529,7 @@ export const dataImportService = {
       if (dataType === 'unknown') {
         return {
           success: false,
-          message: 'Could not detect data type. Make sure your file has proper column headers.',
+          message: 'Could not detect data type. Expected headers for Products, Sales, Consumption (Menús), or Waste (Mermas).',
           dataType: 'unknown',
           recordsImported: 0
         };
@@ -439,7 +540,6 @@ export const dataImportService = {
       switch (dataType) {
         case 'products':
           recordsImported = await importProducts(normalizedData, userId);
-          // Trigger proactive AI analysis (don't await to keep UI snappy)
           if (recordsImported > 0) {
             geminiService.generateOnboardingAnalysis(userId, normalizedData, 'products');
           }
@@ -450,7 +550,14 @@ export const dataImportService = {
         case 'transactions':
           recordsImported = await importTransactions(normalizedData, userId);
           break;
+        case 'consumption':
+          recordsImported = await importConsumptionLogs(normalizedData, userId);
+          break;
+        case 'waste':
+          recordsImported = await importWasteLogs(normalizedData, userId);
+          break;
       }
+
 
       return {
         success: recordsImported > 0,

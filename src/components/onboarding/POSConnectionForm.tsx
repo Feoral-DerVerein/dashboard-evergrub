@@ -59,7 +59,7 @@ const POSConnectionForm = ({
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error', message: string } | null>(null);
 
-  const WEBHOOK_URL = 'https://n8n.srv1024074.hstgr.cloud/webhook/fc7630b0-e2eb-44d0-957d-f55162b32271';
+
   const MAX_PDF_SIZE = 10 * 1024 * 1024; // 10MB in bytes
 
   // Load Spline viewer script
@@ -147,22 +147,27 @@ const POSConnectionForm = ({
     setIsLoading(false);
     toast.success("Google Sheets connected successfully!");
   };
-  const handleManualDataSubmit = () => {
-    const n8nPayload = {
-      source_type: "manual",
-      business_name: form.getValues("businessName") || "Unknown",
-      business_type: form.getValues("businessType") || "Unknown",
-      data_payload: {
-        sales_data: [manualData],
-        inventory_data: [],
-        customer_data: [],
-        timestamp: new Date().toISOString()
-      },
-      webhook_url: "https://your-n8n-webhook-url.com/webhook"
-    };
-    console.log("N8N Manual Data Payload:", n8nPayload);
-    setIsManualEntryOpen(false);
-    toast.success("Manual data saved successfully!");
+  const handleManualDataSubmit = async () => {
+    if (!user?.uid) return;
+
+    try {
+      await addDoc(collection(db, "manual_data_entries"), {
+        userId: user.uid,
+        source_type: "manual",
+        business_name: form.getValues("businessName") || "Unknown",
+        business_type: form.getValues("businessType") || "Unknown",
+        data_payload: {
+          sales_data: [manualData],
+          timestamp: new Date().toISOString()
+        }
+      });
+
+      setIsManualEntryOpen(false);
+      toast.success("Manual data saved successfully!");
+    } catch (error) {
+      console.error("Error saving manual data", error);
+      toast.error("Failed to save data");
+    }
   };
   const handleJsonFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -270,36 +275,36 @@ Example Cafe,2500,150,Coffee|Pastries|Sandwiches,16.50`;
     label: "Custom/Other"
   }];
   const handleSubmit = async (data: FormData) => {
+    if (!user?.uid) {
+      toast.error("User not authenticated");
+      return;
+    }
+
     setIsLoading(true);
     setStatus("idle");
     setErrorMessage("");
+
     try {
-      // Simulate API call - replace with actual webhook URL
-      const webhookUrl = "https://your-n8n-webhook-url.com/webhook";
-      const response = await fetch(webhookUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          ...data,
-          timestamp: new Date().toISOString(),
-          userId: user?.uid // Replace with actual user ID
-        })
+      // Save connection details to Firestore
+      await addDoc(collection(db, "pos_connections"), {
+        ...data,
+        userId: user.uid,
+        createdAt: new Date().toISOString(),
+        status: 'pending_sync'
       });
-      if (response.ok) {
-        setStatus("success");
-        // Complete after showing success message
-        setTimeout(() => {
-          onComplete();
-        }, 3000);
-      } else {
-        throw new Error("Connection failed");
-      }
+
+      setStatus("success");
+      toast.success("Connection settings saved successfully!");
+
+      // Complete after showing success message
+      setTimeout(() => {
+        onComplete();
+      }, 2000);
+
     } catch (error) {
       console.error("Error connecting POS:", error);
       setStatus("error");
-      setErrorMessage("Connection error. Please check your API Key and try again. If the problem persists, contact support.");
+      setErrorMessage("Could not save connection settings. Please try again.");
     } finally {
       setIsLoading(false);
     }

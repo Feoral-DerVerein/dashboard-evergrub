@@ -22,23 +22,40 @@ export { productImageService } from "./productImageService";
 export const productService = {
   // Helper to map doc
   _mapDoc(docSnap: any): Product {
-    return { id: docSnap.id, ...docSnap.data() } as unknown as Product;
-    // Note: Product.id in types is usually number, but Firestore is string. 
-    // We might need to cast or update types types/product.types.ts 
-    // For now, assuming Product interface tolerates string or we cast.
+    const data = docSnap.data();
+    return {
+      id: docSnap.id,
+      ...data,
+      // Ensure SKU always exists for frontend consistency
+      sku: data.sku || data.barcode || docSnap.id
+    } as unknown as Product;
   },
 
   async getProductById(id: number | string): Promise<Product | null> {
     try {
       const docRef = doc(db, "products", String(id));
-      // Use getDoc if we had the precise ID, but id might be number or string.
-      // If we migrated numbered IDs to string IDs, direct getDoc works.
-      // If not, we query. Assuming string IDs for Firestore.
-      // But types say number. Let's assume we use auto-generated IDs (strings) from now on.
-      // If 'id' is number (mock), we search by custom field 'legacyId' or restart.
-      // For migration: We just start fresh with Firestore IDs.
-      return null; // TODO: Implement specific ID fetch if needed
+      const snap = await getDoc(docRef);
+      return snap.exists() ? this._mapDoc(snap) : null;
     } catch (e) { return null; }
+  },
+
+  async getProductBySku(sku: string): Promise<Product | null> {
+    try {
+      // Assuming 'sku' field exists. If not, this index-based query might be needed.
+      const q = query(
+        collection(db, "products"),
+        where("sku", "==", sku),
+        limit(1)
+      );
+      const snapshot = await getDocs(q);
+      if (!snapshot.empty) {
+        return this._mapDoc(snapshot.docs[0]);
+      }
+      return null;
+    } catch (error) {
+      console.error("Error fetching product by SKU:", error);
+      return null;
+    }
   },
 
   async getProductsByUser(userId: string): Promise<Product[]> {
@@ -77,9 +94,18 @@ export const productService = {
       const user = auth.currentUser;
       if (!user) throw new Error("No user authenticated");
 
+      // Auto-generate SKU if missing for Data Integrity
+      let finalSku = product.sku;
+      if (!finalSku) {
+        const cleanName = (product.name || 'PRODUCT').replace(/\s+/g, '').toUpperCase().substring(0, 5);
+        const timestamp = Date.now().toString().slice(-6);
+        finalSku = `GEN-${cleanName}-${timestamp}`;
+      }
+
       const dataToSave = {
         ...product,
         product_name: product.name || (product as any).product_name, // Map for compatibility
+        sku: finalSku,
         tenant_id: user.uid,
         user_id: user.uid, // Keep user_id for legacy/security consistency
         created_at: product.created_at || new Date().toISOString()
@@ -101,29 +127,26 @@ export const productService = {
   },
 
   async updateProduct(id: number | string, updates: Partial<Product>): Promise<Product> {
-    try {
-      const docRef = doc(db, "products", String(id));
+    // try/catch removed to fix lint no-useless-catch
+    const docRef = doc(db, "products", String(id));
 
-      // Audit Log (Need old value)
-      const docSnap = await getDoc(docRef);
-      const oldData = docSnap.exists() ? docSnap.data() : null;
+    // Audit Log (Need old value)
+    const docSnap = await getDoc(docRef);
+    const oldData = docSnap.exists() ? docSnap.data() : null;
 
-      await updateDoc(docRef, updates);
+    await updateDoc(docRef, updates);
 
-      const user = auth.currentUser;
-      if (user) {
-        await AuditService.logProductChange(user.uid, user.email || '', String(id), oldData, updates, 'UPDATE');
+    const user = auth.currentUser;
+    if (user) {
+      await AuditService.logProductChange(user.uid, user.email || '', String(id), oldData, updates, 'UPDATE');
 
-        // Specialized stock change log
-        if (oldData && updates.quantity !== undefined && updates.quantity !== oldData.quantity) {
-          await AuditService.logStockChange(user.uid, user.email || '', String(id), Number(oldData.quantity || 0), Number(updates.quantity || 0));
-        }
+      // Specialized stock change log
+      if (oldData && updates.quantity !== undefined && updates.quantity !== oldData.quantity) {
+        await AuditService.logStockChange(user.uid, user.email || '', String(id), Number(oldData.quantity || 0), Number(updates.quantity || 0));
       }
-
-      return { id, ...updates } as Product;
-    } catch (error) {
-      throw error;
     }
+
+    return { id, ...updates } as Product;
   },
 
   async deleteProduct(id: number | string): Promise<boolean> {

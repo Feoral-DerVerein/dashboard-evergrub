@@ -31,7 +31,9 @@ class ForecastSynchronizer:
         # 2. Fetch sales history for this tenant
         all_sales = self.db.fetch_sales_history(tenant_id=tenant_id, days=90)
         
-        predictions_to_save = []
+        # Prepare Batch Data
+        batch_history = []
+        import pandas as pd
         
         for product in products:
             product_id = product['id']
@@ -43,36 +45,60 @@ class ForecastSynchronizer:
             
             if len(product_sales) < 5:
                 continue
-                
-            history_data = [{'date': s['date'], 'value': s.get('quantity', s.get('value', 0))} for s in product_sales]
             
-            # Generate Forecasts for multiple scenarios
-            scenarios = ['base', 'optimistic', 'crisis']
-            
-            for scenario in scenarios:
-                multiplier = 1.0
-                if scenario == 'optimistic': multiplier = 1.2
-                if scenario == 'crisis': multiplier = 0.7
-                
-                forecast_result = self.forecaster.train_and_predict(history_data, periods=days_to_forecast)
-                
-                for day in forecast_result:
-                    predictions_to_save.append({
-                        "product_id": product_id,
-                        "tenant_id": tenant_id,
-                        "forecast_date": day['date'],
-                        "predicted_demand": round(day['predicted_demand'] * multiplier, 2),
-                        "confidence_lower": round(day['confidence_lower'] * multiplier, 2),
-                        "confidence_upper": round(day['confidence_upper'] * multiplier, 2),
-                        "scenario": scenario,
-                        "model_version": "v1.0-prophet"
-                    })
+            for s in product_sales:
+                batch_history.append({
+                    'unique_id': product_id,
+                    'ds': s['date'],
+                    'y': s.get('quantity', s.get('value', 0))
+                })
         
+        if not batch_history:
+            logger.warning("No sufficient history found for any product.")
+            return {"status": "skipped", "reason": "no_history"}
+            
+        logger.info(f"Preparing batch forecast for {len(products)} products with {len(batch_history)} data points.")
+        
+        df_batch = pd.DataFrame(batch_history)
+        predictions_to_save = []
+        
+        # Generator Forecasts for multiple scenarios (Batch Optimized)
+        scenarios = ['base', 'optimistic', 'crisis']
+        
+        for scenario in scenarios:
+            multiplier = 1.0
+            if scenario == 'optimistic': multiplier = 1.2
+            if scenario == 'crisis': multiplier = 0.7
+            
+            # One call per scenario for ALL products
+            # (Note: In a pure production setup, we might run base once and apply multipliers, 
+            # but running batch_predict ensures model consistency if we add regressors later)
+            
+            # For efficiency in this specific logical step (simple multiplier), 
+            # we can run batch_predict ONCE for 'base' and then just math the rest.
+            # But let's keep it robust: run predict once, then multiply results.
+            
+            if scenario == 'base':
+                base_forecast_results = self.forecaster.batch_predict(df_batch, periods=days_to_forecast)
+                
+            # Use base results and apply multiplier
+            for res in base_forecast_results:
+                predictions_to_save.append({
+                    "product_id": res['product_id'],
+                    "tenant_id": tenant_id,
+                    "forecast_date": res['date'],
+                    "predicted_demand": round(res['predicted_demand'] * multiplier, 2),
+                    "confidence_lower": round(res['confidence_lower'] * multiplier, 2),
+                    "confidence_upper": round(res['confidence_upper'] * multiplier, 2),
+                    "scenario": scenario,
+                    "model_version": "v2.0-batch"
+                })
+
         # 4. Save to DB
         if predictions_to_save:
             success = self.db.save_predictions(predictions_to_save)
             if success:
-                logger.info(f"Successfully saved {len(predictions_to_save)} predictions.")
+                logger.info(f"Successfully saved {len(predictions_to_save)} predictions (Batch Mode).")
                 return {"status": "success", "count": len(predictions_to_save)}
             else:
                 logger.error("Failed to save predictions.")

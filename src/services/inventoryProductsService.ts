@@ -13,6 +13,7 @@ export interface InventoryProduct {
   barcode?: string;
   arrival_date?: string;
   expiration_date?: string;
+  shelf_life_days?: number; // New: Auto-calculate expiration based on this
   location?: any;
   user_id?: string;
   created_at: string;
@@ -41,6 +42,7 @@ const getMockInventory = (): InventoryProduct[] => {
       barcode: '8412345678902',
       arrival_date: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
       expiration_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      shelf_life_days: 30, // Default for coffee
       location: { zone: 'B', shelf: 3 },
       user_id: 'user-1',
       created_at: new Date().toISOString(),
@@ -74,6 +76,7 @@ export const inventoryProductsService = {
             barcode: data.barcode || data.sku || "",
             arrival_date: data.created_at?.toDate?.()?.toISOString() || data.created_at || new Date().toISOString(),
             expiration_date: data.expiration_date || data.expiryDate || data.expirationDate || "",
+            shelf_life_days: Number(data.shelf_life_days) || 0, // Map new field
             user_id: data.tenant_id || data.user_id,
             created_at: data.created_at?.toDate?.()?.toISOString() || data.created_at || new Date().toISOString(),
             updated_at: new Date().toISOString(),
@@ -183,6 +186,20 @@ export const inventoryProductsService = {
       return true;
     } catch (error) {
       console.error("Error updating stock:", error);
+      return false;
+    }
+  },
+
+  async updateProduct(productId: string, updates: Partial<InventoryProduct>): Promise<boolean> {
+    try {
+      const productRef = doc(db, "products", productId);
+      await updateDoc(productRef, {
+        ...updates,
+        updated_at: new Date().toISOString()
+      });
+      return true;
+    } catch (error) {
+      console.error("Error updating product:", error);
       return false;
     }
   }

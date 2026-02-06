@@ -61,148 +61,7 @@ import { cn } from "@/lib/utils";
 import { DateRange } from "react-day-picker";
 
 type TimeFilterPeriod = "Today" | "Week" | "Month" | "Quarter" | "Year";
-const chartDataSamples: Record<TimeFilterPeriod, {
-  label: string;
-  value: number;
-}[]> = {
-  Today: [{
-    label: "9AM",
-    value: 200
-  }, {
-    label: "10AM",
-    value: 320
-  }, {
-    label: "11AM",
-    value: 450
-  }, {
-    label: "12PM",
-    value: 600
-  }, {
-    label: "1PM",
-    value: 520
-  }, {
-    label: "2PM",
-    value: 680
-  }, {
-    label: "3PM",
-    value: 740
-  }, {
-    label: "4PM",
-    value: 820
-  }, {
-    label: "5PM",
-    value: 900
-  }],
-  Week: [{
-    label: "Mon",
-    value: 2500
-  }, {
-    label: "Tue",
-    value: 1500
-  }, {
-    label: "Wed",
-    value: 3500
-  }, {
-    label: "Thu",
-    value: 4000
-  }, {
-    label: "Fri",
-    value: 4500
-  }, {
-    label: "Sat",
-    value: 4000
-  }, {
-    label: "Sun",
-    value: 4200
-  }],
-  Month: [{
-    label: "W1",
-    value: 8200
-  }, {
-    label: "W2",
-    value: 9100
-  }, {
-    label: "W3",
-    value: 8800
-  }, {
-    label: "W4",
-    value: 9800
-  }],
-  Quarter: [{
-    label: "W1",
-    value: 3000
-  }, {
-    label: "W2",
-    value: 3600
-  }, {
-    label: "W3",
-    value: 4200
-  }, {
-    label: "W4",
-    value: 3900
-  }, {
-    label: "W5",
-    value: 4400
-  }, {
-    label: "W6",
-    value: 4800
-  }, {
-    label: "W7",
-    value: 5100
-  }, {
-    label: "W8",
-    value: 5300
-  }, {
-    label: "W9",
-    value: 5500
-  }, {
-    label: "W10",
-    value: 5700
-  }, {
-    label: "W11",
-    value: 5900
-  }, {
-    label: "W12",
-    value: 6100
-  }],
-  Year: [{
-    label: "Jan",
-    value: 12000
-  }, {
-    label: "Feb",
-    value: 11500
-  }, {
-    label: "Mar",
-    value: 14000
-  }, {
-    label: "Apr",
-    value: 13500
-  }, {
-    label: "May",
-    value: 15000
-  }, {
-    label: "Jun",
-    value: 14500
-  }, {
-    label: "Jul",
-    value: 16000
-  }, {
-    label: "Aug",
-    value: 15800
-  }, {
-    label: "Sep",
-    value: 14900
-  }, {
-    label: "Oct",
-    value: 15500
-  }, {
-    label: "Nov",
-    value: 16200
-  }, {
-    label: "Dec",
-    value: 17000
-  }]
-};
+
 // Component definitions moved to separate files for better code organization
 const KPI = () => {
   const [activeTimeFilter, setActiveTimeFilter] = useState<TimeFilterPeriod>("Week");
@@ -286,7 +145,7 @@ const KPI = () => {
     selectedLocation,
     setSelectedLocation,
     userRole,
-  } = useUnifiedDashboard();
+  } = useUnifiedDashboard(date && date.from && date.to ? { from: date.from, to: date.to } : undefined);
 
   // Debug: Log unified dashboard data
   console.log('📊 useUnifiedDashboard returned:', {
@@ -345,11 +204,8 @@ const KPI = () => {
         setSuppliers(realSuppliers);
       } else {
         // Fallback if no brands found
-        setSuppliers([
-          { id: '1', name: 'Local Farm Co.', type: 'produce' },
-          { id: '2', name: 'Organic Supply', type: 'organic' },
-          { id: '3', name: 'Fresh Distributors', type: 'dairy' }
-        ]);
+        // Fallback if no brands found
+        setSuppliers([]);
       }
 
       // 4. Fetch Advanced Analytics (Risk, Top Products, Recommendations)
@@ -381,7 +237,7 @@ const KPI = () => {
     loadRealData();
   }, []);
 
-  // Update realData state when salesStats OR date change
+  // Update realData state when salesStats changes
   useEffect(() => {
     // Helper to format currency
     const formatCurrency = (value: number) => {
@@ -393,55 +249,29 @@ const KPI = () => {
       }).format(value);
     };
 
-    if (salesStats && salesStats.totalSales > 0 && date?.from && date?.to) {
-      // 1. Calculate Filtered Sales from History
-      const filteredSales = (salesHistory || [])
-        .filter(item => {
-          const itemDate = new Date(item.fullDate);
-          return isWithinInterval(itemDate, { start: date.from!, end: date.to! });
-        })
-        .reduce((sum, item) => sum + item.actual, 0);
-
-      // 2. Calculate Ratio (Filtered / Total) to approximate other metrics
-      // If totalSales is 0 avoid NaN. If filteredSales is 0 ratio is 0.
-      const ratio = salesStats.totalSales > 0 ? filteredSales / salesStats.totalSales : 0;
-
-      console.log('📅 Date Filter Applied:', date.from, 'to', date.to);
-      console.log('📊 Filtered Sales:', filteredSales, 'Ratio:', ratio);
-
-      setRealData(prev => ({
-        ...prev,
-        totalSales: formatCurrency(filteredSales),
-        salesTrend: "+0%", // Dynamic trend calculation is complex, keeping proportional or static for MVP
-        transactions: Math.round(salesStats.totalTransactions * ratio).toString(),
-        transactionsTrend: "+0%",
-        profit: formatCurrency(salesStats.totalProfit * ratio),
-        profitTrend: "+0%",
-        revenue: formatCurrency(salesStats.totalRevenue * ratio),
-        revenueTrend: "+0%",
-        avgOrderValue: formatCurrency(salesStats.averageOrderValue), // Average likely remains similar
-        avgOrderTrend: "+0%",
-        savings: formatCurrency((kpiMetrics?.operationalSavings?.rawValue || 0) * ratio),
-        // Applying ratio to sustainability metrics too if they are cumulative
-        co2Saved: `${Math.round((kpiMetrics?.co2Impact?.rawValue || 0) * ratio)} kg`,
-        foodWasteReduced: `${Math.round((kpiMetrics?.wasteReduction?.value ? parseFloat(kpiMetrics.wasteReduction.value as string) : 0) * ratio)} kg`
-      }));
-    } else if (salesStats && salesStats.totalSales > 0) {
-      // Fallback to Total if no date range
+    if (salesStats) {
       setRealData(prev => ({
         ...prev,
         totalSales: formatCurrency(salesStats.totalSales),
+        salesTrend: "+0%",
         transactions: salesStats.totalTransactions.toString(),
+        transactionsTrend: "+0%",
         profit: formatCurrency(salesStats.totalProfit),
+        profitTrend: "+0%",
         revenue: formatCurrency(salesStats.totalRevenue),
+        revenueTrend: "+0%",
         avgOrderValue: formatCurrency(salesStats.averageOrderValue),
+        avgOrderTrend: "+0%",
         savings: kpiMetrics?.operationalSavings?.value ? String(kpiMetrics.operationalSavings.value) : "$0",
+        co2Saved: String(kpiMetrics?.co2Impact?.value || "0 kg"),
+        foodWasteReduced: String(kpiMetrics?.wasteReduction?.value || "0 kg")
       }));
     }
-  }, [salesStats, isUnifiedLoading, unifiedError, date, salesHistory, kpiMetrics]);
+  }, [salesStats, kpiMetrics, t]);
 
   // Derived chart data from active period
-  const chartData = chartDataSamples[activeTimeFilter] ?? chartDataSamples["Week"];
+  // Derived chart data from active period
+  const chartData = []; // Removed simulated samples
   const handleTimeFilterClick = (filter: TimeFilterPeriod) => {
     setActiveTimeFilter(filter);
   };
@@ -569,32 +399,7 @@ const KPI = () => {
               <div className="flex items-center gap-4">
                 <h1 className="text-3xl font-bold tracking-tight text-gray-900">Dashboard</h1>
 
-                {/* Location Selector - Admin Only */}
-                {userRole === 'admin' ? (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" className="flex items-center gap-2 border-gray-200">
-                        <Home className="w-4 h-4 text-gray-500" />
-                        <span>{selectedLocation || 'Todas las sedes'}</span>
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="w-[200px]">
-                      <DropdownMenuItem onClick={() => setSelectedLocation(undefined)}>
-                        Todas las sedes
-                      </DropdownMenuItem>
-                      {integrations.filter(i => i.location_nick).map(lib => (
-                        <DropdownMenuItem key={lib.id} onClick={() => setSelectedLocation(lib.location_nick)}>
-                          {lib.location_nick}
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : (
-                  <div className="flex items-center gap-2 px-3 py-2 bg-gray-50 border border-gray-200 rounded-md text-gray-600 text-sm">
-                    <Home className="w-4 h-4 text-gray-500" />
-                    <span>{selectedLocation || 'Sede Local'}</span>
-                  </div>
-                )}
+                {/* Location Selector Removed - Handled by Top/Sidebar Nav */}
 
               </div>
             </div>
@@ -606,7 +411,7 @@ const KPI = () => {
       <section className="px-6 mt-0 mb-8 space-y-6">
 
         {/* Date Filter Bar */}
-        <div className="flex items-center justify-between bg-gray-50/50 p-2 rounded-lg border border-gray-100">
+        <div className="flex items-center gap-4 bg-gray-50/50 p-2 rounded-lg border border-gray-100 w-fit">
           <div className="flex items-center gap-2">
             <CalendarIcon className="w-5 h-5 text-gray-500 ml-2" />
             <span className="text-sm font-medium text-gray-700">Periodo de Análisis:</span>
@@ -662,7 +467,7 @@ const KPI = () => {
 
         {/* KPI Metrics - Expanded with Profit, Savings, Revenue */}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-          <MetricCard icon={AreaChart} value={realData.totalSales} label={t('kpi.metrics.total_sales')} trend={realData.salesTrend} />
+          <MetricCard icon={BarChart3} value={realData.totalSales} label={t('kpi.metrics.total_sales')} trend={realData.salesTrend} />
           <MetricCard icon={Lock} value={realData.transactions} label={t('kpi.metrics.transactions')} trend={realData.transactionsTrend} />
           <MetricCard icon={Package} value={realData.profit} label={t('kpi.metrics.profit')} trend={realData.profitTrend} />
           <MetricCard icon={AlertTriangle} value={realData.savings} label={t('kpi.metrics.operational_savings')} trend={realData.savingsTrend} />
@@ -670,16 +475,7 @@ const KPI = () => {
           <MetricCard icon={User} value={realData.avgOrderValue} label={t('kpi.metrics.avg_order_value')} trend={realData.avgOrderTrend} />
         </div>
 
-        {/* Surprise Bags Performance - Moved To Top */}
-        <div className="mt-6">
-          <h3 className="text-lg font-semibold mb-3">{t('kpi.surprise_bags.performance_title')}</h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-stretch">
-            <SustainabilityCard label={t('kpi.surprise_bags.active')} value={products.filter(p => p.isSurpriseBag && Number(p.quantity) > 0).length.toString()} subtext={t('kpi.surprise_bags.total_created', { count: products.filter(p => p.isSurpriseBag).length })} />
-            <SustainabilityCard label={t('kpi.surprise_bags.revenue')} value={`$${Math.round(parseFloat(realData.totalSales.replace(/[$,]/g, '')) * 0.15).toLocaleString()}`} subtext={t('kpi.surprise_bags.sales_percentage')} />
-            <SustainabilityCard label={t('kpi.surprise_bags.waste_prevented')} value={`${Math.round(products.filter(p => p.isSurpriseBag).length * 2.5)} kg`} subtext={t('kpi.surprise_bags.through_bags')} />
-            <SustainabilityCard label={t('kpi.surprise_bags.environmental_impact')} value={`${Math.round(products.filter(p => p.isSurpriseBag).length * 1.8)} kg CO₂`} subtext={t('kpi.surprise_bags.emissions_saved')} />
-          </div>
-        </div>
+
 
         {/* Sustainability Impact - Core Negentropy Metric */}
         <div className="mt-6">
@@ -688,14 +484,14 @@ const KPI = () => {
             <div className="stagger-item">
               <SustainabilityCard
                 label={t('kpi.sustainability.co2_saved')}
-                value={kpiMetrics?.co2Impact?.value || "0 kg"}
+                value={String(kpiMetrics?.co2Impact?.value || "0 kg")}
                 subtext={kpiMetrics?.co2Impact?.change || "+0%"}
               />
             </div>
             <div className="stagger-item">
               <SustainabilityCard
                 label={t('kpi.sustainability.waste_reduced')}
-                value={kpiMetrics?.wasteReduction?.value || "0 kg"}
+                value={String(kpiMetrics?.wasteReduction?.value || "0 kg")}
                 subtext={kpiMetrics?.wasteReduction?.description || "via donaciones"}
               />
             </div>
@@ -708,12 +504,12 @@ const KPI = () => {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-stretch">
             <SustainabilityCard
               label={t('kpi.sustainability.cost_savings')}
-              value={kpiMetrics?.operationalSavings?.value || "$0"}
+              value={String(kpiMetrics?.operationalSavings?.value || "$0")}
               subtext={kpiMetrics?.operationalSavings?.change || "+0%"}
             />
             <SustainabilityCard
               label={t('kpi.sustainability.food_waste_reduced')}
-              value={kpiMetrics?.wasteReduction?.value || "0 kg"}
+              value={String(kpiMetrics?.wasteReduction?.value || "0 kg")}
               subtext={kpiMetrics?.wasteReduction?.change || "+0%"}
             />
           </div>
@@ -795,81 +591,12 @@ const KPI = () => {
       <main className="px-6 md:grid md:grid-cols-4 md:gap-6">
         {/* KPI groups in a single row */}
         <section className="md:col-span-4 order-1 md:order-0 mt-6">
-          {/* Forecasting Overview */}
-          <div className="mb-8">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-semibold text-foreground">{t('kpi_sections.forecasting_overview')}</h2>
-            </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-              {/* Sales Forecast Card - Adapted from Unified Data */}
-              {(() => {
-                // Adapt salesHistory to SalesForecast format
-                const items = (salesHistory || []).map(item => ({
-                  day: item.date,
-                  fullDate: item.fullDate,
-                  forecast: item.forecast, // Keep as is (could be null)
-                  actual: item.actual, // Keep as is (could be null)
-                  confidence: item.confidence || 0,
-                  isToday: item.isToday || false
-                }));
-
-                console.log('📈 [KPI.tsx] Raw salesHistory:', salesHistory?.length || 0, 'items');
-                console.log('📈 [KPI.tsx] Mapped items:', items.length, items);
-
-                const todayIndex = items.findIndex(i => i.isToday);
-                // Important: Slice history and forecast correctly
-                // pastItems includes Today
-                const pastItems = todayIndex >= 0 ? items.slice(0, todayIndex + 1) : items;
-                // futureItems starts from the day AFTER today
-                const futureItems = todayIndex >= 0 ? items.slice(todayIndex + 1) : [];
-
-                console.log('📈 Chart Data Breakdown:', {
-                  totalPoints: items.length,
-                  todayIndex,
-                  pastPoints: pastItems.length,
-                  futurePoints: futureItems.length,
-                  firstFutureDay: futureItems[0]?.day,
-                  samplePast: pastItems.slice(-2),
-                  sampleFuture: futureItems.slice(0, 2)
-                });
-
-                const next7Days = items;
-                const totalForecast = futureItems.reduce((sum, item) => sum + (item.forecast || 0), 0);
-                const totalActual = pastItems.reduce((sum, item) => sum + (item.actual || 0), 0);
-
-                // Calculate real growth: (forecast - actual) / actual * 100
-                let growthVsLastWeek = 0;
-                if (totalActual > 0) {
-                  growthVsLastWeek = ((totalForecast - totalActual) / totalActual) * 100;
-                }
-
-                // Mock sales forecast object
-                const adaptedSalesForecast = {
-                  next7Days: next7Days as any, // Temporary cast until interface update
-                  totalForecast,
-                  growthVsLastWeek: Number(growthVsLastWeek.toFixed(1)),
-                  confidenceScore: 88,
-                  isToday: items.find(i => i.isToday)?.fullDate // Use fullDate as unique reference
-                };
-
-
-                return <SalesForecastCard data={adaptedSalesForecast} isLoading={isUnifiedLoading} />;
-              })()}
-
-              {/* Key Influencing Factors Card */}
-              <InfluencingFactorsCard data={factorsData} isLoading={isUnifiedLoading} />
-            </div>
-
-            {/* Top Products Forecast Table - Mock Data */}
-            {/* Top Products Forecast Table */}
-            <TopProductsForecastCard data={topProductsData} isLoading={isUnifiedLoading || loadingInventory} />
-          </div>
 
           {/* Forecast Engine Section */}
           <div className="mb-8">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-semibold text-foreground">{t('kpi_sections.forecast_engine')}</h2>
+
             </div>
             <ForecastEngineCard isLoading={isUnifiedLoading} />
           </div>
@@ -877,7 +604,7 @@ const KPI = () => {
           {/* Pricing Engine Section */}
           <div className="mb-8">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-semibold text-foreground">{t('kpi_sections.pricing_engine')}</h2>
+
             </div>
             <PricingEngineCard isLoading={isUnifiedLoading} />
           </div>
@@ -885,7 +612,7 @@ const KPI = () => {
           {/* Inventory Optimizer Section */}
           <div className="mb-8">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-semibold text-foreground">{t('kpi_sections.inventory_optimizer')}</h2>
+
             </div>
             <InventoryOptimizerCard isLoading={isUnifiedLoading} />
           </div>
@@ -893,7 +620,7 @@ const KPI = () => {
           {/* Risk Engine & Recommendation Engine - Same Row */}
           <div className="mb-8">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-semibold text-foreground">{t('kpi_sections.risk_engine')}</h2>
+
               <div className="flex gap-2">
                 <Button
                   variant="outline"

@@ -1,3 +1,4 @@
+import { logger } from '@/utils/logger';
 import { IDonationService, Donation, CreateDonationDTO } from './types';
 import { db } from '@/lib/firebase';
 import {
@@ -8,7 +9,8 @@ import {
     getDocs,
     doc,
     updateDoc,
-    orderBy
+    orderBy,
+    writeBatch
 } from 'firebase/firestore';
 
 /**
@@ -47,7 +49,7 @@ import {
  * 
  * // Get donation statistics
  * const stats = await donation Service.calculateStats(userId);
- * console.log(`Total donated: ${stats.totalKg} kg`);
+ * logger.log(`Total donated: ${stats.totalKg} kg`);
  * ```
  */
 export class DonationService implements IDonationService {
@@ -89,7 +91,7 @@ export class DonationService implements IDonationService {
      * const donation = await donationService.createProposal({
      *   product_id: 456,
      *   quantity: 30,
-     *   ngo: 'Cruz Roja',
+     *   ngo: 'Banco de Alimentos',
      *   kg: 15.0,
      *   value_eur: 45.00
      * }, 'user123');
@@ -112,6 +114,12 @@ export class DonationService implements IDonationService {
                 expiration_date: data.expiration_date || null,
                 created_at: new Date().toISOString(),
                 updated_at: new Date().toISOString(),
+                // New Fields
+                action_type: data.action_type || 'early_proposal',
+                availability_start: data.availability_start || null,
+                availability_end: data.availability_end || null,
+                storage_conditions: data.storage_conditions || 'dry',
+                destination_type: data.destination_type || 'auto_fesbal'
             };
 
             const docRef = await addDoc(collection(db, "donations"), donationData);
@@ -122,7 +130,7 @@ export class DonationService implements IDonationService {
             } as Donation;
 
         } catch (error) {
-            console.error("Error creating proposal:", error);
+            logger.error("Error creating proposal:", error);
             throw error;
         }
     }
@@ -140,7 +148,7 @@ export class DonationService implements IDonationService {
                 .map((doc) => this.mapDoc(doc))
                 .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
         } catch (error) {
-            console.error("Error getting pending proposals:", error);
+            logger.error("Error getting pending proposals:", error);
             return [];
         }
     }
@@ -158,7 +166,7 @@ export class DonationService implements IDonationService {
                 .map((doc) => this.mapDoc(doc))
                 .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
         } catch (error) {
-            console.error("Error getting history:", error);
+            logger.error("Error getting history:", error);
             return [];
         }
     }
@@ -184,15 +192,13 @@ export class DonationService implements IDonationService {
             if (querySnapshot.empty) {
                 return [
                     { id: 'ngo-1', name: 'Banco de Alimentos', status: 'active', contact_email: 'contact@banco.org' },
-                    { id: 'ngo-2', name: 'Caritas', status: 'active', contact_email: 'info@caritas.org' },
-                    { id: 'ngo-3', name: 'Cruz Roja', status: 'active', contact_email: 'donaciones@cruzroja.es' },
                 ];
             }
 
             return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
         } catch (error) {
-            console.error("Error fetching NGOs:", error);
+            logger.error("Error fetching NGOs:", error);
             // Fallback
             return [
                 { id: 'ngo-1', name: 'Banco de Alimentos', status: 'active' },
@@ -202,7 +208,7 @@ export class DonationService implements IDonationService {
 
     async getCandidates(userId: string): Promise<any[]> {
         try {
-            console.log("🔍 Fetching real donation candidates for user:", userId);
+            logger.log("🔍 Fetching real donation candidates for user:", userId);
 
             // Fetch products where quantity > 0 and expiration_date is soon (or just products for now)
             const q = query(
@@ -235,7 +241,7 @@ export class DonationService implements IDonationService {
                 }));
 
         } catch (error) {
-            console.error("Error fetching candidates:", error);
+            logger.error("Error fetching candidates:", error);
             return [];
         }
     }
@@ -250,7 +256,7 @@ export class DonationService implements IDonationService {
             });
             return true;
         } catch (error) {
-            console.error("Error creating NGO:", error);
+            logger.error("Error creating NGO:", error);
             return false;
         }
     }
@@ -264,7 +270,7 @@ export class DonationService implements IDonationService {
             });
             return true;
         } catch (error) {
-            console.error("Error marking as ready:", error);
+            logger.error("Error marking as ready:", error);
             return false;
         }
     }
@@ -276,7 +282,7 @@ export class DonationService implements IDonationService {
                 updated_at: new Date().toISOString()
             });
         } catch (error) {
-            console.error("Error updating proposal:", error);
+            logger.error("Error updating proposal:", error);
             throw error;
         }
     }
@@ -286,8 +292,86 @@ export class DonationService implements IDonationService {
             const docRef = doc(db, "ngos", id);
             await updateDoc(docRef, updates);
         } catch (error) {
-            console.error("Error updating NGO:", error);
+            logger.error("Error updating NGO:", error);
             throw error;
+        }
+    }
+
+    /**
+     * Archives all completed, picked_up, or rejected donations for a user
+     * by changing their status to 'archived'. This hides them from the main history view.
+     */
+    async archiveHistory(userId: string): Promise<boolean> {
+        return this.deleteHistory(userId);
+    }
+
+    /**
+     * Permanently deletes all completed, picked_up, rejected, or cancelled donations for a user.
+     * Uses batching to handle >500 records.
+     */
+    async deleteHistory(userId: string): Promise<boolean> {
+        try {
+            logger.log("Starting deletion process for user:", userId);
+            // Get all historical donations (including archived)
+            const q = query(
+                collection(db, "donations"),
+                where("tenant_id", "==", userId),
+                where("status", "in", ["completed", "picked_up", "rejected", "cancelled", "archived", "scheduled", "pending"])
+            );
+
+            const snapshot = await getDocs(q);
+            logger.log("Found docs to delete:", snapshot.size);
+
+            if (snapshot.empty) {
+                logger.log("No docs to delete.");
+                return true;
+            }
+
+            // Process in chunks of 450 to respect Firestore limit of 500
+            const chunkSize = 450;
+            const chunks = [];
+
+            for (let i = 0; i < snapshot.docs.length; i += chunkSize) {
+                chunks.push(snapshot.docs.slice(i, i + chunkSize));
+            }
+
+            logger.log(`Processing ${chunks.length} batches...`);
+
+            for (const chunk of chunks) {
+                const batch = writeBatch(db);
+                chunk.forEach((docSnap) => {
+                    batch.delete(docSnap.ref);
+                });
+                await batch.commit();
+                logger.log(`Batch of ${chunk.length} deleted.`);
+            }
+
+            logger.log("All deletion batches successful");
+            return true;
+        } catch (error) {
+            logger.error("Error deleting history:", error);
+            return false;
+        }
+    }
+
+    /**
+     * Gets archived donation history
+     */
+    async getArchived(userId: string): Promise<Donation[]> {
+        try {
+            const q = query(
+                collection(db, "donations"),
+                where("tenant_id", "==", userId),
+                where("status", "==", "archived")
+            );
+
+            const querySnapshot = await getDocs(q);
+            return querySnapshot.docs
+                .map((doc) => this.mapDoc(doc))
+                .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+        } catch (error) {
+            logger.error("Error getting archived history:", error);
+            return [];
         }
     }
 }

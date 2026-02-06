@@ -71,17 +71,22 @@ export class DonationCertificateService {
             year: 'numeric', month: 'long', day: 'numeric'
         });
 
-        const certText = `CERTIFICA:\n\n` +
-            `Que ha recibido de la entidad arriba indicada, con fecha ${dateStr}, la siguiente donación en especie con carácter IRREVOCABLE:\n\n` +
-            `   • Producto: ${donation.quantity} unidades/kg (Descripción: Donación de Alimentos)\n` +
-            `   • Valoración Económica Estimada: ${donation.value_eur || 'Consultar Albarán'} EUR\n` +
-            `   • Destino: Fines de interés general propios de la entidad donataria.\n\n` +
-            `Este documento acredita la donación a efectos de la deducción fiscal prevista en la Ley 49/2002, de 23 de diciembre, de régimen fiscal de las entidades sin fines lucrativos y de los incentivos fiscales al mecenazgo.`;
+        const certText = `CERTIFICA:
 
-        doc.splitTextToSize(certText, pageWidth - 40).forEach((line: string) => {
-            doc.text(line, 20, startY);
+Que ha recibido de la entidad arriba indicada, con fecha ${dateStr}, la siguiente donación en especie con carácter IRREVOCABLE:
+
+   • Producto: ${donation.quantity} unidades/kg (Descripción: Donación de Alimentos)
+   • Valoración Económica Estimada: ${donation.value_eur || 'Consultar Albarán'} EUR
+   • Destino: Fines de interés general propios de la entidad donataria.
+
+Este documento acredita la donación a efectos de la deducción fiscal prevista en la Ley 49/2002, de 23 de diciembre, de régimen fiscal de las entidades sin fines lucrativos y de los incentivos fiscales al mecenazgo.`;
+
+        // Split text and render each line
+        const splitLines = doc.splitTextToSize(certText, pageWidth - 40);
+        for (let i = 0; i < splitLines.length; i++) {
+            doc.text(splitLines[i], 20, startY);
             startY += 7;
-        });
+        }
 
         // 4. Signatures
         startY += 40;
@@ -107,7 +112,11 @@ export class DonationCertificateService {
 
         // 6. Save
         const dateTimestamp = new Date(donation.created_at).toISOString().split('T')[0];
-        doc.save(`Certificado_Donacion_${dateTimestamp}.pdf`);
+        const ngoSafe = donation.ngo.replace(/[^a-zA-Z0-9]/g, '_');
+        const filename = `Certificado_Donacion_${ngoSafe}_${dateTimestamp}.pdf`;
+        doc.save(filename);
+
+        return filename;
     }
 }
 

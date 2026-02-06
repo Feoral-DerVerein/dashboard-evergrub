@@ -47,7 +47,7 @@ export const AIInsights = () => {
                 return;
             }
 
-            // Prepare data for Nixtla
+            // Prepare data for TimesFM
             const historicalData = salesHistory.map(sale => ({
                 date: sale.date,
                 value: sale.total || sale.quantity || 0
@@ -180,7 +180,7 @@ export const AIInsights = () => {
                 <CardTitle className="flex items-center gap-2">
                     <Brain className="h-5 w-5 text-purple-600" />
                     {t('dashboard.ai_insights')}
-                    <Badge variant="secondary" className="ml-auto">Powered by Nixtla</Badge>
+                    <Badge variant="secondary" className="ml-auto">Powered by TimesFM</Badge>
                 </CardTitle>
             </CardHeader>
             <CardContent>

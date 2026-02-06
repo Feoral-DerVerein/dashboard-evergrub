@@ -30,13 +30,13 @@ export async function createTestDonations(userId: string): Promise<void> {
             quantity: 30,
             kg: 15.0,
             value_eur: 45.00,
-            ngo: 'Cruz Roja',
+            ngo: 'Banco de Alimentos (Sucursal 2)',
             status: 'completed',
             pickup_time: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(), // Ayer
             observations: 'Pan fresco donado',
             created_at: Timestamp.now()
         },
-        // Donación pequeña - Cáritas
+        // Donación pequeña - FESBAL
         {
             tenant_id: userId,
             product_id: 'vegetables',
@@ -44,7 +44,7 @@ export async function createTestDonations(userId: string): Promise<void> {
             quantity: 20,
             kg: 12.5,
             value_eur: 30.00,
-            ngo: 'Cáritas',
+            ngo: 'Banco de Alimentos (Sucursal Local)',
             status: 'scheduled',
             pickup_time: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString(), // Mañana
             observations: 'Verduras de temporada',

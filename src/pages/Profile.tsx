@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataInjectionButton } from "@/components/DataInjectionButton";
 
 const dayNamesMap: Record<string, string> = {
   "Monday": "Lunes",
@@ -49,12 +50,28 @@ const BusinessHourRow = ({
   close,
   onOpenChange,
   onCloseChange
-}: BusinessHourRowProps) => <div className="grid grid-cols-[100px_1fr_auto_1fr] items-center gap-3 mb-3">
-    <span className="text-sm text-gray-600 font-medium">{dayNamesMap[day] || day}</span>
-    <Input type="time" value={open} onChange={e => onOpenChange(e.target.value)} className="w-full border-gray-200" />
-    <span className="text-gray-400 px-1">-</span>
-    <Input type="time" value={close} onChange={e => onCloseChange(e.target.value)} className="w-full border-gray-200" />
-  </div>;
+}: BusinessHourRowProps) => (
+  <div className="grid grid-cols-[110px_1fr_auto_1fr] items-center gap-2 mb-3">
+    <span className="text-sm text-gray-700 font-medium capitalize">{dayNamesMap[day] || day}</span>
+    <div className="relative">
+      <Input
+        type="time"
+        value={open}
+        onChange={e => onOpenChange(e.target.value)}
+        className="w-full text-center text-sm px-1 border-gray-200 focus:border-blue-500 transition-colors h-9"
+      />
+    </div>
+    <span className="text-gray-400 text-sm font-medium">-</span>
+    <div className="relative">
+      <Input
+        type="time"
+        value={close}
+        onChange={e => onCloseChange(e.target.value)}
+        className="w-full text-center text-sm px-1 border-gray-200 focus:border-blue-500 transition-colors h-9"
+      />
+    </div>
+  </div>
+);
 const ServiceTag = ({
   name,
   onRemove
@@ -82,8 +99,19 @@ const Profile = () => {
   const [showAddCategoryDialog, setShowAddCategoryDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showSuccessCard, setShowSuccessCard] = useState(false);
+  const [showLogoGallery, setShowLogoGallery] = useState(false);
   const [newCategory, setNewCategory] = useState("");
   const [activeTab, setActiveTab] = useState<'profile' | 'payment' | 'compliance'>('profile');
+
+  // Preset logos
+  const presetLogos = [
+    { id: 'cafeteria', name: 'Cafetería', url: '/preset-logos/cafeteria.png' },
+    { id: 'panaderia', name: 'Panadería', url: '/preset-logos/panaderia.png' },
+    { id: 'pescaderia', name: 'Pescadería', url: '/preset-logos/pescaderia.png' },
+    { id: 'restaurante', name: 'Restaurante', url: '/preset-logos/restaurante.png' },
+    { id: 'supermercado', name: 'Supermercado', url: '/preset-logos/supermercado.png' },
+    { id: 'carniceria', name: 'Carnicería', url: '/preset-logos/carniceria.png' },
+  ];
 
   // Store profile data
   const [profile, setProfile] = useState<StoreProfile>({
@@ -253,6 +281,18 @@ const Profile = () => {
     }
     setShowAddCategoryDialog(false);
   };
+  const handleSelectPresetLogo = (logoUrl: string) => {
+    setProfile({
+      ...profile,
+      logoUrl: logoUrl
+    });
+    setShowLogoGallery(false);
+    toast({
+      title: "Logo seleccionado",
+      description: "Guarda los cambios para aplicar el logo"
+    });
+  };
+
   const handleLogoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
     if (!files || files.length === 0) return;
@@ -299,6 +339,10 @@ const Profile = () => {
         userId: user.uid
       });
       if (result) {
+        // Trigger header logo refresh
+        localStorage.setItem('profileUpdated', Date.now().toString());
+        window.dispatchEvent(new Event('storage'));
+
         toast({
           title: "Success",
           description: "Changes saved successfully"
@@ -409,16 +453,17 @@ const Profile = () => {
                 {profile.logoUrl ? <img src={profile.logoUrl} alt="Logo" className="w-24 h-24 rounded-full object-cover border-4 border-white shadow-md" /> : <div className="w-24 h-24 rounded-full bg-blue-100 flex items-center justify-center border-4 border-white shadow-md">
                   <Camera className="w-8 h-8 text-blue-600" />
                 </div>}
-                <label htmlFor="logo-upload" className="absolute bottom-0 right-0 cursor-pointer">
-                  <div className={`rounded-full bg-blue-600 hover:bg-blue-700 p-1.5 shadow-lg border-2 border-white ${uploadingLogo ? 'opacity-70' : ''}`}>
-                    {uploadingLogo ? <Loader2 className="h-3 w-3 text-white animate-spin" /> : <Plus className="h-3 w-3 text-white" />}
-                  </div>
-                  <input id="logo-upload" type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} disabled={uploadingLogo} />
-                </label>
               </div>
-              <div className="text-center">
+              <div className="text-center space-y-2">
                 <h3 className="font-semibold text-gray-900">{profile.name || t('profile.title')}</h3>
-                <p className="text-xs text-gray-500 mt-1">{t('profile.logo_helper')}</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full text-xs"
+                  onClick={() => setShowLogoGallery(true)}
+                >
+                  🎨 Elegir logo de negocio
+                </Button>
               </div>
             </div>
 
@@ -477,7 +522,7 @@ const Profile = () => {
                   <Clock className="h-4 w-4 text-blue-600" /> {t('profile.opening_hours')}
                 </label>
                 <div className="bg-gray-50/50 p-6 rounded-xl border border-gray-100">
-                  <div className="max-w-[360px]">
+                  <div className="w-full max-w-md">
                     {profile.businessHours.map((hour, index) => <BusinessHourRow key={hour.day} day={hour.day} open={hour.open} close={hour.close} onOpenChange={value => handleBusinessHourChange(index, 'open', value)} onCloseChange={value => handleBusinessHourChange(index, 'close', value)} />)}
                   </div>
                 </div>
@@ -496,7 +541,8 @@ const Profile = () => {
           </div>
         </div>
 
-        <div className="pt-6 border-t flex justify-end">
+        <div className="pt-6 border-t flex flex-col md:flex-row justify-end gap-3">
+          <DataInjectionButton />
           <Button className="w-full md:w-auto px-10 bg-emerald-600 hover:bg-emerald-700 shadow-sm" onClick={handleSaveProfile} disabled={saving}>
             {saving ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> {t('profile.saving')}</> : t('profile.save_btn')}
           </Button>
@@ -784,6 +830,30 @@ const Profile = () => {
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+
+    {/* Logo Gallery Dialog */}
+    <Dialog open={showLogoGallery} onOpenChange={setShowLogoGallery}>
+      <DialogContent className="sm:max-w-[600px]">
+        <DialogHeader>
+          <DialogTitle>Elige un logo para tu negocio</DialogTitle>
+        </DialogHeader>
+        <div className="grid grid-cols-3 gap-4 py-4">
+          {presetLogos.map((logo) => (
+            <button
+              key={logo.id}
+              onClick={() => handleSelectPresetLogo(logo.url)}
+              className="flex flex-col items-center gap-2 p-4 rounded-lg border-2 border-gray-200 hover:border-blue-500 hover:bg-blue-50 transition-all cursor-pointer"
+            >
+              <img src={logo.url} alt={logo.name} className="w-16 h-16 rounded-full object-cover" />
+              <span className="text-xs font-medium text-gray-700">{logo.name}</span>
+            </button>
+          ))}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setShowLogoGallery(false)}>Cancelar</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>;
 };
 

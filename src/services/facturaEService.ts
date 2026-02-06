@@ -9,7 +9,7 @@ export class FacturaEService {
         const timestamp = new Date().toISOString();
 
         // Basic FacturaE structure (Simplified)
-        let xml = `<?xml version="1.0" encoding="UTF-8"?>
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <fe:Facturae xmlns:fe="http://www.facturae.gob.es/formato/versiones/facturaev3_2_2.xsd">
   <FileHeader>
     <SchemaVersion>3.2.2</SchemaVersion>

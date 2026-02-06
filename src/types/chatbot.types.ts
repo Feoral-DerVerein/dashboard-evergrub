@@ -54,9 +54,9 @@ export interface ChatMessage {
   isTyping?: boolean;
 }
 
-export type ChatIntent = 
+export type ChatIntent =
   | 'expiring_products'
-  | 'sales_analysis' 
+  | 'sales_analysis'
   | 'inventory_status'
   | 'reports_status'
   | 'general_help'
@@ -65,6 +65,7 @@ export type ChatIntent =
   | 'waste_reduction'
   | 'performance_metrics'
   | 'sales_forecast'
+  | 'product_sales_prediction'
   | 'influencing_factors'
   | 'predictive_analytics'
   | 'sales_prediction'
@@ -74,7 +75,10 @@ export type ChatIntent =
   | 'waste_prediction'
   | 'autopilot_status'
   | 'price_sync'
-  | 'action_logs';
+  | 'action_logs'
+  | 'action_logs'
+  | 'traceability'
+  | 'pricing_strategy';
 
 export interface ChatAnalytics {
   totalProducts: number;
@@ -83,6 +87,20 @@ export interface ChatAnalytics {
   wasteReduced: number;
   co2Saved: number;
   topCategories: Array<{ name: string; percentage: number }>;
+
+  // Advanced Analytics
+  riskData?: any;
+  topProducts?: any[];
+  activeAlerts?: any[];
+  influencingFactors?: any[];
+  economicValueSaved?: number;
+  salesForecast?: any[];
+
+  // Maximal Connectivity
+  storeProfile?: any;
+  customerMetrics?: any;
+  inventoryBatches?: any[];
+  pricingRules?: any[];
 }
 
 export interface ChatbotResponse {

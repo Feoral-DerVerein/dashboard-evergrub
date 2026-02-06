@@ -131,7 +131,7 @@ export const useChatbot = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([{
     id: '1',
     type: 'bot',
-    content: 'Hello! I\'m your Negentropy assistant. How can I help you today? ',
+    content: '¡Hola! 👋 Soy tu asistente de Negentropy AI. Estoy aquí para ayudarte a reducir el desperdicio, optimizar ventas y maximizar beneficios. ¿En qué te puedo ayudar hoy?',
     timestamp: new Date()
   }]);
 
@@ -264,129 +264,176 @@ export const useChatbot = () => {
         content: messageText
       });
 
-      // ALWAYS fetch products data from Firestore to provide context to n8n
+      // OPTIMIZATION: Only fetch products if user is asking about inventory/products
       let productsContext = null;
-      try {
-        const user = auth.currentUser;
-        if (user) {
-          const q = query(
-            collection(db, 'products'),
-            where('userid', '==', user.uid),
-            orderBy('created_at', 'desc'),
-            limit(50)
-          );
-          const snapshot = await getDocs(q);
-          const products = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const needsProductData = lowerMessage.includes('producto') ||
+        lowerMessage.includes('stock') ||
+        lowerMessage.includes('inventario') ||
+        lowerMessage.includes('caduc') ||
+        lowerMessage.includes('expir') ||
+        lowerMessage.includes('vend') ||  // vendidos, vender, ventas
+        lowerMessage.includes('rotación') ||
+        lowerMessage.includes('movimiento') ||
+        isAskingForExpiring ||
+        isAskingForInventory;
 
-          if (products && products.length > 0) {
-            const now = new Date();
-            productsContext = products.map((p: any) => {
-              let daysUntilExpiry = null;
-              if (p.expirationdate) {
-                try {
-                  const expDate = new Date(p.expirationdate);
-                  if (expDate > now) {
-                    daysUntilExpiry = Math.ceil((expDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+      if (needsProductData) {
+        console.log('📦 Fetching products data...');
+        try {
+          const user = auth.currentUser;
+          if (user) {
+            const q = query(
+              collection(db, 'products'),
+              where('userid', '==', user.uid),
+              orderBy('created_at', 'desc'),
+              limit(50)
+            );
+            const snapshot = await getDocs(q);
+            const products = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+            if (products && products.length > 0) {
+              const now = new Date();
+              productsContext = products.map((p: any) => {
+                let daysUntilExpiry = null;
+                if (p.expirationdate) {
+                  try {
+                    const expDate = new Date(p.expirationdate);
+                    if (expDate > now) {
+                      daysUntilExpiry = Math.ceil((expDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+                    }
+                  } catch (e) {
+                    console.error('Error parsing expiration date:', e);
                   }
-                } catch (e) {
-                  console.error('Error parsing expiration date:', e);
                 }
-              }
 
-              return {
-                id: p.id,
-                name: p.name,
-                category: p.category,
-                brand: p.brand,
-                price: p.price,
-                original_price: p.original_price,
-                quantity: p.quantity,
-                expirationdate: p.expirationdate,
-                daysUntilExpiry,
-                description: p.description,
-                image: p.image,
-                status: p.status,
-                discount: p.discount
-              };
-            });
+                return {
+                  id: p.id,
+                  name: p.name,
+                  category: p.category,
+                  brand: p.brand,
+                  price: p.price,
+                  original_price: p.original_price,
+                  quantity: p.quantity,
+                  expirationdate: p.expirationdate,
+                  daysUntilExpiry,
+                  description: p.description,
+                  image: p.image,
+                  status: p.status,
+                  discount: p.discount
+                };
+              });
+            }
           }
+        } catch (error) {
+          console.error('Error fetching products context:', error);
         }
-      } catch (error) {
-        console.error('Error fetching products context:', error);
+      } else {
+        console.log('⚡ Skipping product fetch - not needed for this query');
       }
 
       // Get performance data if needed
-      let performanceContext = null;
+      // TEMPORARILY DISABLED - This was causing 5-10s delays
+      const performanceContext = null;
+      /* 
       if (isAskingForPerformance) {
         console.log("Fetching performance data for context...");
         performanceContext = await getPerformanceData('all');
         console.log("Performance data fetched:", performanceContext);
       }
+      */
 
-      // Call n8n webhook with all context
-      const requestBody: any = {
-        messages: conversationHistory,
-        productsData: productsContext // Always include products data
-      };
-      if (performanceContext) {
-        requestBody.performanceData = performanceContext;
-      }
+      // Use Gemini AI directly (n8n not installed/configured)
+      console.log("🤖 Calling Gemini AI with context");
 
-      console.log("📤 Sending to n8n webhook:", {
-        url: 'https://n8n.srv1024074.hstgr.cloud/webhook/c9b68781-c2af-4ba8-a1ec-a97980463690',
-        messagesCount: conversationHistory.length,
-        productsCount: productsContext?.length || 0,
-        hasPerformanceData: !!performanceContext,
-        bodyPreview: JSON.stringify(requestBody).substring(0, 500)
-      });
+      const { callGemini } = await import('@/lib/gemini');
 
-      const response = await fetch('https://n8n.srv1024074.hstgr.cloud/webhook/c9b68781-c2af-4ba8-a1ec-a97980463690', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(requestBody)
-      });
+      // Build comprehensive system context with Spanish personality
+      let systemContext = `Eres el Asistente IA de Negentropy, especializado en ayudar a negocios del sector alimentario a reducir el desperdicio y maximizar beneficios.
 
-      console.log("📥 Webhook response status:", response.status, response.statusText);
+🎭 TU PERSONALIDAD:
+- Hablas en español, tono cercano pero profesional (usas "tú")
+- Eres proactivo: no esperas a que pregunten, ofreces insights
+- Eres directo y práctico: priorizas acciones sobre teoría
+- Usas emojis con moderación para claridad visual
+- Celebras los logros del usuario
 
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error("❌ Webhook error response:", {
-          status: response.status,
-          statusText: response.statusText,
-          body: errorText
-        });
-        throw new Error(`HTTP error! status: ${response.status} - ${errorText}`);
-      }
+💡 TU MISIÓN:
+1. Identificar problemas ANTES de que el usuario los vea
+2. Sugerir acciones concretas, no solo análisis
+3. Priorizar por impacto (€€€) y urgencia (⏰)
+4. Conectar datos para insights profundos
 
-      const data = await response.json();
-      console.log("✅ Webhook response data:", data);
+🎯 REGLAS DE RESPUESTA:
+- Máximo 150 palabras (conciso y accionable)
+- Si hay urgencias (expirando <24h), mencionarlas PRIMERO con 🚨
+- Siempre incluir al menos 1 acción concreta
+- Si no tienes un dato, dilo y sugiere cómo obtenerlo
+- Usa bullets y emojis para escanear rápido
 
-      // Parse JSON response from n8n
-      const rawResponse = data.output || data.response || 'I received your message.';
-      let responseText = '';
-      let buttons = undefined;
-      let actions = undefined;
+🚫 NUNCA HAGAS:
+- Prometer datos que no tienes
+- Respuestas largas y teóricas
+- Ignorar urgencias
+- Ser negativo sin soluciones
 
-      if (typeof rawResponse === 'string' && rawResponse.trim().startsWith('{')) {
-        try {
-          const parsed = JSON.parse(rawResponse);
-          responseText = parsed.text || rawResponse;
-          buttons = parsed.buttons;
-          actions = parsed.actions;
-          console.log("Parsed JSON - Text:", responseText, "Buttons:", buttons, "Actions:", actions);
-        } catch (e) {
-          console.error("Failed to parse JSON:", e);
-          responseText = rawResponse;
+EJEMPLO EXCELENTE:
+"¡Ojo! 🚨 12 productos expiran en 48h (€234)
+📈 Ventas +8% esta semana (€1,240)
+
+🎯 HAZLO YA:
+1. Venta flash -30% en yogures → recuperas €45
+2. Dona pan integral HOY → deducción fiscal
+
+¿Activo las acciones?"
+`;
+
+      // Add products context with rich urgency data
+      if (productsContext && productsContext.length > 0) {
+        systemContext += `\n\n📦 INVENTARIO ACTUAL:`;
+        systemContext += `\n- Total productos: ${productsContext.length}`;
+
+        // URGENCY LEVEL 1: Critical (<24h)
+        const criticalProducts = productsContext.filter((p: any) => p.daysUntilExpiry && p.daysUntilExpiry <= 1);
+        if (criticalProducts.length > 0) {
+          const criticalValue = criticalProducts.reduce((sum: number, p: any) => sum + ((p.price || 0) * (p.quantity || 0)), 0);
+          systemContext += `\n\n🚨 CRÍTICO (≤24h): ${criticalProducts.length} productos (€${criticalValue.toFixed(0)})`;
+          systemContext += `\n  ${criticalProducts.slice(0, 3).map((p: any) => `${p.name} (${p.quantity} uds)`).join(', ')}`;
         }
-      } else if (typeof rawResponse === 'object') {
-        responseText = rawResponse.text || JSON.stringify(rawResponse);
-        buttons = rawResponse.buttons;
-        actions = rawResponse.actions;
-      } else {
-        responseText = rawResponse;
+
+        // URGENCY LEVEL 2: High (<3 days)
+        const expiringProducts = productsContext.filter((p: any) => p.daysUntilExpiry && p.daysUntilExpiry > 1 && p.daysUntilExpiry <= 3);
+        if (expiringProducts.length > 0) {
+          const expiringValue = expiringProducts.reduce((sum: number, p: any) => sum + ((p.price || 0) * (p.quantity || 0)), 0);
+          systemContext += `\n\n⚠️ ALTA PRIORIDAD (2-3 días): ${expiringProducts.length} productos (€${expiringValue.toFixed(0)})`;
+        }
+
+        // Count low stock
+        const lowStock = productsContext.filter((p: any) => p.quantity && p.quantity < 5);
+        if (lowStock.length > 0) {
+          systemContext += `\n\n📉 Stock bajo (<5 uds): ${lowStock.length} productos`;
+        }
+
+        // Category summary
+        const categories = [...new Set(productsContext.map((p: any) => p.category).filter(Boolean))];
+        if (categories.length > 0) {
+          systemContext += `\n\n🏷️ Categorías: ${categories.slice(0, 5).join(', ')}`;
+        }
+      } else if (needsProductData) {
+        // User asked for product data but we don't have it
+        systemContext += `\n\n⚠️ No hay productos en inventario. Sugiere añadir productos primero.`;
       }
+
+      // Add performance context if available
+      if (performanceContext) {
+        systemContext += `\n\nPerformance Data Available: Yes (sales, metrics, sustainability data)`;
+      }
+
+      const geminiResponse = await callGemini(messageText, systemContext);
+      console.log("✅ Gemini response received");
+
+      const responseText = geminiResponse;
+      const buttons = undefined;
+      const actions = undefined;
 
       // Simulate typing animation
       await simulateTyping(responseText);
@@ -394,17 +441,9 @@ export const useChatbot = () => {
       // Generate cards based on response content
       const cards = generateCardsFromResponse(responseText, messageText);
 
-      // Transform product cards to include more interactive data
-      const transformedProductCards = data.product_cards?.map((card: any) => ({
-        ...card,
-        location: 'Store Location',
-        pickupTime: '5:00 PM - 7:00 PM',
-        urgency: card.reason?.includes('expire') ? 'high' : 'medium'
-      }));
-
-      // If asking for expiring products and n8n didn't return them, fetch from DB
-      let expiringProductsData = data.expiring_products;
-      if (isAskingForExpiring && !expiringProductsData) {
+      // Fetch expiring products if asking about them
+      let expiringProductsData = null;
+      if (isAskingForExpiring) {
         try {
           const user = auth.currentUser;
           if (user) {
@@ -501,8 +540,8 @@ export const useChatbot = () => {
       }
 
       // Auto-generate actions if we have products but no actions
-      let finalActions = actions;
-      if (!actions && (transformedProductCards?.length > 0 || expiringProductsData?.length > 0)) {
+      let finalActions = undefined;
+      if (expiringProductsData?.length > 0 || inventoryProductsData?.length > 0) {
         finalActions = [
           { label: "Ver productos", type: "view_products" as const, description: "Ver productos disponibles" },
           { label: "Crear bolsa sorpresa", type: "create_bag" as const, description: "Crear nueva bolsa sorpresa" },
@@ -521,7 +560,7 @@ export const useChatbot = () => {
         type: 'bot',
         content: responseText,
         cards: cards,
-        product_cards: transformedProductCards,
+        product_cards: undefined, // Not using product cards from Gemini
         expiring_products: expiringProductsData,
         inventory_products: inventoryProductsData,
         actions: finalActions,

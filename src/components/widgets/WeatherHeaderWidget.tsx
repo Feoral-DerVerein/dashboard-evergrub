@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Cloud, Sun, CloudRain, CloudSnow, MapPin } from "lucide-react";
-import { weatherService, WeatherData } from "@/services/weatherService";
+import { weatherService } from "@/services/weatherService";
 import { storeProfileService } from "@/services/storeProfileService";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -9,9 +9,23 @@ import {
     PopoverTrigger,
 } from "@/components/ui/popover";
 
+// Extended interface for UI display
+interface LocalWeatherData {
+    temperature: number;
+    weatherCode: number;
+    windSpeed: number;
+    isDay: boolean;
+    time: string;
+    condition: string;
+    humidity: number;
+    feelsLike: number;
+    description: string;
+    forecast: any[];
+}
+
 const WeatherHeaderWidget = () => {
     const { user } = useAuth();
-    const [weather, setWeather] = useState<WeatherData | null>(null);
+    const [weather, setWeather] = useState<LocalWeatherData | null>(null);
     const [loading, setLoading] = useState(true);
     const [locationName, setLocationName] = useState("Local");
 
@@ -19,14 +33,14 @@ const WeatherHeaderWidget = () => {
         const fetchWeather = async () => {
             try {
                 setLoading(true);
-                let lat = -37.8136;
-                let lon = 144.9631;
-                let name = "Local";
+                let lat = 41.3851; // Barcelona
+                let lon = 2.1734;
+                let name = "Barcelona";
 
                 if (user) {
                     const profile = await storeProfileService.getStoreProfile(user.uid);
                     if (profile) {
-                        name = profile.name;
+                        name = profile.name || "Barcelona";
                         if (profile.latitude && profile.longitude) {
                             lat = profile.latitude;
                             lon = profile.longitude;
@@ -35,22 +49,47 @@ const WeatherHeaderWidget = () => {
                 }
 
                 setLocationName(name);
-                const data = await weatherService.fetchWeather(lat, lon);
+                const data = await weatherService.getCurrentWeather(lat, lon);
 
                 if (data) {
-                    setWeather(data);
+                    const impact = weatherService.analyzeImpact(data.weatherCode);
+
+                    // Map WMO code to simple condition string for UI
+                    const getConditionName = (code: number): string => {
+                        if (code <= 1) return 'clear';
+                        if (code <= 48) return 'clouds';
+                        if (code <= 67 || (code >= 80 && code <= 82)) return 'rain';
+                        if (code <= 77 || (code >= 85 && code <= 86)) return 'snow';
+                        return 'clouds';
+                    };
+
+                    setWeather({
+                        temperature: Math.round(data.temperature),
+                        weatherCode: data.weatherCode,
+                        windSpeed: Math.round(data.windSpeed),
+                        isDay: data.isDay,
+                        time: data.time,
+                        condition: getConditionName(data.weatherCode),
+                        humidity: 65,
+                        feelsLike: Math.round(data.temperature),
+                        description: impact.condition,
+                        forecast: []
+                    });
                 } else {
                     throw new Error('Fallback needed');
                 }
             } catch (error) {
-                console.error('Error fetching weather:', error);
+                console.error('Weather data unavailable:', error);
                 setWeather({
-                    temperature: 22,
+                    temperature: 15,
+                    weatherCode: 0,
+                    windSpeed: 10,
+                    isDay: true,
+                    time: new Date().toISOString(),
                     condition: "clear",
                     humidity: 45,
-                    windSpeed: 10,
-                    feelsLike: 23,
-                    description: "Clear sky",
+                    feelsLike: 16,
+                    description: "Barcelona (Demo)",
                     forecast: []
                 });
             } finally {

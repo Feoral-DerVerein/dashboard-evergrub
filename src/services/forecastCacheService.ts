@@ -1,4 +1,4 @@
-import { nixtlaService, ForecastResult } from './nixtlaService';
+import { timesFmService, ForecastResult } from './timesFmService';
 
 interface CachedForecast {
     data: ForecastResult[];
@@ -13,9 +13,9 @@ interface ForecastCache {
 class ForecastCacheService {
     private cache: ForecastCache = {};
     private inFlightRequests: Map<string, Promise<ForecastResult[]>> = new Map();
-    private readonly CACHE_DURATION_MS = 4 * 60 * 60 * 1000; // Increased to 4 hours
+    private readonly CACHE_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours (1 day) - 1 API call per user per day
     private readonly STORAGE_KEY = 'negentropy_forecast_cache';
-    private readonly CACHE_VERSION = '2.0'; // Increment when data structure changes
+    private readonly CACHE_VERSION = '2.2'; // Increment for Nixtla + 24h cache
     private readonly VERSION_KEY = 'negentropy_forecast_cache_version';
 
     constructor() {
@@ -83,7 +83,7 @@ class ForecastCacheService {
     }
 
     /**
-     * Get forecast from cache or fetch from Nixtla
+     * Get forecast from cache or fetch from TimesFM
      */
     async getForecast(
         userId: string,
@@ -95,22 +95,22 @@ class ForecastCacheService {
 
         // 1. Check memory cache first
         if (this.cache[cacheKey] && this.isCacheValid(this.cache[cacheKey])) {
-            console.log('📦 Using cached Nixtla forecast (Memory/Storage)');
+            console.log('📦 Using cached TimesFM forecast (Memory/Storage)');
             return this.cache[cacheKey].data;
         }
 
         // 2. Check for an in-flight request (Deduplication)
         if (this.inFlightRequests.has(cacheKey)) {
-            console.log('🔄 Joining existing in-flight Nixtla request...');
+            console.log('🔄 Joining existing in-flight TimesFM request...');
             return this.inFlightRequests.get(cacheKey)!;
         }
 
         // 3. Fetch fresh forecast
-        console.log('🔮 Fetching fresh Nixtla forecast');
+        console.log('🔮 Fetching fresh TimesFM forecast');
 
         const forecastPromise = (async () => {
             try {
-                const forecast = await nixtlaService.forecast(historicalData, horizon, frequency);
+                const forecast = await timesFmService.forecast(historicalData, horizon, frequency);
 
                 // Cache the result
                 this.cache[cacheKey] = {
@@ -122,7 +122,7 @@ class ForecastCacheService {
                 this.saveToStorage();
                 return forecast;
             } catch (error) {
-                console.error('Error fetching Nixtla forecast:', error);
+                console.error('Error fetching TimesFM forecast:', error);
 
                 // Return stale cache if available as a safety fallback
                 if (this.cache[cacheKey]) {

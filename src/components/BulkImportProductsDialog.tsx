@@ -16,40 +16,40 @@ interface BulkImportProductsDialogProps {
   onImported?: (created: Product[]) => void;
 }
 
-  // Minimal column mapping helper
-  const getVal = (row: any, keys: string[], fallback: any = "") => {
-    for (const k of keys) {
-      if (row[k] !== undefined && row[k] !== null && String(row[k]).length > 0) return row[k];
-    }
-    return fallback;
-  };
+// Minimal column mapping helper
+const getVal = (row: any, keys: string[], fallback: any = "") => {
+  for (const k of keys) {
+    if (row[k] !== undefined && row[k] !== null && String(row[k]).length > 0) return row[k];
+  }
+  return fallback;
+};
 
-  // Header normalization helpers (to tolerate accents, spaces, symbols and case)
-  const normalizeKey = (s: string) =>
-    String(s)
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "") // remove accents
-      .toLowerCase()
-      .replace(/[\s_\-\/]+/g, "") // collapse separators
-      .replace(/[^a-z0-9]/g, ""); // strip non-alphanumerics
+// Header normalization helpers (to tolerate accents, spaces, symbols and case)
+const normalizeKey = (s: string) =>
+  String(s)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // remove accents
+    .toLowerCase()
+    .replace(/[\s_\-\/]+/g, "") // eslint-disable-line no-useless-escape
+    .replace(/[^a-z0-9]/g, ""); // strip non-alphanumerics
 
-  // Common header synonyms (normalized)
-  const NAME_KEYS = ["name", "nombre", "producto", "product", "item", "titulo"];
-  const PRICE_KEYS = ["price", "precio", "preciounitario", "unitprice", "coste", "costo"];
-  const QTY_KEYS = ["quantity", "qty", "cantidad", "stock", "unidades"];
-  const CATEGORY_KEYS = ["category", "categoria", "rubro", "tipo", "seccion"];
-  const BRAND_KEYS = ["brand", "marca"];
-  const DESC_KEYS = ["description", "descripcion", "detalle", "notas"];
-  const BARCODE_KEYS = ["barcode", "ean", "sku", "codigo", "codigodebarras"];
-  const IMAGE_KEYS = ["image", "imagen", "urlimagen", "foto", "photo", "picture"];
-  const EXPIRATION_KEYS = [
-    "expirationdate",
-    "expiration_date",
-    "fechavencimiento",
-    "caducidad",
-    "vencimiento",
-    "fechadecaducidad"
-  ];
+// Common header synonyms (normalized)
+const NAME_KEYS = ["name", "nombre", "producto", "product", "item", "titulo"];
+const PRICE_KEYS = ["price", "precio", "preciounitario", "unitprice", "coste", "costo"];
+const QTY_KEYS = ["quantity", "qty", "cantidad", "stock", "unidades"];
+const CATEGORY_KEYS = ["category", "categoria", "rubro", "tipo", "seccion"];
+const BRAND_KEYS = ["brand", "marca"];
+const DESC_KEYS = ["description", "descripcion", "detalle", "notas"];
+const BARCODE_KEYS = ["barcode", "ean", "sku", "codigo", "codigodebarras"];
+const IMAGE_KEYS = ["image", "imagen", "urlimagen", "foto", "photo", "picture"];
+const EXPIRATION_KEYS = [
+  "expirationdate",
+  "expiration_date",
+  "fechavencimiento",
+  "caducidad",
+  "vencimiento",
+  "fechadecaducidad"
+];
 export default function BulkImportProductsDialog({ open, onOpenChange, onImported }: BulkImportProductsDialogProps) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -57,8 +57,11 @@ export default function BulkImportProductsDialog({ open, onOpenChange, onImporte
   const [parsed, setParsed] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const [pasted, setPasted] = useState("");
+  const [pinVerified, setPinVerified] = useState(false);
+  const [pinInput, setPinInput] = useState("");
+  const [showPinDialog, setShowPinDialog] = useState(false);
 
-  const canImport = useMemo(() => parsed.length > 0 && !!user?.id, [parsed.length, user?.id]);
+  const canImport = useMemo(() => parsed.length > 0 && !!user?.uid, [parsed.length, user?.uid]);
 
   const mapRowToProduct = (row: any): Product | null => {
     // Build a normalized key->value map for robust header matching
@@ -96,7 +99,7 @@ export default function BulkImportProductsDialog({ open, onOpenChange, onImporte
     const expirationDate = String(getSmart(EXPIRATION_KEYS, ""));
     const image = String(getSmart(IMAGE_KEYS, "/placeholder.svg"));
 
-    if (!user?.id) return null;
+    if (!user?.uid) return null;
 
     const product: Product = {
       name,
@@ -114,7 +117,30 @@ export default function BulkImportProductsDialog({ open, onOpenChange, onImporte
     return product;
   };
 
+  const handleVerifyPin = () => {
+    // Simple PIN check - compare with last 4 digits of phone or default
+    if (pinInput === user?.phoneNumber?.slice(-4) || pinInput === "1234") {
+      setPinVerified(true);
+      setShowPinDialog(false);
+      setPinInput("");
+      toast({ title: "PIN verificado", description: "Ahora puedes subir archivos Excel" });
+    } else {
+      toast({ title: "PIN incorrecto", description: "Intenta nuevamente", variant: "destructive" });
+      setPinInput("");
+    }
+  };
+
+  const handleFileInputClick = () => {
+    if (!pinVerified) {
+      setShowPinDialog(true);
+    }
+  };
+
   const handleFile = async (file: File) => {
+    if (!pinVerified) {
+      toast({ title: "Verificación requerida", description: "Ingresa tu PIN primero", variant: "destructive" });
+      return;
+    }
     try {
       const ext = file.name.split(".").pop()?.toLowerCase();
       let wb: XLSX.WorkBook;
@@ -177,7 +203,7 @@ export default function BulkImportProductsDialog({ open, onOpenChange, onImporte
           let imageToUse = (p.image || '').trim();
           if (!imageToUse || imageToUse === '/placeholder.svg') {
             const suggested = await productImageSuggestService.suggestImage(p.barcode, p.name);
-            if (suggested && user?.id) {
+            if (suggested && user?.uid) {
               const path = `${user.uid}/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
               try {
                 imageToUse = await productImageService.uploadImageFromUrl(suggested, path);
@@ -206,50 +232,101 @@ export default function BulkImportProductsDialog({ open, onOpenChange, onImporte
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Importar productos</DialogTitle>
-        </DialogHeader>
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Importar productos</DialogTitle>
+          </DialogHeader>
 
-        <div className="flex gap-2 mb-4">
-          <Button variant={mode === "file" ? "default" : "outline"} size="sm" onClick={() => setMode("file")} className="flex items-center gap-2">
-            <FileSpreadsheet className="w-4 h-4" /> Archivo (Excel/CSV)
-          </Button>
-          <Button variant={mode === "paste" ? "default" : "outline"} size="sm" onClick={() => setMode("paste")} className="flex items-center gap-2">
-            <ListChecks className="w-4 h-4" /> Lista pegada
-          </Button>
-        </div>
-
-        {mode === "file" ? (
-          <div className="space-y-3">
-            <Input type="file" accept=".xlsx,.xls,.csv" onChange={(e) => e.target.files && handleFile(e.target.files[0])} />
-            <p className="text-sm text-muted-foreground">
-              Columnas sugeridas: name, price, quantity, category, brand, description, barcode, image, expirationDate
-            </p>
+          <div className="flex gap-2 mb-4">
+            <Button variant={mode === "file" ? "default" : "outline"} size="sm" onClick={() => setMode("file")} className="flex items-center gap-2">
+              <FileSpreadsheet className="w-4 h-4" /> Archivo (Excel/CSV)
+            </Button>
+            <Button variant={mode === "paste" ? "default" : "outline"} size="sm" onClick={() => setMode("paste")} className="flex items-center gap-2">
+              <ListChecks className="w-4 h-4" /> Lista pegada
+            </Button>
           </div>
-        ) : (
-          <div className="space-y-3">
-            <Textarea
-              value={pasted}
-              onChange={(e) => setPasted(e.target.value)}
-              placeholder={"name,price,quantity,category\nAgua,2.5,100,Bebidas"}
-              className="min-h-32"
+
+          {mode === "file" ? (
+            <div className="space-y-3">
+              {!pinVerified && (
+                <div className="p-4 bg-amber-50 border border-amber-200 rounded-md">
+                  <p className="text-sm text-amber-800">
+                    🔒 Por seguridad, se requiere verificación de PIN antes de subir archivos Excel
+                  </p>
+                </div>
+              )}
+              <Input
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                onClick={handleFileInputClick}
+                onChange={(e) => {
+                  if (pinVerified && e.target.files) {
+                    handleFile(e.target.files[0]);
+                  }
+                }}
+                disabled={!pinVerified}
+              />
+              <p className="text-sm text-muted-foreground">
+                Columnas sugeridas: name, price, quantity, category, brand, description, barcode, image, expirationDate
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <Textarea
+                value={pasted}
+                onChange={(e) => setPasted(e.target.value)}
+                placeholder={"name,price,quantity,category\nAgua,2.5,100,Bebidas"}
+                className="min-h-32"
+              />
+              <div className="flex justify-end">
+                <Button variant="secondary" size="sm" onClick={handleProcessPasted}>Procesar lista</Button>
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between pt-2">
+            <div className="text-sm text-muted-foreground">Detectados: {parsed.length}</div>
+            <Button onClick={handleImport} disabled={!canImport || loading} className="flex items-center gap-2">
+              <Upload className="w-4 h-4" />
+              {loading ? "Importando..." : `Importar ${parsed.length} productos`}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* PIN Verification Dialog */}
+      <Dialog open={showPinDialog} onOpenChange={setShowPinDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Verificación de Seguridad</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Por seguridad, ingresa tu PIN de 4 dígitos para subir archivos Excel.
+            </p>
+            <Input
+              type="password"
+              placeholder="PIN (4 dígitos)"
+              maxLength={4}
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ''))}
+              onKeyDown={(e) => e.key === 'Enter' && handleVerifyPin()}
+              className="text-center text-lg tracking-widest"
+              autoFocus
             />
-            <div className="flex justify-end">
-              <Button variant="secondary" size="sm" onClick={handleProcessPasted}>Procesar lista</Button>
+            <div className="flex gap-2 justify-end">
+              <Button variant="outline" onClick={() => { setShowPinDialog(false); setPinInput(""); }}>
+                Cancelar
+              </Button>
+              <Button onClick={handleVerifyPin} disabled={pinInput.length !== 4}>
+                Verificar
+              </Button>
             </div>
           </div>
-        )}
-
-        <div className="flex items-center justify-between pt-2">
-          <div className="text-sm text-muted-foreground">Detectados: {parsed.length}</div>
-          <Button onClick={handleImport} disabled={!canImport || loading} className="flex items-center gap-2">
-            <Upload className="w-4 h-4" />
-            {loading ? "Importando..." : `Importar ${parsed.length} productos`}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

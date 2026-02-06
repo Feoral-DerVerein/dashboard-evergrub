@@ -89,35 +89,31 @@ export interface Recommendation {
 
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query, where, Timestamp } from 'firebase/firestore';
+import { weatherService } from './weatherService';
+import { salesService } from './salesService';
 
 export const dashboardAnalyticsService = {
   async fetchInfluencingFactors(userId: string): Promise<InfluencingFactor[]> {
-    return [
-      {
-        factor: "Seasonality",
-        factorCode: "influencing_factors.seasonality.title",
-        description: "Standard seasonal demand",
-        descriptionCode: "influencing_factors.seasonality.description",
-        impact: "Neutral",
-        impactCode: "neutral"
-      },
-      {
-        factor: "Weather",
-        factorCode: "influencing_factors.weather.title",
-        description: "No significant weather alerts",
-        descriptionCode: "influencing_factors.weather.description",
-        impact: "Neutral",
-        impactCode: "neutral"
-      },
-      {
-        factor: "Local Trends",
-        factorCode: "influencing_factors.local_trends.title",
-        description: "Steady foot traffic expected",
-        descriptionCode: "influencing_factors.local_trends.description",
-        impact: "Positive",
-        impactCode: "positive"
+    // STRICT MODE: Real API Data
+    try {
+      // TODO: Get real lat/lon from store profile
+      const weather = await weatherService.getCurrentWeather();
+      if (weather) {
+        const impact = weatherService.analyzeImpact(weather.weatherCode);
+        return [{
+          factor: "Clima Actual",
+          factorCode: "influencing_factors.weather.title",
+          description: `${impact.condition} (${weather.temperature}°C). ${impact.description}`,
+          descriptionCode: "influencing_factors.weather.description",
+          impact: impact.impact,
+          impactCode: impact.impactCode as any
+        }];
       }
-    ];
+    } catch (e) {
+      console.error("Failed to load weather factor", e);
+    }
+
+    return [];
   },
 
   async fetchAlerts(userId: string): Promise<Alert[]> {
@@ -189,7 +185,7 @@ export const dashboardAnalyticsService = {
           alerts.push({
             title: "Proactive Waste Alert (IA)",
             titleCode: "alert.waste_ia.title",
-            description: `High risk for ${item.product}: Nixtla predicts surplus of ${item.quantity} units.`,
+            description: `High risk for ${item.product}: Google TimesFM predicts surplus of ${item.quantity} units.`,
             descriptionCode: "alert.waste_ia.description",
             descriptionParams: { productName: item.product, quantity: item.quantity },
             severity: "critical",
@@ -218,6 +214,127 @@ export const dashboardAnalyticsService = {
       return alerts.slice(0, 10); // Limit to top 10
     } catch (e) {
       return [];
+    }
+  },
+
+  async fetchKPIMetrics(userId: string) {
+    if (!userId) {
+      return {
+        co2Impact: { value: "0.0 t", rawValue: 0, change: "+0%" },
+        wasteReduction: { value: "0.0 kg", description: "tasa de eficiencia" },
+        operationalSavings: { value: "0 €", rawValue: 0, change: "+0%" }
+      };
+    }
+
+    try {
+      const now = new Date();
+      const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
+
+      // Fetch donations (last 30 days)
+      const donationsQuery = query(
+        collection(db, 'donations'),
+        where('tenant_id', '==', userId),
+        where('created_at', '>=', Timestamp.fromDate(thirtyDaysAgo))
+      );
+      const donationsSnap = await getDocs(donationsQuery);
+      const donations = donationsSnap.docs.map(d => d.data());
+
+      // Fetch donations (previous 30 days for comparison)
+      const prevDonationsQuery = query(
+        collection(db, 'donations'),
+        where('tenant_id', '==', userId),
+        where('created_at', '>=', Timestamp.fromDate(sixtyDaysAgo)),
+        where('created_at', '<', Timestamp.fromDate(thirtyDaysAgo))
+      );
+      const prevDonationsSnap = await getDocs(prevDonationsQuery);
+      const prevDonations = prevDonationsSnap.docs.map(d => d.data());
+
+      // 3. Fetch Products to count Surprise Bags
+      const productsQuery = query(collection(db, 'products'), where('tenant_id', '==', userId));
+      // optimization: we might already have products if we reorganize, but for now just fetch
+      const productsSnapshot = await getDocs(productsQuery);
+      const allProducts = productsSnapshot.docs.map(d => d.data());
+      const surpriseBagsCount = allProducts.filter((p: any) => p.isSurpriseBag === true).length;
+
+      // Surprise Bag Impact Factors (as per KPI.tsx logic)
+      const surpriseBagWasteKg = surpriseBagsCount * 2.5;
+      const surpriseBagCo2Kg = surpriseBagsCount * 1.8;
+
+      // START: Calculate total donated kg (assume 0.5 kg per unit if not specified)
+      const donatedKg = donations.reduce((sum, d: any) => {
+        const kg = d.kg || (d.quantity || 0) * 0.5;
+        return sum + kg;
+      }, 0);
+
+      const prevDonatedKg = prevDonations.reduce((sum, d: any) => {
+        const kg = d.kg || (d.quantity || 0) * 0.5;
+        return sum + kg;
+      }, 0);
+
+      // Combine Donations + Surprise Bags
+      const totalWasteReducedKg = donatedKg + surpriseBagWasteKg;
+
+      // CO₂ saved: Donations (1kg=2.5kg CO2) + Surprise Bags (calculated above)
+      const co2Saved = (donatedKg * 2.5) + surpriseBagCo2Kg;
+
+      // Previous Period comparison (assuming 0 surprise bags growth for simple diff, or track history if available)
+      const prevCo2Saved = prevDonatedKg * 2.5;
+
+      const co2Change = prevCo2Saved > 0
+        ? Math.round(((co2Saved - prevCo2Saved) / prevCo2Saved) * 100)
+        : (co2Saved > 0 ? 100 : 0);
+
+      // Calculate cost savings from donations AND revenue from surprise bags
+      // Revenue from surprise bags (approx 15% assumption from KPI.tsx or real price?)
+      // We'll trust KPI.tsx heuristic: Total Sales * 15%. But here we don't have total sales easily. 
+      // Let's stick to "Operational Savings" = Value of goods saved.
+      // Surprise bags usually recover cost.
+      const donatedValue = donations.reduce((sum, d: any) => {
+        return sum + (d.value_eur || (d.quantity || 0) * 2); // Assume 2€ per unit if not specified
+      }, 0);
+
+      // Value of surprise bags (assume avg price 5€ or recover cost)
+      const surpriseBagValue = surpriseBagsCount * 5;
+
+      const totalValueRecovered = donatedValue + surpriseBagValue;
+
+      const prevDonatedValue = prevDonations.reduce((sum, d: any) => {
+        return sum + (d.value_eur || (d.quantity || 0) * 2);
+      }, 0);
+
+      const savingsChange = prevDonatedValue > 0
+        ? Math.round(((totalValueRecovered - prevDonatedValue) / prevDonatedValue) * 100)
+        : (totalValueRecovered > 0 ? 100 : 0);
+
+      // Waste reduction calculation
+      const wasteReductionPercent = donatedKg > 0 ? Math.min(95, Math.round((donatedKg / (donatedKg + 50)) * 100)) : 0;
+
+      return {
+        co2Impact: {
+          value: co2Saved >= 1000 ? `${(co2Saved / 1000).toFixed(1)} t` : `${co2Saved.toFixed(1)} kg`,
+          rawValue: co2Saved,
+          change: `${co2Change >= 0 ? '+' : ''}${co2Change}%`
+        },
+        wasteReduction: {
+          value: `${totalWasteReducedKg.toFixed(1)} kg`,
+          rawValue: totalWasteReducedKg,
+          description: "tasa de eficiencia (Donaciones + Bolsas)",
+          change: `+${wasteReductionPercent}%`
+        },
+        operationalSavings: {
+          value: `${Math.round(totalValueRecovered)} €`,
+          rawValue: totalValueRecovered,
+          change: `${savingsChange >= 0 ? '+' : ''}${savingsChange}%`
+        }
+      };
+    } catch (error) {
+      console.error('Error fetching KPI metrics:', error);
+      return {
+        co2Impact: { value: "0.0 t", rawValue: 0, change: "+0%" },
+        wasteReduction: { value: "0.0 kg", description: "tasa de eficiencia" },
+        operationalSavings: { value: "0 €", rawValue: 0, change: "+0%" }
+      };
     }
   },
 
@@ -290,13 +407,11 @@ export const dashboardAnalyticsService = {
       const donationsSnapshot = await getDocs(donationsQuery);
       const donations = donationsSnapshot.docs.map(d => d.data());
 
-      // 3. Fetch Sales (Real aggregation)
-      const salesQuery = query(collection(db, 'sales'), where('tenant_id', '==', userId));
-      const salesSnapshot = await getDocs(salesQuery);
-      const sales = salesSnapshot.docs.map(d => d.data());
+      // 3. Fetch Sales (Unified: Native + POS Sync via salesService)
+      const sales = await salesService.getSales(userId);
 
       // Calculations
-      const totalSales = sales.reduce((sum, s: any) => sum + (s.total_price || 0), 0);
+      const totalSales = sales.reduce((sum, s: any) => sum + (s.amount || s.total_price || 0), 0);
       const lowStockCount = products.filter((p: any) => (Number(p.stock_quantity) || Number(p.quantity) || 0) < 10).length;
       const wasteReduction = donations.reduce((sum, d: any) => sum + (d.quantity || 0), 0);
       const co2Saved = wasteReduction * 2.5;
@@ -304,22 +419,59 @@ export const dashboardAnalyticsService = {
       // Find top selling product
       const productSalesMap: Record<string, number> = {};
       sales.forEach((s: any) => {
-        if (s.product_name) {
-          productSalesMap[s.product_name] = (productSalesMap[s.product_name] || 0) + (s.total_price || 0);
+        if (s.products && Array.isArray(s.products)) {
+          s.products.forEach((p: any) => {
+            const name = p.name || p.product_name || 'Unknown';
+            productSalesMap[name] = (productSalesMap[name] || 0) + ((p.price || 0) * (p.quantity || 1));
+          });
+        } else if (s.product_name) {
+          productSalesMap[s.product_name] = (productSalesMap[s.product_name] || 0) + (s.amount || s.total_price || 0);
         }
       });
       const topSellingProduct = Object.keys(productSalesMap).reduce((a, b) => productSalesMap[a] > productSalesMap[b] ? a : b, "Ninguno");
+
+      // Real Sales Growth Calculation (Last 7 Days vs Previous 7 Days)
+      const now = new Date();
+      const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+
+      let currentWeekSales = 0;
+      let previousWeekSales = 0;
+
+      sales.forEach((s: any) => {
+        let saleDate: Date;
+        if (s.sale_date?.toDate) {
+          saleDate = s.sale_date.toDate();
+        } else {
+          saleDate = new Date(s.sale_date || s.created_at || now);
+        }
+
+        const amount = Number(s.total_price || s.amount || 0);
+
+        if (saleDate >= sevenDaysAgo) {
+          currentWeekSales += amount;
+        } else if (saleDate >= fourteenDaysAgo && saleDate < sevenDaysAgo) {
+          previousWeekSales += amount;
+        }
+      });
+
+      let calculatedGrowth = 0;
+      if (previousWeekSales > 0) {
+        calculatedGrowth = ((currentWeekSales - previousWeekSales) / previousWeekSales) * 100;
+      } else if (currentWeekSales > 0) {
+        calculatedGrowth = 100; // 100% growth if starting from zero
+      }
 
       return {
         totalSales: totalSales || 0,
         totalTransactions: sales.length,
         averageOrderValue: sales.length > 0 ? totalSales / sales.length : 0,
-        salesGrowth: 5.2, // Still mock or calculated via date intervals
+        salesGrowth: Number(calculatedGrowth.toFixed(1)),
         topSellingProduct: topSellingProduct,
         lowStockAlerts: lowStockCount,
         wasteReduction: wasteReduction,
         co2Saved: co2Saved,
-        customerSatisfaction: 4.8
+        customerSatisfaction: 0
       };
 
     } catch (error) {
@@ -411,9 +563,14 @@ export const dashboardAnalyticsService = {
       if (expiringProducts.length > 5) weatherSensitivity = 'High';
       else if (expiringProducts.length > 2) weatherSensitivity = 'Medium';
 
+      console.log('🤖 Risk Logic: ', { stockoutRisk, overstockRisk, atRiskProducts: atRiskProducts.size });
+
+      const safeStockout = isNaN(stockoutRisk) ? 0 : Number(stockoutRisk.toFixed(1));
+      const safeOverstock = isNaN(overstockRisk) ? 0 : Number(overstockRisk.toFixed(1));
+
       return {
-        stockoutRisk: Number(stockoutRisk.toFixed(1)),
-        overstockRisk: Number(overstockRisk.toFixed(1)),
+        stockoutRisk: safeStockout,
+        overstockRisk: safeOverstock,
         weatherSensitivity,
         volatilityIndex,
         criticalProducts: criticalProductsList.slice(0, 5) as any
@@ -433,58 +590,109 @@ export const dashboardAnalyticsService = {
   async fetchTopProducts(userId: string): Promise<TopProduct[]> {
     if (!userId) return [];
     try {
+      // Fetch current stock
+      const productsQuery = query(collection(db, 'products'), where('tenant_id', '==', userId));
+      const productsSnapshot = await getDocs(productsQuery);
+      const products = productsSnapshot.docs.map(d => {
+        const data = d.data();
+        return {
+          name: data.product_name || data.name || 'Producto sin nombre',
+          stock: Number(data.stock_quantity) || Number(data.quantity) || 0,
+          price: Number(data.price) || 0,
+          ...data
+        };
+      });
+
       // Fetch sales to determine popularity
       const salesQuery = query(collection(db, 'sales'), where('tenant_id', '==', userId));
       const salesSnapshot = await getDocs(salesQuery);
       const sales = salesSnapshot.docs.map(d => d.data());
 
-      // Fetch current stock
-      const productsQuery = query(collection(db, 'products'), where('tenant_id', '==', userId));
-      const productsSnapshot = await getDocs(productsQuery);
-      const productsMap = new Map(productsSnapshot.docs.map(d => {
-        const data = d.data();
-        return [data.product_name || data.name, data];
-      }));
-
-      // Aggregate sales
+      // Aggregate sales by product
       const productStats: Record<string, { qty: number, revenue: number }> = {};
       sales.forEach((s: any) => {
-        const name = s.product_name || 'Unknown';
-        if (!productStats[name]) productStats[name] = { qty: 0, revenue: 0 };
-        productStats[name].qty += (s.quantity || 1);
-        productStats[name].revenue += (s.total_price || 0);
-      });
-
-      // Sort by Revenue
-      const sortedProducts = Object.entries(productStats)
-        .sort(([, a], [, b]) => b.revenue - a.revenue)
-        .slice(0, 5);
-
-      return sortedProducts.map(([name, stats]) => {
-        const product = productsMap.get(name);
-        const currentStock = Number(product?.stock_quantity) || 0;
-        const avgDailySales = stats.qty / 30; // Assuming 30 days data
-
-        let riskLevelCode: 'high' | 'low' | 'overstock' = 'low';
-        let recommendationCode: 'maintain' | 'restock_urgent' | 'promote' = 'maintain';
-
-        if (currentStock < avgDailySales * 3) {
-          riskLevelCode = 'high';
-          recommendationCode = 'restock_urgent';
-        } else if (currentStock > avgDailySales * 60) {
-          riskLevelCode = 'overstock';
-          recommendationCode = 'promote';
+        if (s.products && Array.isArray(s.products)) {
+          s.products.forEach((p: any) => {
+            const name = p.name || p.product_name || 'Unknown';
+            if (!productStats[name]) productStats[name] = { qty: 0, revenue: 0 };
+            productStats[name].qty += (p.quantity || 1);
+            productStats[name].revenue += ((p.price || 0) * (p.quantity || 1));
+          });
+        } else {
+          const name = s.product_name || s.name || 'Unknown';
+          if (name !== 'Unknown') {
+            if (!productStats[name]) productStats[name] = { qty: 0, revenue: 0 };
+            productStats[name].qty += (s.quantity || 1);
+            productStats[name].revenue += (s.total_price || 0);
+          }
         }
-
-        return {
-          name,
-          riskLevelCode,
-          currentStock,
-          forecastDemand: Math.round(avgDailySales * 7), // Next 7 days
-          avgDailySales: Number(avgDailySales.toFixed(1)),
-          recommendationCode
-        };
       });
+
+      let topProducts: any[] = [];
+
+      // If we have sales data, use it
+      if (Object.keys(productStats).length > 0) {
+        // Sort by Revenue and take top 5
+        const sortedBySales = Object.entries(productStats)
+          .sort(([, a], [, b]) => b.revenue - a.revenue)
+          .slice(0, 5);
+
+        topProducts = sortedBySales.map(([name, stats]) => {
+          const product = products.find((p: any) => p.name === name);
+          const currentStock = product?.stock || 0;
+          const avgDailySales = stats.qty / 30; // Assuming 30 days data
+
+          // [UPDATED] Use AI Forecast if available (Naive fallback removed)
+          const forecastDemand = 0; // Default to 0 if no AI model output handy
+
+          // Note: In a real scenario, we should fetch all forecasts once outside this map loop optimization.
+          // For now, we keep simpler logic or rely on the assumption that TimesFM data is the 'gold standard'
+          // if we had it. Since this is a list view, we will improve it in a future refactor to use 
+          // `timesFmService.getAllProductForecasts` for bulk efficiency.
+
+          let riskLevelCode: 'high' | 'low' | 'overstock' = 'low';
+          let recommendationCode: 'maintain' | 'restock_urgent' | 'promote' = 'maintain';
+
+          // Risk Logic based on History (or Future if we integrated it here)
+          if (currentStock < avgDailySales * 3) {
+            riskLevelCode = 'high';
+            recommendationCode = 'restock_urgent';
+          } else if (currentStock > avgDailySales * 60) {
+            riskLevelCode = 'overstock';
+            recommendationCode = 'promote';
+          }
+
+          return {
+            name,
+            riskLevelCode,
+            currentStock,
+            forecastDemand, // Keeping naive for list view speed, Engine Card does deep dive
+            avgDailySales: Number(avgDailySales.toFixed(1)),
+            recommendationCode
+          };
+        });
+      } else {
+        // No sales data - show products by current stock (highest first)
+        console.log('⚠️ No sales data found, showing products by stock level');
+        topProducts = products
+          .sort((a: any, b: any) => b.stock - a.stock)
+          .slice(0, 5)
+          .map((p: any) => {
+            // STRICT MODE: No mock forecast demand
+            const forecastDemand = 0;
+
+            return {
+              name: p.name,
+              riskLevelCode: p.stock < 10 ? 'high' : (p.stock > 100 ? 'overstock' : 'low') as 'high' | 'low' | 'overstock',
+              currentStock: p.stock,
+              forecastDemand,
+              avgDailySales: 0,
+              recommendationCode: p.stock < 10 ? 'restock_urgent' : 'maintain' as 'maintain' | 'restock_urgent' | 'promote'
+            };
+          });
+      }
+
+      return topProducts;
 
     } catch (error) {
       console.error('Error fetching top products:', error);

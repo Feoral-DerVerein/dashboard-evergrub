@@ -10,8 +10,9 @@ import type { DashboardData } from '@/types/dashboard';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
+import { useStore } from '@/context/StoreContext';
 
-export const useUnifiedDashboard = () => {
+export const useUnifiedDashboard = (dateRange?: { from: Date, to: Date }) => {
     const { user, profile } = useAuth();
     const { t } = useTranslation();
 
@@ -107,15 +108,13 @@ export const useUnifiedDashboard = () => {
         return translated;
     };
 
+    const { currentStore } = useStore();
     const [activeScenario, setActiveScenario] = useState<'base' | 'optimistic' | 'crisis'>('base');
-    const [selectedLocation, setSelectedLocation] = useState<string | undefined>(undefined);
 
-    // RBAC: Auto-set location for managers and staff
-    useEffect(() => {
-        if (profile && (profile.role === 'manager' || profile.role === 'staff') && profile.location_nick) {
-            setSelectedLocation(profile.location_nick);
-        }
-    }, [profile]);
+    // Map Context Store to "Location Nickname" expected by service
+    // If currentStore is null -> "All Locations" (pass undefined to service)
+    // If currentStore is set -> Pass store.name (which is mapped to location_nick)
+    const selectedLocation = currentStore ? currentStore.name : undefined;
 
     const fetchData = useCallback(async (scenario = activeScenario, location = selectedLocation, showToast = false) => {
         if (!user?.uid) {
@@ -123,16 +122,15 @@ export const useUnifiedDashboard = () => {
             return;
         }
 
-        // RBAC: Override location if not admin
-        let finalLocation = location;
-        if (profile && profile.role !== 'admin' && profile.location_nick) {
-            finalLocation = profile.location_nick;
-        }
-
         try {
             setData(prev => ({ ...prev, isLoading: true, error: null }));
 
-            const dashboardData = await UnifiedDashboardService.fetchDashboardData(user.uid, scenario, finalLocation);
+            const dashboardData = await UnifiedDashboardService.fetchDashboardData(
+                user.uid,
+                scenario,
+                location,
+                dateRange?.from && dateRange?.to ? { from: dateRange.from, to: dateRange.to } : undefined
+            );
 
             // Translate Metrics Titles
             const translatedMetrics = translateMetrics(dashboardData.kpiMetrics);
@@ -159,12 +157,12 @@ export const useUnifiedDashboard = () => {
                 error: error instanceof Error ? error : new Error(errorMessage),
             }));
         }
-    }, [user?.uid, profile, t]);
+    }, [user?.uid, profile, t, dateRange?.from, dateRange?.to]); // Re-fetch when dateRange changes
 
     // Initial fetch and on scenario/location change
     useEffect(() => {
         fetchData(activeScenario, selectedLocation);
-    }, [activeScenario, selectedLocation, user?.uid, profile]);
+    }, [activeScenario, selectedLocation, user?.uid, profile, dateRange?.from, dateRange?.to]);
 
     // Set up real-time subscription
     useEffect(() => {
@@ -182,7 +180,7 @@ export const useUnifiedDashboard = () => {
                 channel();
             }
         };
-    }, [user?.uid, activeScenario, selectedLocation, profile, t]);
+    }, [user?.uid, activeScenario, selectedLocation, profile, t, dateRange?.from, dateRange?.to]);
 
     // Manual refresh function
     const refreshData = useCallback(() => {
@@ -211,7 +209,7 @@ export const useUnifiedDashboard = () => {
         activeScenario,
         setScenario: setActiveScenario,
         selectedLocation,
-        setSelectedLocation,
+        setSelectedLocation: () => console.warn("Use StoreSelector to change location"), // Disable direct set
         userRole: profile?.role || 'staff',
     };
 };

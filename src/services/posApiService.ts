@@ -368,7 +368,7 @@ export const fetchAllDashboardData = async (userId: string): Promise<ApiResponse
     // 3. Calculate Metrics
 
     // Sales Metrics
-    const totalSales = sales.reduce((sum, sale) => sum + sale.total_amount, 0);
+    const totalSales = sales.reduce((sum, sale) => sum + (sale.amount || 0), 0);
     const transactions = sales.length;
     const avgOrderValue = transactions > 0 ? totalSales / transactions : 0;
 
@@ -397,29 +397,31 @@ export const fetchAllDashboardData = async (userId: string): Promise<ApiResponse
 
     const combinedData: DashboardMetrics = {
       totalSales,
-      salesChange: 5.2, // Placeholder
+      salesChange: 0,
       transactions,
-      transactionsChange: 2.1, // Placeholder
+      transactionsChange: 0,
       profit,
-      profitChange: 4.8, // Placeholder
+      profitChange: 0,
       operationalSavings,
-      operationalSavingsChange: 1.2,
+      operationalSavingsChange: 0,
       revenue: totalSales,
-      revenueChange: 5.2,
+      revenueChange: 0,
+
       avgOrderValue,
       avgOrderValueChange: 0.5,
       co2Saved,
-      co2SavedChange: 12,
-      conversionRate: 18, // Hard to calculate without visitor data
+      co2SavedChange: 0,
+      conversionRate: 0,
       conversionRateChange: 0,
       costSavings: operationalSavings,
       costSavingsChange: 0,
       wasteReduced,
       wasteReducedTarget: 100,
-      returnRate: 0.5, // Placeholder
+      returnRate: 0,
       returnRateChange: 0,
       foodWasteReduced,
-      foodWasteReducedChange: 10,
+      foodWasteReducedChange: 0,
+
       lastUpdated: new Date(),
       isUsingMockData: false,
     };

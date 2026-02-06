@@ -155,7 +155,7 @@ export default function Documentation() {
                                             <h4 className="font-semibold mb-2">Proceso de Donación:</h4>
                                             <ol className="list-decimal pl-5 text-sm text-gray-600 space-y-1">
                                                 <li>Click en ❤️ Donar en un producto del inventario</li>
-                                                <li>Selecciona cantidad y ONG (Cáritas, FESBAL, Cruz Roja, etc.)</li>
+                                                <li>Selecciona cantidad y ONG (Banc dels Aliments, etc.)</li>
                                                 <li>Sistema genera PDF automáticamente</li>
                                                 <li>Se descuenta del inventario</li>
                                                 <li>Se registra para compliance</li>
@@ -220,7 +220,7 @@ export default function Documentation() {
                                         <div>
                                             <h4 className="font-semibold mb-2">Bancos de Alimentos:</h4>
                                             <p className="text-sm text-gray-600">
-                                                Gestiona contactos de ONGs: Cáritas España, FESBAL, Cruz Roja, Banc dels Aliments.
+                                                Gestiona contactos de ONGs: Banc dels Aliments.
                                                 Agrega información de contacto para facilitar donaciones y generar PDFs automáticamente.
                                             </p>
                                         </div>
@@ -360,7 +360,7 @@ export default function Documentation() {
                             <p><strong>1. Responsable del Tratamiento:</strong> Negentropy AI, S.L.</p>
                             <p><strong>2. Finalidad:</strong> Gestión de la plataforma de optimización de inventario y donaciones.</p>
                             <p><strong>3. Legitimación:</strong> Ejecución de contrato y cumplimiento de obligaciones legales (Ley 1/2025).</p>
-                            <p><strong>4. Destinatarios:</strong> No se cederán datos a terceros, salvo obligación legal o a entidades benéficas (Fesbal) bajo instrucción del usuario.</p>
+                            <p><strong>4. Destinatarios:</strong> No se cederán datos a terceros, salvo obligación legal o a entidades benéficas bajo instrucción del usuario.</p>
                             <p><strong>5. Derechos:</strong> Acceder, rectificar y suprimir los datos, así como otros derechos, enviando un correo a privacy@negentropy.ai.</p>
                         </CardContent>
                     </Card>

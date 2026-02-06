@@ -171,24 +171,7 @@ const INTEGRATION_CONFIGS: Record<string, IntegrationConfig> = {
             { id: 'password', label: 'Password', placeholder: '********', type: 'password' }
         ]
     },
-    fesbal: {
-        name: "FESBAL",
-        logoUrl: "/integration-logos/fesbal-logo.png",
-        description: "Federación Española de Bancos de Alimentos.",
-        fields: [
-            { id: 'org_id', label: 'ID de Organización', placeholder: 'ORG-...' },
-            { id: 'token', label: 'Token de Enlace', placeholder: 'BNK...', type: 'password' }
-        ],
-        helpText: "Usa el token proporcionado por tu sede local de FESBAL."
-    },
-    'cruz-roja': {
-        name: "Cruz Roja",
-        logoUrl: "/integration-logos/cruz-roja-logo.png",
-        description: "Donaciones directas a Cruz Roja.",
-        fields: [
-            { id: 'auth_key', label: 'Auth Key', placeholder: 'CR-', type: 'password' }
-        ]
-    },
+
     'banc-aliments-barcelona': {
         name: "Banc dels Aliments",
         logoUrl: "/integration-logos/banc-aliments-barcelona-logo.png",
@@ -251,7 +234,7 @@ export const IntegrationDialog = ({ id, open, onOpenChange, onSuccess }: Integra
             let result: { success: boolean, message?: string, error?: string } = { success: false };
 
             switch (id) {
-                case 'square':
+                case 'square': {
                     const sqRes = await testSquareConnection(credentials as any);
                     result = {
                         success: sqRes.success,
@@ -259,7 +242,8 @@ export const IntegrationDialog = ({ id, open, onOpenChange, onSuccess }: Integra
                         error: sqRes.error
                     };
                     break;
-                case 'toast':
+                }
+                case 'toast': {
                     const toastRes = await toastService.testConnection(credentials as any);
                     result = {
                         success: toastRes.success,
@@ -267,7 +251,8 @@ export const IntegrationDialog = ({ id, open, onOpenChange, onSuccess }: Integra
                         error: toastRes.error
                     };
                     break;
-                case 'lightspeed':
+                }
+                case 'lightspeed': {
                     const lsRes = await lightspeedService.testConnection(credentials as any);
                     result = {
                         success: lsRes.success,
@@ -275,7 +260,8 @@ export const IntegrationDialog = ({ id, open, onOpenChange, onSuccess }: Integra
                         error: lsRes.error
                     };
                     break;
-                case 'shopify':
+                }
+                case 'shopify': {
                     const shopifyRes = await shopifyService.testConnection(credentials as any);
                     result = {
                         success: shopifyRes.success,
@@ -283,11 +269,13 @@ export const IntegrationDialog = ({ id, open, onOpenChange, onSuccess }: Integra
                         error: shopifyRes.error
                     };
                     break;
-                case 'deliverect':
+                }
+                case 'deliverect': {
                     const delOk = await deliverectService.testConnection(credentials.api_key, credentials.location_id);
                     result = { success: delOk, error: delOk ? undefined : "API de Deliverect rechazó el acceso" };
                     break;
-                default:
+                }
+                default: {
                     // Simulated success for other platforms if required fields exist
                     const hasFields = config.fields.every(f => !!credentials[f.id]);
                     if (hasFields) {
@@ -295,6 +283,8 @@ export const IntegrationDialog = ({ id, open, onOpenChange, onSuccess }: Integra
                     } else {
                         result = { success: false, error: "Faltan campos obligatorios" };
                     }
+                    break;
+                }
             }
 
             if (result.success) {

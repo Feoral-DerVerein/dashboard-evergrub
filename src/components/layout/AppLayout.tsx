@@ -1,165 +1,15 @@
-import { useEffect } from "react";
-import { NavLink, Outlet, useLocation, Link } from "react-router-dom";
-import { BarChart3, LogOut, Package, Plug, FileText, CreditCard, User, Brain, Scale, Globe, Check, Network, Menu, DollarSign, LifeBuoy } from "lucide-react";
-
+import { useEffect, useState } from "react";
+import { Outlet } from "react-router-dom";
 import { OfflineIndicator } from "@/components/OfflineIndicator";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useNavigate } from "react-router-dom";
-import { toast } from "sonner";
-import { useTranslation } from "react-i18next";
-import { NegentropyFloatingWidget } from "@/components/ai/NegentropyFloatingWidget";
 import { useAuth } from "@/context/AuthContext";
-import { KitDigitalFooter } from "@/components/layout/KitDigitalFooter";
-import WeatherHeaderWidget from "@/components/widgets/WeatherHeaderWidget";
-import VisitorHeaderWidget from "@/components/widgets/VisitorHeaderWidget";
-import AlertHeaderWidget from "@/components/widgets/AlertHeaderWidget";
-import ActionsHeaderWidget from "@/components/widgets/ActionsHeaderWidget";
-import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { NotificationPermissionBanner } from "@/components/NotificationPermissionBanner";
-
-// Header Navigation Component
-function HeaderNavigation() {
-  const location = useLocation();
-  const { t } = useTranslation();
-  const currentPath = location.pathname;
-
-  const menuItems = [
-    { title: t("sidebar.performance"), url: "/kpi", icon: BarChart3 },
-    { title: t("sidebar.predictive_analytics"), url: "/predictive-analytics", icon: Brain },
-    { title: t("sidebar.inventory_products"), url: "/inventory-products", icon: Package },
-    { title: t("sidebar.impact_compliance"), url: "/legal", icon: Scale },
-  ];
-
-  return (
-    <TooltipProvider delayDuration={100}>
-      <div className="flex items-center gap-1">
-        {menuItems.map((item) => (
-          <Tooltip key={item.url}>
-            <TooltipTrigger asChild>
-              <NavLink to={item.url}>
-                <Button
-                  variant={currentPath === item.url ? "default" : "ghost"}
-                  size="sm"
-                  className={`h - 9 w - 9 p - 0 ${currentPath === item.url ? "bg-primary text-primary-foreground" : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"} `}
-                >
-                  <item.icon className="h-4 w-4" />
-                </Button>
-              </NavLink>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">
-              <p>{item.title}</p>
-            </TooltipContent>
-          </Tooltip>
-        ))}
-      </div>
-    </TooltipProvider>
-  );
-}
-
-// Account Dropdown Component
-function AccountDropdown() {
-  const navigate = useNavigate();
-  const { t, i18n } = useTranslation();
-  const { signOut } = useAuth();
-
-  const languages = [
-    { code: 'en', name: 'English' },
-    { code: 'es', name: 'Español' },
-    { code: 'ca', name: 'Català' },
-    { code: 'de', name: 'Deutsch' },
-  ];
-
-  const handleLanguageChange = (langCode: string) => {
-    i18n.changeLanguage(langCode);
-  };
-
-  const handleLogout = async () => {
-    await signOut();
-    toast.success(t("common.logout") + " successfully");
-    navigate("/login");
-  };
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-9 w-9 p-0 rounded-full">
-          <Avatar className="h-8 w-8">
-            <AvatarImage src="/lovable-uploads/81d95ee7-5dc6-4639-b0da-bb02c332b8ea.png" />
-            <AvatarFallback>U</AvatarFallback>
-          </Avatar>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48 z-50">
-        <DropdownMenuItem asChild>
-          <Link to="/profile" className="flex items-center gap-2 w-full cursor-pointer">
-            <User className="h-4 w-4" />
-            {t("common.profile")}
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/integrations" className="flex items-center gap-2 w-full cursor-pointer">
-            <Plug className="h-4 w-4" />
-            {t("sidebar.integrations")}
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/docs" className="flex items-center gap-2 w-full cursor-pointer">
-            <FileText className="h-4 w-4" />
-            Documentation
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/billing" className="flex items-center gap-2 w-full cursor-pointer">
-            <CreditCard className="h-4 w-4" />
-            Facturación
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/support" className="flex items-center gap-2 w-full cursor-pointer">
-            <LifeBuoy className="h-4 w-4" />
-            Soporte
-          </Link>
-        </DropdownMenuItem>
-
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            <Globe className="mr-2 h-4 w-4" />
-            <span>{t("common.language")}</span>
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            {languages.map((lang) => (
-              <DropdownMenuItem
-                key={lang.code}
-                onClick={() => handleLanguageChange(lang.code)}
-              >
-                <Check
-                  className={`mr - 2 h - 4 w - 4 ${i18n.language === lang.code ? "opacity-100" : "opacity-0"} `}
-                />
-                {lang.name}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={handleLogout} className="cursor-pointer">
-          <LogOut className="h-4 w-4 mr-2" />
-          {t("common.logout")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
+import { AppSidebar } from "@/components/layout/AppSidebar";
+import { StoreSelector } from "@/components/layout/StoreSelector";
+import { AccountDropdown } from "@/components/layout/AccountDropdown";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Menu } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useNegentropyChat } from "@/context/NegentropyChatContext";
 
 const AppLayout = () => {
   const { user } = useAuth();
@@ -174,38 +24,52 @@ const AppLayout = () => {
   }, [user?.uid]);
 
   return (
-    <div className="min-h-screen flex flex-col w-full bg-white">
-      {/* Header with Navigation */}
-      <header className="h-14 flex items-center justify-between px-4 bg-white sticky top-0 z-50 flex-shrink-0 border-b border-gray-100">
-        {/* Left Section: Logo + Navigation */}
-        <div className="flex items-center gap-4">
-          <Link to="/dashboard" className="flex items-center">
-            <img
-              src="/negentropy-logo.png"
-              alt="Negentropy AI"
-              className="h-8 w-auto object-contain"
-            />
-          </Link>
-          <HeaderNavigation />
-        </div>
+    <div className="flex w-full h-screen bg-white overflow-hidden">
+      {/* Desktop/Tablet Sidebar - Hidden on Mobile */}
+      <aside className="hidden md:block h-full flex-shrink-0">
+        <AppSidebar />
+      </aside>
 
-        {/* Right Section: Widgets + Account */}
-        <div className="flex items-center gap-3">
-          <ActionsHeaderWidget />
-          <AlertHeaderWidget />
-          <VisitorHeaderWidget />
-          <WeatherHeaderWidget />
-          <AccountDropdown />
-        </div>
-      </header>
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0 h-full relative">
 
-      {/* Notification Permission Banner */}
-      <NotificationPermissionBanner />
+        {/* Mobile Header - ChatGPT Style */}
+        <header className="md:hidden h-14 flex items-center justify-between px-3 bg-white flex-shrink-0 z-20 relative">
 
-      {/* Main Content */}
-      <main className="flex-1">
-        <Outlet />
-      </main>
+          {/* Left: Sidebar Toggle (Hamburger) */}
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="-ml-2">
+                <Menu className="h-6 w-6 text-gray-700" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="p-0 w-[300px]">
+              <AppSidebar mobileMode={true} />
+            </SheetContent>
+          </Sheet>
+
+          {/* Center: Branding (Absolutely Centered) */}
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
+            <img src="/negentropy-v2.png" alt="Logo" className="h-6 w-6 object-contain mix-blend-multiply" />
+          </div>
+
+        </header>
+
+        {/* Minimalist Desktop Header (Optional/Hidden if Sidebar covers it) 
+            Since Sidebar has StoreSelector and Profile, we might not need a header on Desktop 
+            unless it's for breadcrumbs or other tools. 
+            For now, we keep it clean or remove it. 
+            The previous header was effectively empty for Desktop.
+        */}
+
+        {/* Notification Banner */}
+        <NotificationPermissionBanner />
+
+        {/* Scrollable Main Content */}
+        <main className="flex-1 overflow-y-auto overflow-x-hidden md:pb-0 relative">
+          <Outlet />
+        </main>
+      </div>
 
       <OfflineIndicator />
     </div>

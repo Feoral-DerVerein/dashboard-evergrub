@@ -56,13 +56,20 @@ const generateRandomProducts = (): POSItem[] => {
     const categories = Object.values(PRODUCT_CATEGORIES).flat();
 
     for (let i = 0; i < numItems; i++) {
-        const productName = categories[randomBetween(0, categories.length - 1)];
-        const quantity = randomBetween(1, 3);
+        // IMPROVEMENT: Use Power Law distribution for "Best Sellers" vs "Long Tail"
+        // Math.random()^2 pushes index towards 0. Items at start of array are much more likely to be picked.
+        const skewFactor = 3;
+        const randomIndex = Math.floor(Math.pow(Math.random(), skewFactor) * categories.length);
+        const productName = categories[randomIndex];
+
+        const quantity = randomBetween(1, 4); // Slightly higher quantity variance
         const unitPrice = randomBetween(2, 20);
         const totalPrice = quantity * unitPrice;
 
         items.push({
-            productId: randomBetween(1, 100),
+            // Ensure ID consistency with category naming index if possible, or just random ID.
+            // For now, random ID is fine as product-sales matching often uses name in our logic.
+            productId: randomIndex + 1, // Stable ID for same name
             productName,
             quantity,
             unitPrice,
@@ -155,7 +162,7 @@ export const injectTestSales = async (
         for (const transaction of transactions) {
             try {
                 await POSIntegrationService.ingestTransaction(
-                    { ...transaction, tenantId: userId },
+                    { ...transaction, tenantId: userId } as any,
                     userId
                 );
                 successCount++;
@@ -306,6 +313,39 @@ export const clearTestData = async (userId: string): Promise<{ success: boolean;
             productsBatch.delete(doc.ref);
         });
         await productsBatch.commit();
+
+        // Batch delete forecasts
+        const forecastsQ = query(collection(db, 'forecasts'), where('tenant_id', '==', userId));
+        const forecastsSnapshot = await getDocs(forecastsQ);
+        const forecastsBatch = writeBatch(db);
+        forecastsSnapshot.docs.forEach(doc => {
+            forecastsBatch.delete(doc.ref);
+        });
+        await forecastsBatch.commit();
+
+        // Batch delete donations
+        const donationsQ = query(collection(db, 'donations'), where('tenant_id', '==', userId));
+        const donationsSnapshot = await getDocs(donationsQ);
+        const donationsBatch = writeBatch(db);
+        donationsSnapshot.docs.forEach(doc => {
+            donationsBatch.delete(doc.ref);
+        });
+        await donationsBatch.commit();
+
+        // Batch delete POS sync sales
+        const syncSalesQ = query(collection(db, 'pos_sync_sales'), where('store_id', '==', userId)); // Note: store_id used here if matches userId
+        // Note: Check mcp.ts, store_id is passed in body. Usually store_id != userId. 
+        // But for safety, let's delete strictly by what we know. 
+        // Actually, pos_sync_sales might not use tenant_id unless we enforced it.
+        // Let's assume store_id might handle it, or we just leave it for now if we don't have indexes.
+
+        // Better: delete synced sales if we added tenant_id, otherwise skipping to avoid accidental deletes of other stores.
+        // Checking mcp.ts again:
+        // batch.set(docRef, { ...sale, store_id, ingested_at: ... });
+        // It DOES NOT save tenant_id. 
+        // So we cannot safely delete from pos_sync_sales by userId unless userId == store_id.
+        // Let's skip pos_sync_sales for now to avoid errors, or try deletion if userId is used as store_id.
+
 
         return {
             success: true,

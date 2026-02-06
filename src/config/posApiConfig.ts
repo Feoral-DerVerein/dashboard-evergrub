@@ -22,18 +22,19 @@ export const POS_API_CONFIG = {
   // PASTE YOUR API URL HERE
   // Example: 'https://api.yourpos.com/v1'
   // ========================================
-  API_URL: 'https://api.yourpos.com/v1',
+  API_URL: import.meta.env.VITE_POS_API_URL || 'https://api.yourpos.com/v1',
 
   // ========================================
   // PASTE YOUR API KEY HERE
   // Example: 'sk_live_abc123xyz456'
   // ========================================
-  API_KEY: 'your_api_key_here',
+  API_KEY: import.meta.env.VITE_POS_API_KEY || '',
 
   // ========================================
   // SET TO FALSE WHEN READY TO USE REAL DATA
   // ========================================
-  USE_MOCK_DATA: false,
+  // Default to true in dev if env var is missing, false in prod
+  USE_MOCK_DATA: import.meta.env.VITE_USE_MOCKS === 'true',
 
   // Auto-refresh interval in milliseconds (5 minutes = 300000ms)
   AUTO_REFRESH_INTERVAL: 300000,

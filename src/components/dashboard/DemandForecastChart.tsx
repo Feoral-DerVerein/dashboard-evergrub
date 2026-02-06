@@ -40,13 +40,13 @@ export const DemandForecastChart: React.FC = () => {
                     return;
                 }
 
-                // Prepare data for Nixtla
+                // Prepare data for TimesFM
                 const historicalData = salesHistory.map(sale => ({
                     date: sale.date,
                     value: sale.total || sale.quantity || 0
                 }));
 
-                // Get 7-day forecast from Nixtla (with caching)
+                // Get 7-day forecast from TimesFM (with caching)
                 const forecasts = await forecastCacheService.getForecast(
                     user.uid,
                     historicalData,

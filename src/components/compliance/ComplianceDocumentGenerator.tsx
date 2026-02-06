@@ -69,13 +69,13 @@ export const ComplianceDocumentGenerator = ({
                     if (data) {
                         setProfile(data);
                         if (data.compliance) {
-                            setBusinessName(data.compliance.legalName || data.name || businessName);
-                            setCif(data.compliance.cif || cif);
-                            setAddress(data.compliance.fiscalAddress || data.location || address);
-                            setResponsible(data.compliance.representativeName || responsible);
-                            setNifRepresentative(data.compliance.representativeNif || "");
-                            setCargo(data.compliance.representativeCargo || "Administrador");
-                            setValuationMethod(data.compliance.valuationMethod || "Valor contable / Coste de adquisición");
+                            setBusinessName(prev => data.compliance?.legalName || data.name || prev);
+                            setCif(prev => data.compliance?.cif || prev);
+                            setAddress(prev => data.compliance?.fiscalAddress || data.location || prev);
+                            setResponsible(prev => data.compliance?.representativeName || prev);
+                            setNifRepresentative(prev => data.compliance?.representativeNif || "");
+                            setCargo(prev => data.compliance?.representativeCargo || "Administrador");
+                            setValuationMethod(prev => data.compliance?.valuationMethod || "Valor contable / Coste de adquisición");
                         }
                     }
                 } catch (error) {
@@ -93,8 +93,38 @@ export const ComplianceDocumentGenerator = ({
         if (isOpen) {
             console.log("🔵 Dialog opened with:", { defaultType, singleDonation: singleDonation ? { id: singleDonation.id, ngo: singleDonation.ngo } : null });
             setDocType(defaultType);
+
+            // Auto-fill donation-specific fields
+            const activeDonation = singleDonation || (donations && donations.length > 0 ? donations[0] : null);
+            if (activeDonation) {
+                console.log("🔵 Auto-filling fields from donation:", activeDonation);
+
+                // Auto-fill ONG data if available
+                if (activeDonation.ngo) {
+                    // Try to extract CIF from NGO data (some NGOs might have it in the name)
+                    if (!ngoCif && activeDonation.ngo.includes('(')) {
+                        const cifMatch = activeDonation.ngo.match(/\(([A-Z]\d{7,8}[A-Z]?)\)/);
+                        if (cifMatch) setNgoCif(cifMatch[1]);
+                    }
+
+                    // Set default NGO address based on known organizations
+                    if (!ngoAddress) {
+                        if (activeDonation.ngo.includes('Cáritas')) {
+                            setNgoAddress("Calle San Bernardo 99 bis, 28015 Madrid");
+                            if (!ngoCif) setNgoCif("R2800656A");
+                        } else {
+                            setNgoAddress("[Completar dirección de la ONG]");
+                        }
+                    }
+                }
+
+                // Set batch number if available from donation
+                if (activeDonation.batch_id && !batchNumber) {
+                    setBatchNumber(activeDonation.batch_id);
+                }
+            }
         }
-    }, [isOpen, defaultType, singleDonation]);
+    }, [isOpen, defaultType, singleDonation, donations]);
 
     // Report specific state
     const [reportMonth, setReportMonth] = useState(new Date().toISOString().slice(0, 7)); // YYYY-MM
@@ -140,7 +170,7 @@ export const ComplianceDocumentGenerator = ({
         return name
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "") // Remove accents
-            .replace(/[^a-zA-Z0-9_\-\.]/g, '_') // Replace special chars with underscore
+            .replace(/[^a-zA-Z0-9_\-.]/g, '_') // Replace special chars with underscore
             .replace(/_+/g, '_') // Collapse multiple underscores
             .replace(/^_|_$/g, ''); // Remove leading/trailing underscores
     };
@@ -221,12 +251,32 @@ export const ComplianceDocumentGenerator = ({
                 generateDonationRegister(doc, logoData);
             } else if (docType === 'delivery_note') {
                 actualTitle = "Albarán de Entrega";
-                if (singleDonation) {
-                    console.log("🔵 Generando Albarán para donación:", singleDonation);
-                    generateDeliveryNote(doc, logoData, singleDonation);
+
+                // Use singleDonation if available, otherwise fallback to most recent donation
+                const donationToUse = singleDonation || (donations && donations.length > 0 ? donations[0] : null);
+
+                if (donationToUse) {
+                    console.log("🔵 Generando Albarán para donación:", donationToUse);
+
+                    // Calculate ONG data inline to avoid race condition with state
+                    let calculatedNgoCif = ngoCif;
+                    let calculatedNgoAddress = ngoAddress;
+
+                    if (donationToUse.ngo) {
+                        // Auto-fill ONG data based on known organizations
+                        if (donationToUse.ngo.includes('Cáritas')) {
+                            if (!calculatedNgoAddress) calculatedNgoAddress = "Calle San Bernardo 99 bis, 28015 Madrid";
+                            if (!calculatedNgoCif) calculatedNgoCif = "R2800656A";
+                        }
+                    }
+
+                    console.log("🔵 Datos de ONG calculados:", { cif: calculatedNgoCif, address: calculatedNgoAddress });
+
+                    // Pass calculated values to the generation function
+                    generateDeliveryNote(doc, logoData, donationToUse, calculatedNgoCif, calculatedNgoAddress);
                 } else {
-                    console.error("❌ Error: No hay donación seleccionada para el Albarán");
-                    toast.error("Error: No se ha seleccionado ninguna donación para generar el albarán.");
+                    console.error("❌ Error: No hay donaciones disponibles para generar el Albarán");
+                    toast.error("No hay donaciones registradas. Por favor, crea al menos una donación primero.");
                     return;
                 }
             } else if (docType === 'compliance_cert') {
@@ -751,7 +801,7 @@ export const ComplianceDocumentGenerator = ({
         addFooter(doc, logoData);
     };
 
-    const generateDeliveryNote = (doc: jsPDF, logoData: string | undefined, donation: Donation) => {
+    const generateDeliveryNote = (doc: jsPDF, logoData: string | undefined, donation: Donation, overrideNgoCif?: string, overrideNgoAddress?: string) => {
         const ref = (donation.id || 'TEMP').slice(0, 8).toUpperCase();
         const dateStr = new Date().toLocaleDateString('es-ES');
         const pageWidth = doc.internal.pageSize.getWidth();
@@ -813,8 +863,8 @@ export const ComplianceDocumentGenerator = ({
         doc.setFontSize(9);
         doc.text([
             `Razón Social: ${donation.ngo || '________________'}`,
-            `NIF/CIF: ${ngoCif || '________________'}`,
-            `Dirección: ${ngoAddress || '________________'}`,
+            `NIF/CIF: ${overrideNgoCif || ngoCif || '________________'}`,
+            `Dirección: ${overrideNgoAddress || ngoAddress || '________________'}`,
             `Entidad acogida Ley 49/2002: SÍ`
         ], 112, currentY + 13, { lineHeightFactor: 1.5 });
 
@@ -914,7 +964,7 @@ export const ComplianceDocumentGenerator = ({
         currentY += 15;
 
         // --- BLOQUE DE FIRMAS ---
-        let signY = currentY;
+        const signY = currentY;
 
         doc.setTextColor(0);
         doc.setFontSize(9);
@@ -944,7 +994,7 @@ export const ComplianceDocumentGenerator = ({
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-            <DialogContent className="max-w-2xl">
+            <DialogContent className="max-w-7xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <FileCheck className="h-5 w-5 text-green-600" />

@@ -186,5 +186,58 @@ export const squareService = {
         error: error instanceof Error ? error.message : 'Failed to adjust Square inventory'
       };
     }
+  },
+
+  /**
+   * Add inventory (increase stock) in Square
+   * Uses RECEIVE_STOCK or a positive physical count adjustment
+   */
+  addInventory: async (
+    credentials: SquareCredentials,
+    catalogObjectId: string,
+    quantityToAdd: number
+  ): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const baseUrl = import.meta.env.DEV ? '/square-api' : 'https://connect.squareup.com';
+
+      const response = await fetch(`${baseUrl}/v2/inventory/changes/batch-create`, {
+        method: 'POST',
+        headers: {
+          'Square-Version': '2024-12-18',
+          'Authorization': `Bearer ${credentials.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          idempotency_key: crypto.randomUUID(),
+          changes: [
+            {
+              type: 'PHYSICAL_COUNT',
+              physical_count: {
+                catalog_object_id: catalogObjectId,
+                location_id: credentials.location_id,
+                state: 'IN_STOCK',
+                quantity: String(quantityToAdd),
+                occurred_at: new Date().toISOString()
+              }
+            }
+          ]
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        return {
+          success: false,
+          error: errorData.errors?.[0]?.detail || `HTTP ${response.status}`
+        };
+      }
+
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to add Square inventory'
+      };
+    }
   }
 };

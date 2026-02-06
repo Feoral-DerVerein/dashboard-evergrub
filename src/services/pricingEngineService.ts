@@ -337,6 +337,99 @@ class PricingEngineService {
 
     return unsubscribe;
   }
+
+  // ============= OPTIMAL PRICING RECOMMENDATIONS =============
+  async getOptimalPricingRecommendations(userId: string, limit: number = 5): Promise<any[]> {
+    try {
+      const products = await this.getProductsWithPricing(userId);
+      const rules = await this.getPricingRules(userId);
+      const expirationRules = rules.filter(r => r.is_active && r.rule_type === 'expiration');
+
+      const recommendations: any[] = [];
+      const today = new Date();
+
+      for (const product of products) {
+        if (!product.expirationdate || !product.base_price) continue;
+
+        const expiryDate = new Date(product.expirationdate);
+        const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+
+        // Skip expired or far future products
+        if (daysUntilExpiry < 0 || daysUntilExpiry > 14) continue;
+
+        let applicableDiscount = 0;
+        let urgency: 'high' | 'medium' | 'low' = 'low';
+        let reason = 'Optimización de precio';
+
+        // Check expiration rules
+        for (const rule of expirationRules) {
+          const conditions = rule.conditions as { minDays?: number; maxDays?: number };
+          if (
+            (conditions.minDays === undefined || daysUntilExpiry >= conditions.minDays) &&
+            (conditions.maxDays === undefined || daysUntilExpiry <= conditions.maxDays)
+          ) {
+            applicableDiscount = Math.max(applicableDiscount, rule.discount_percentage);
+          }
+        }
+
+        // Determine urgency and reason
+        if (daysUntilExpiry <= 3) {
+          urgency = 'high';
+          reason = 'Caduca muy pronto';
+          applicableDiscount = Math.max(applicableDiscount, 30);
+        } else if (daysUntilExpiry <= 7) {
+          urgency = 'medium';
+          reason = 'Próximo a caducar';
+          applicableDiscount = Math.max(applicableDiscount, 20);
+        } else {
+          urgency = 'low';
+          reason = 'Rotación preventiva';
+          applicableDiscount = Math.max(applicableDiscount, 10);
+        }
+
+        // Check for overstock
+        if (product.quantity > 50) {
+          urgency = urgency === 'low' ? 'medium' : urgency;
+          reason = daysUntilExpiry <= 7 ? 'Exceso de stock + expiración' : 'Exceso de stock';
+          applicableDiscount = Math.max(applicableDiscount, 15);
+        }
+
+        if (applicableDiscount > 0) {
+          const recommendedPrice = product.base_price * (1 - applicableDiscount / 100);
+          const currentPrice = product.current_price || product.base_price;
+
+          // Only recommend if significant change
+          if (Math.abs(recommendedPrice - currentPrice) / currentPrice > 0.05) {
+            recommendations.push({
+              productId: product.id,
+              productName: product.name,
+              currentPrice: currentPrice,
+              recommendedPrice: Number(recommendedPrice.toFixed(2)),
+              discountPercentage: Math.round(applicableDiscount),
+              reason,
+              daysUntilExpiry,
+              urgency,
+              image: product.image
+            });
+          }
+        }
+      }
+
+      // Sort by urgency and days
+      recommendations.sort((a, b) => {
+        const urgencyOrder = { high: 0, medium: 1, low: 2 };
+        if (urgencyOrder[a.urgency] !== urgencyOrder[b.urgency]) {
+          return urgencyOrder[a.urgency] - urgencyOrder[b.urgency];
+        }
+        return a.daysUntilExpiry - b.daysUntilExpiry;
+      });
+
+      return recommendations.slice(0, limit);
+    } catch (error) {
+      console.error('Error getting optimal pricing recommendations:', error);
+      return [];
+    }
+  }
 }
 
 export const pricingEngineService = new PricingEngineService();

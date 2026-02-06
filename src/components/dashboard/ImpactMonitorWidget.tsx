@@ -24,7 +24,7 @@ export function ImpactMonitorWidget() {
             let co2 = 0;
             let economic = 0;
             let items = 0;
-            let count = snapshot.size;
+            const count = snapshot.size;
 
             snapshot.forEach((doc) => {
                 const data = doc.data();

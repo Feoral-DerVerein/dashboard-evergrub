@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { HelpTooltip } from '@/components/dashboard/HelpTooltip';
 import { Badge } from '@/components/ui/badge';
-import { Package, Search, Loader2 } from 'lucide-react';
+import { Package, Search, Loader2, User } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/context/AuthContext';
 import { inventoryProductsService, type InventoryProduct } from '@/services/inventoryProductsService';
@@ -12,6 +12,12 @@ import { ProductDetailsDialog } from '@/components/inventory/ProductDetailsDialo
 import { useTranslation } from 'react-i18next';
 import { CardSkeleton } from '@/components/skeleton/CardSkeleton';
 import { EmptyState } from '@/components/empty/EmptyState';
+import { SuppliersManager } from '@/components/inventory/SuppliersManager';
+import { InventoryProductTable } from '@/components/inventory/InventoryProductTable';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { PlusCircle } from "lucide-react";
+import { BatchIngestDialog } from '@/components/inventory/BatchIngestDialog';
 
 export default function InventoryProducts() {
   const [products, setProducts] = useState<InventoryProduct[]>([]);
@@ -19,6 +25,7 @@ export default function InventoryProducts() {
   const [selectedProduct, setSelectedProduct] = useState<InventoryProduct | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [ingestDialogOpen, setIngestDialogOpen] = useState(false);
   const { user } = useAuth();
   const { toast } = useToast();
   const { t } = useTranslation();
@@ -109,32 +116,75 @@ export default function InventoryProducts() {
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
+
+        <Button onClick={() => setIngestDialogOpen(true)} className="w-full md:w-auto">
+          <PlusCircle className="mr-2 h-4 w-4" />
+          Recepcionar Pedido / Escanear
+        </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        {/* Demo Product Card - Always shown first */}
+      <Tabs defaultValue="products" className="w-full">
+        <TabsList className="mb-4">
+          <TabsTrigger value="products" className="gap-2">
+            <Package className="h-4 w-4" />
+            Productos
+          </TabsTrigger>
+          <TabsTrigger value="suppliers" className="gap-2">
+            <User className="h-4 w-4" />
+            Proveedores
+          </TabsTrigger>
+        </TabsList>
 
+        <TabsContent value="products">
+          {/* Responsive View Switcher */}
+          {products.length === 0 && !searchQuery ? (
+            <EmptyState
+              icon={Package}
+              title={t('inventory.empty_title')}
+              description={t('inventory.empty_description')}
+              action={{
+                label: t('inventory.add_product'),
+                onClick: () => setIngestDialogOpen(true)
+              }}
+            />
+          ) : (
+            <>
+              {/* Desktop View: Table */}
+              <div className="hidden md:block">
+                <InventoryProductTable
+                  products={products.filter(p =>
+                    p.product_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                    p.barcode?.includes(searchQuery)
+                  )}
+                  onProductClick={handleProductClick}
+                  onRefresh={loadProducts}
+                />
+              </div>
 
-        {/* Real Products - Filtered */}
-        {products
-          .filter(product =>
-            product.product_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            product.barcode?.includes(searchQuery)
-          )
-          .map((product) => {
-            const daysLeft = getDaysUntilExpiration(product.expiration_date || null);
+              {/* Mobile View: Cards */}
+              <div className="md:hidden space-y-4 pb-20">
+                {products
+                  .filter(p =>
+                    p.product_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                    p.barcode?.includes(searchQuery)
+                  )
+                  .map((product) => (
+                    <InventoryProductCard
+                      key={product.id}
+                      product={product}
+                      daysLeft={getDaysUntilExpiration(product.expiration_date)}
+                      onClick={() => handleProductClick(product)}
+                    />
+                  ))}
+              </div>
+            </>
+          )}
+        </TabsContent>
 
-            return (
-              <InventoryProductCard
-                key={product.id}
-                product={product}
-                daysLeft={daysLeft}
-                onClick={() => handleProductClick(product)}
-                onRefresh={loadProducts}
-              />
-            );
-          })}
-      </div>
+        <TabsContent value="suppliers">
+          <SuppliersManager />
+        </TabsContent>
+      </Tabs>
 
       <ProductDetailsDialog
         product={selectedProduct}
@@ -144,11 +194,11 @@ export default function InventoryProducts() {
         onRefresh={loadProducts}
       />
 
-      {products.length === 0 && !loading && (
-        <div className="text-center py-12">
-          <p className="text-muted-foreground">{t('inventory.empty')}</p>
-        </div>
-      )}
-    </div>
+      <BatchIngestDialog
+        open={ingestDialogOpen}
+        onOpenChange={setIngestDialogOpen}
+        onSuccess={loadProducts}
+      />
+    </div >
   );
 }

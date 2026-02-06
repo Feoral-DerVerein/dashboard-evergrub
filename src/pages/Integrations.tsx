@@ -10,12 +10,14 @@ import {
   CheckCircle2,
   ExternalLink,
   Heart,
-  Store
+  Store,
+  Server
 } from "lucide-react";
 import { ProductImportCard } from "@/components/ProductImportCard";
 import { IntegrationDialog } from "@/components/integrations/IntegrationDialog";
 import { SpanishPOSDialog } from "@/components/integrations/SpanishPOSDialog";
 import { NGOContactDialog } from "@/components/integrations/NGOContactDialog";
+import { POSConnectionDialog } from "@/components/POSConnectionDialog";
 import { useAuth } from "@/context/AuthContext";
 import { db } from "@/lib/firebase";
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
@@ -75,6 +77,34 @@ const integrations: Integration[] = [
     connected: false,
     category: "pos"
   },
+  {
+    id: "comerzzia",
+    name: "Comerzzia",
+    type: "POS System",
+    description: "Enterprise POS for multi-store retail operations",
+    icon: <Store className="w-8 h-8" />,
+    logoUrl: "/integration-logos/comerzzia-logo.png",
+    connected: false,
+    category: "pos"
+  },
+  {
+    id: "custom-api",
+    name: "Custom API",
+    type: "Developer Tool",
+    description: "Connect any custom system using our API",
+    icon: <div className="p-1 border-2 border-current rounded-md font-mono text-[10px] font-bold">API</div>,
+    connected: false,
+    category: "pos"
+  },
+  {
+    id: "local-mcp",
+    name: "Negentropy Local Agent",
+    type: "On-Premise Bridge",
+    description: "Connect legacy SQL/Access databases via MCP",
+    icon: <div className="p-1 border-2 border-green-500 text-green-600 rounded-md font-mono text-[10px] font-bold">MCP</div>,
+    connected: false,
+    category: "pos"
+  },
 
   // Delivery Platforms
   {
@@ -119,16 +149,8 @@ const integrations: Integration[] = [
     connected: false,
     category: "foodbank"
   },
-  {
-    id: "cruz-roja",
-    name: "Cruz Roja España",
-    type: "Food Bank",
-    description: "Organización humanitaria y banco de alimentos",
-    icon: <Heart className="w-8 h-8" />,
-    logoUrl: "/integration-logos/cruz-roja-logo.png",
-    connected: false,
-    category: "foodbank"
-  }
+
+
 ];
 
 const Integrations = () => {
@@ -136,6 +158,7 @@ const Integrations = () => {
   const [activeIntegrationId, setActiveIntegrationId] = useState<string | null>(null);
   const [integrationDialogOpen, setIntegrationDialogOpen] = useState(false);
   const [spanishPOSDialogOpen, setSpanishPOSDialogOpen] = useState(false);
+  const [posDialogOpen, setPosDialogOpen] = useState(false);
   const [selectedSpanishPOS, setSelectedSpanishPOS] = useState<'glovo' | 'lastapp' | 'epos' | 'revo'>('glovo');
   const [ngoDialogOpen, setNgoDialogOpen] = useState(false);
   const [selectedNGO, setSelectedNGO] = useState<string>('');
@@ -170,6 +193,7 @@ const Integrations = () => {
         return "Delivery Platforms";
       case "foodbank":
         return "Bancos de Alimentos";
+
       default:
         return category;
     }
@@ -183,6 +207,7 @@ const Integrations = () => {
         return <Truck className="w-5 h-5" />;
       case "foodbank":
         return <Heart className="w-5 h-5" />;
+
       default:
         return <ShoppingCart className="w-5 h-5" />;
     }
@@ -242,6 +267,25 @@ const Integrations = () => {
       icon: <ShoppingCart className="w-8 h-8" />,
       logoUrl: "/integration-logos/shopify-logo.png",
       connected: !!connectedApps.shopify,
+      category: "pos"
+    },
+    {
+      id: "swiftpos",
+      name: "SwiftPOS",
+      type: "Legacy POS",
+      description: "Direct integration for SwiftPOS SQL/API (On-Prem).",
+      icon: <Server className="w-8 h-8" />,
+      connected: !!(connectedApps as any).swiftpos,
+      category: "pos"
+    },
+    {
+      id: "comerzzia",
+      name: "Comerzzia",
+      type: "POS System",
+      description: "Enterprise POS for multi-store retail operations",
+      icon: <Store className="w-8 h-8" />,
+      logoUrl: "/integration-logos/comerzzia-logo.png",
+      connected: !!(connectedApps as any).comerzzia,
       category: "pos"
     },
 
@@ -327,26 +371,8 @@ const Integrations = () => {
       connected: !!connectedApps.fesbal,
       category: "foodbank"
     },
-    {
-      id: "cruz-roja",
-      name: "Cruz Roja España",
-      type: "Food Bank",
-      description: "Organización humanitaria y banco de alimentos",
-      icon: <Heart className="w-8 h-8" />,
-      logoUrl: "/integration-logos/cruz-roja-logo.png",
-      connected: !!connectedApps['cruz-roja'],
-      category: "foodbank"
-    },
-    {
-      id: "caritas-espana",
-      name: "Cáritas España",
-      type: "Food Bank",
-      description: "Organización benéfica - Agregar contacto para donaciones",
-      icon: <Heart className="w-8 h-8" />,
-      logoUrl: "/integration-logos/caritas-logo.png",
-      connected: !!connectedApps['caritas-espana'],
-      category: "foodbank"
-    }
+
+
   ];
 
   const handleConnect = (id: string) => {
@@ -450,6 +476,8 @@ const Integrations = () => {
                               };
                               setSelectedSpanishPOS(tabMap[integration.id]);
                               setSpanishPOSDialogOpen(true);
+                            } else if (['swiftpos', 'comerzzia'].includes(integration.id)) {
+                              setPosDialogOpen(true);
                             } else if (integration.id === 'toogoodtogo') {
                               try {
                                 const { tgtgExportService } = await import('@/services/tgtgExportService');
@@ -475,6 +503,18 @@ const Integrations = () => {
                               // Food banks - Open NGO contact dialog
                               setSelectedNGO(integration.name);
                               setNgoDialogOpen(true);
+                            } else if (integration.id === 'custom-api') {
+                              window.location.href = '/developer';
+                            } else if (integration.id === 'local-mcp') {
+                              toast.info("Downloading Negentropy Local Agent...");
+                              setTimeout(() => {
+                                toast.success("Agent installed! Waiting for signal...");
+                                // Simulate connection
+                                setDoc(doc(db, 'integrations', user?.uid || 'demo-user'), {
+                                  'local-mcp': { connected: true, lastSync: new Date().toISOString() }
+                                }, { merge: true });
+                              }, 2000);
+
                             } else {
                               handleConnect(integration.id);
                             }
@@ -511,6 +551,11 @@ const Integrations = () => {
         open={ngoDialogOpen}
         onOpenChange={setNgoDialogOpen}
         ngoName={selectedNGO}
+      />
+
+      <POSConnectionDialog
+        open={posDialogOpen}
+        onOpenChange={setPosDialogOpen}
       />
     </div>
   );

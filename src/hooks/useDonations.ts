@@ -33,6 +33,7 @@ export function useDonations() {
   const { user } = useAuth();
   const [ngos, setNgos] = useState<Ngo[]>([]);
   const [donations, setDonations] = useState<Donation[]>([]);
+  const [archivedDonations, setArchivedDonations] = useState<Donation[]>([]); // New state
   const [donationCandidates, setDonationCandidates] = useState<DonationCandidate[]>([]);
   const [pendingProposals, setPendingProposals] = useState<Donation[]>([]);
   const [loading, setLoading] = useState(false);
@@ -56,6 +57,18 @@ export function useDonations() {
     } catch (error) {
       console.error("Error fetching donation history:", error);
       toast.error("Error al cargar historial de donaciones");
+    }
+  };
+
+  // Fetch archived donation history
+  const fetchArchivedHistory = async () => {
+    try {
+      const archived = await donationService.getArchived(user?.uid || 'demo-user');
+      setArchivedDonations(archived);
+      return archived;
+    } catch (error) {
+      console.error("Error fetching archived history:", error);
+      return [];
     }
   };
 
@@ -250,6 +263,53 @@ export function useDonations() {
     }
   };
 
+  // Archive history (clean up old records)
+  const archiveHistory = async (): Promise<boolean> => {
+    try {
+      setLoading(true);
+      const success = await donationService.archiveHistory(user?.uid || 'demo-user');
+
+      if (success) {
+        toast.success("Historial archivado correctamente");
+        await fetchDonationHistory(); // Refresh list to hide archived items
+        return true;
+      } else {
+        toast.error("No se pudo archivar el historial");
+        return false;
+      }
+    } catch (error) {
+      console.error("Error archiving history:", error);
+      toast.error("Error al archivar el historial");
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Delete history (permanently delete records)
+  const deleteHistory = async (): Promise<boolean> => {
+    try {
+      setLoading(true);
+      const success = await donationService.deleteHistory(user?.uid || 'demo-user');
+
+      if (success) {
+        toast.success("Historial eliminado correctamente");
+        await fetchDonationHistory(); // Refresh list to hide deleted items
+        await fetchArchivedHistory(); // Update archived list too
+        return true;
+      } else {
+        toast.error("No se pudo eliminar el historial");
+        return false;
+      }
+    } catch (error) {
+      console.error("Error deleting history:", error);
+      toast.error("Error al eliminar el historial");
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return {
     ngos,
     donations,
@@ -267,5 +327,9 @@ export function useDonations() {
     markProposalAsReady,
     uploadEvidence,
     uploadAgreement,
+    archiveHistory,
+    deleteHistory,
+    archivedDonations,
+    fetchArchivedHistory,
   };
 }

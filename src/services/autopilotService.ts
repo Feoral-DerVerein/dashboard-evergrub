@@ -191,7 +191,7 @@ class AutopilotService {
       );
       const snapshot = await getDocs(q);
       if (!snapshot.empty) return snapshot.docs.map(d => ({ id: d.id, ...d.data() } as PriceSyncQueue));
-    } catch (e) { }
+    } catch (e) { /* ignore error */ }
 
     // Return mock data for demo purposes
     return [

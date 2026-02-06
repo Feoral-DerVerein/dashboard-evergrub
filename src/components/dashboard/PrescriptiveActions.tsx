@@ -40,9 +40,9 @@ export const PrescriptiveActions: React.FC<PrescriptiveActionsProps> = ({
             setLoading(true);
 
             // First try to get actions from SmartInventoryService
-            let realActions = await smartInventoryService.generatePrescriptiveActions(user.uid);
+            const realActions = await smartInventoryService.generatePrescriptiveActions(user.uid);
 
-            // Enhance with Nixtla-based actions
+            // Enhance with TimesFM-based actions
             try {
                 const salesHistory = await salesService.getSalesHistory(user.uid, 30);
 
@@ -73,27 +73,27 @@ export const PrescriptiveActions: React.FC<PrescriptiveActionsProps> = ({
                     if (avgDailyForecast > avgDailySales * 1.2) {
                         // Demand is predicted to increase
                         realActions.push({
-                            id: 'nixtla-restock',
+                            id: 'timesfm-restock',
                             type: 'restock',
                             title: 'Demand Surge Predicted',
-                            description: `Nixtla predicts ${Math.round((avgDailyForecast / avgDailySales - 1) * 100)}% increase in demand. Consider restocking popular items.`,
+                            description: `TimesFM predicts ${Math.round((avgDailyForecast / avgDailySales - 1) * 100)}% increase in demand. Consider restocking popular items.`,
                             impact: `Prevent stockouts and capture ${Math.round((avgDailyForecast - avgDailySales) * 7)} additional sales`,
                             priority: 'high'
                         });
                     } else if (avgDailyForecast < avgDailySales * 0.8) {
                         // Demand is predicted to decrease
                         realActions.push({
-                            id: 'nixtla-promo',
+                            id: 'timesfm-promo',
                             type: 'promo',
                             title: 'Demand Drop Forecasted',
-                            description: `Nixtla predicts ${Math.round((1 - avgDailyForecast / avgDailySales) * 100)}% decrease in demand. Consider promotions to maintain sales.`,
+                            description: `TimesFM predicts ${Math.round((1 - avgDailyForecast / avgDailySales) * 100)}% decrease in demand. Consider promotions to maintain sales.`,
                             impact: 'Maintain revenue and reduce waste',
                             priority: 'medium'
                         });
                     }
                 }
             } catch (forecastError) {
-                console.warn('Could not enhance with Nixtla forecasts:', forecastError);
+                console.warn('Could not enhance with TimesFM forecasts:', forecastError);
             }
 
             // Scenario-based fallback

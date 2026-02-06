@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { Sun, Zap, AlertTriangle, ArrowRight } from 'lucide-react';
-import jniLogo from '@/assets/jni-logo.png';
 import { useIsMobile } from '@/hooks/use-mobile';
 
 // Inline styles for smooth animation
@@ -79,23 +78,22 @@ export const NegentropyMenu = ({ onSuggestionClick }: NegentropyMenuProps) => {
         onClick={() => setIsOpen(!isOpen)}
         className="relative z-50 transition-transform duration-300 hover:scale-110 active:scale-95"
       >
-        <img 
-          src={jniLogo} 
-          alt="JNI Logo" 
+        <img
+          src="/negentropy-logo.png"
+          alt="Negentropy AI"
           className="h-16 w-auto object-contain"
         />
       </button>
 
       {/* Expanded Menu */}
       {isOpen && (
-        <div className={`absolute z-10 ${
-          isMobile 
-            ? 'top-full mt-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-4' 
+        <div className={`absolute z-10 ${isMobile
+            ? 'top-full mt-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-4'
             : 'top-1/2 left-1/2 -translate-y-1/2 flex items-center gap-4'
-        }`}>
+          }`}>
           {/* Spacer for logo (only on desktop) */}
           {!isMobile && <div className="w-16" />}
-          
+
           {/* Menu Categories */}
           {menuCategories.map((category, index) => (
             <div
@@ -105,7 +103,7 @@ export const NegentropyMenu = ({ onSuggestionClick }: NegentropyMenuProps) => {
               {/* Icon Button */}
               <div
                 className="w-16 h-16 rounded-full bg-[#343541] flex items-center justify-center text-white shadow-lg transition-all duration-500 hover:scale-110 cursor-pointer"
-                style={{ 
+                style={{
                   animation: 'slideInSmooth 0.8s ease-out forwards',
                   animationDelay: `${index * 200}ms`,
                   opacity: 0,
@@ -114,8 +112,8 @@ export const NegentropyMenu = ({ onSuggestionClick }: NegentropyMenuProps) => {
                 onMouseEnter={() => setHoveredCategory(index)}
                 onMouseLeave={(e) => {
                   const rect = e.currentTarget.getBoundingClientRect();
-                  const isMovingAway = isMobile 
-                    ? e.clientY < rect.top 
+                  const isMovingAway = isMobile
+                    ? e.clientY < rect.top
                     : e.clientY > rect.bottom;
                   if (!isMovingAway) {
                     setHoveredCategory(null);
@@ -127,12 +125,11 @@ export const NegentropyMenu = ({ onSuggestionClick }: NegentropyMenuProps) => {
 
               {/* Suggestions Card */}
               {hoveredCategory === index && (
-                <div 
-                  className={`absolute mt-2 w-52 bg-[#343541] rounded-md shadow-2xl p-2 animate-fade-in z-30 ${
-                    isMobile 
-                      ? 'top-full left-1/2 -translate-x-1/2' 
+                <div
+                  className={`absolute mt-2 w-52 bg-[#343541] rounded-md shadow-2xl p-2 animate-fade-in z-30 ${isMobile
+                      ? 'top-full left-1/2 -translate-x-1/2'
                       : 'top-full left-1/2 -translate-x-1/2'
-                  }`}
+                    }`}
                   onMouseEnter={() => setHoveredCategory(index)}
                   onMouseLeave={() => setHoveredCategory(null)}
                 >

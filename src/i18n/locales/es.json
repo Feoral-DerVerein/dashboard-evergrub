@@ -109,7 +109,7 @@
         "predictive_analytics": "Analítica Predictiva",
         "autopilot": "Piloto Automático",
         "inventory_products": "Inventario de Productos",
-        "impact_compliance": "Impacto y Cumplimiento",
+        "impact_compliance": "Legal",
         "account": "Cuenta",
         "integrations": "Integraciones",
         "pricing": "Precios"
@@ -176,7 +176,7 @@
         }
     },
     "predictive": {
-        "title": "Analítica Predictiva",
+        "title": "Análisis Predictivo",
         "subtitle": "Panel de Análisis Impulsado por IA",
         "tabs": {
             "predictive": "Analítica Predictiva",
@@ -609,7 +609,7 @@
                 "drivers": "Factores"
             },
             "no_data": "No hay productos disponibles para analizar",
-            "explanation": "La previsión de demanda se calcula utilizando patrones históricos de ventas, tendencias estacionales, clima, promociones y efectos del día de la semana. Las puntuaciones de confianza reflejan la precisión del modelo."
+            "explanation": "La previsión de demanda se calcula utilizando un modelo de IA basado en patrones históricos, tendencias estacionales, clima y eventos. Las puntuaciones de confianza reflejan la precisión del modelo."
         },
         "pricing_engine": {
             "title": "Precios Óptimos",
@@ -814,5 +814,31 @@
             "description": "Se espera tráfico estable de clientes"
         }
     },
-    "units": "unidades"
+    "units": "unidades",
+    "delivery_platforms": {
+        "title": "Plataformas de Delivery y Donación",
+        "connect_description": "Conecta tu negocio a plataformas de delivery y redes de donación de alimentos",
+        "delivery_section": "Plataformas de Delivery",
+        "donation_section": "Redes de Donación",
+        "connected": "Conectado",
+        "disconnected": "Desconectado",
+        "connecting": "Conectando...",
+        "connect": "Conectar",
+        "settings_saved": "Configuración guardada correctamente",
+        "save_changes": "Guardar Cambios",
+        "close": "Cerrar",
+        "description": {
+            "ubereats": "Conéctate para enviar productos directamente a Uber Eats",
+            "doordash": "Integra con DoorDash para entrega de comida",
+            "grubhub": "Vende excedentes a través de la plataforma GrubHub",
+            "postmates": "Envía productos vía entrega de Postmates",
+            "deliveroo": "Conéctate al marketplace de Deliveroo",
+            "foodpanda": "Expande tu alcance con Foodpanda",
+            "feeding_america": "Dona excedentes de comida a quienes lo necesitan",
+            "foodbank_nyc": "Apoya a la red de bancos de alimentos de NYC",
+            "second_harvest": "Contribuye al rescate de alimentos de Second Harvest",
+            "local_foodbank": "Conecta con bancos de alimentos locales",
+            "food_rescue": "Colabora con organizaciones de rescate de alimentos"
+        }
+    }
 }

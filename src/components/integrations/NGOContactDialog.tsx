@@ -112,7 +112,7 @@ export const NGOContactDialog = ({ open, onOpenChange, ngoName = '' }: NGOContac
                             <Label htmlFor="ngo-name">Nombre de la Organización *</Label>
                             <Input
                                 id="ngo-name"
-                                placeholder="Ej: Cáritas Barcelona"
+                                placeholder="Ej: FESBAL Madrid"
                                 value={name}
                                 onChange={(e) => setName(e.target.value)}
                             />

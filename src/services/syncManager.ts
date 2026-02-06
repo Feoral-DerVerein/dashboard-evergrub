@@ -170,7 +170,7 @@ export const syncManager = {
 
         try {
             switch (platform) {
-                case 'square':
+                case 'square': {
                     const squareResult = await squareService.getProducts(credentials);
                     if (squareResult.success && squareResult.products) {
                         await this.mapExternalProducts(userId, 'square', squareResult.products, credentials);
@@ -183,24 +183,28 @@ export const syncManager = {
                         success = true;
                     }
                     break;
-                case 'toast':
+                }
+                case 'toast': {
                     const toastResult = await toastService.getMenuItems(credentials);
                     if (toastResult.success && toastResult.items) {
                         await this.mapExternalProducts(userId, 'toast', toastResult.items, credentials);
                         success = true;
                     }
                     break;
-                case 'lightspeed':
+                }
+                case 'lightspeed': {
                     const lsItems = await lightspeedService.getItems(credentials);
                     if (lsItems.success) success = true; // Still using placeholders here
                     break;
-                case 'shopify':
+                }
+                case 'shopify': {
                     const shResult = await shopifyService.getProducts(credentials);
                     if (shResult.success && shResult.products) {
                         await this.mapExternalProducts(userId, 'shopify', shResult.products, credentials);
                         success = true;
                     }
                     break;
+                }
                 default:
                     success = true; // Generic success for others
             }

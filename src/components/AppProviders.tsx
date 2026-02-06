@@ -8,6 +8,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { OrderProvider } from "@/context/OrderContext";
 import { TenantProvider } from "@/context/TenantContext";
 import { NegentropyChatProvider } from "@/context/NegentropyChatContext";
+import { StoreProvider } from "@/context/StoreContext";
 
 const queryClient = new QueryClient();
 
@@ -23,11 +24,13 @@ export const AppProviders = ({ children }: AppProvidersProps) => {
           <AuthProvider>
             <TenantProvider>
               <NegentropyChatProvider>
-                <OrderProvider>
-                  {children}
-                  <Toaster />
-                  <Sonner />
-                </OrderProvider>
+                <StoreProvider>
+                  <OrderProvider>
+                    {children}
+                    <Toaster />
+                    <Sonner />
+                  </OrderProvider>
+                </StoreProvider>
               </NegentropyChatProvider>
             </TenantProvider>
           </AuthProvider>

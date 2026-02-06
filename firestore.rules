@@ -19,39 +19,48 @@ service cloud.firestore {
     match /products/{productId} {
       allow read: if isAuthenticated() && 
                      (resource.data.tenant_id == request.auth.uid || 
-                      resource.data.user_id == request.auth.uid);
+                      resource.data.user_id == request.auth.uid ||
+                      resource.data.userId == request.auth.uid);
       allow create: if isAuthenticated() && 
                        (request.resource.data.tenant_id == request.auth.uid || 
-                        request.resource.data.user_id == request.auth.uid);
+                        request.resource.data.user_id == request.auth.uid ||
+                        request.resource.data.userId == request.auth.uid);
       allow update, delete: if isAuthenticated() && 
                                (resource.data.tenant_id == request.auth.uid || 
-                                resource.data.user_id == request.auth.uid);
+                                resource.data.user_id == request.auth.uid ||
+                                resource.data.userId == request.auth.uid);
     }
     
     // Sales: Only accessible by owner tenant
     match /sales/{saleId} {
       allow read: if isAuthenticated() && 
                      (resource.data.tenant_id == request.auth.uid || 
-                      resource.data.user_id == request.auth.uid);
+                      resource.data.user_id == request.auth.uid ||
+                      resource.data.userId == request.auth.uid);
       allow create: if isAuthenticated() && 
                        (request.resource.data.tenant_id == request.auth.uid || 
-                        request.resource.data.user_id == request.auth.uid);
+                        request.resource.data.user_id == request.auth.uid ||
+                        request.resource.data.userId == request.auth.uid);
       allow update, delete: if isAuthenticated() && 
                                (resource.data.tenant_id == request.auth.uid || 
-                                resource.data.user_id == request.auth.uid);
+                                resource.data.user_id == request.auth.uid ||
+                                resource.data.userId == request.auth.uid);
     }
     
     // Donations: Only accessible by owner tenant
     match /donations/{donationId} {
       allow read: if isAuthenticated() && 
                      (resource.data.tenant_id == request.auth.uid || 
-                      resource.data.user_id == request.auth.uid);
+                      resource.data.user_id == request.auth.uid ||
+                      resource.data.userId == request.auth.uid);
       allow create: if isAuthenticated() && 
                        (request.resource.data.tenant_id == request.auth.uid || 
-                        request.resource.data.user_id == request.auth.uid);
+                        request.resource.data.user_id == request.auth.uid ||
+                        request.resource.data.userId == request.auth.uid);
       allow update, delete: if isAuthenticated() && 
                                (resource.data.tenant_id == request.auth.uid || 
-                                resource.data.user_id == request.auth.uid);
+                                resource.data.user_id == request.auth.uid ||
+                                resource.data.userId == request.auth.uid);
     }
     
     // Forecasts: System-generated, read-only for users
@@ -64,16 +73,62 @@ service cloud.firestore {
       allow create, write, update, delete: if false;
     }
     
-    // Marketplace Notifications: Public read, owner write
+    // Marketplace Notifications: Restricted to authenticated users
     match /marketplace_notifications/{notificationId} {
-      allow read: if isAuthenticated();
+      allow read: if isAuthenticated() && 
+                     (resource.data.seller_id == request.auth.uid || 
+                      resource.data.recipient_id == request.auth.uid);
       allow create: if isAuthenticated() && 
                        request.resource.data.seller_id == request.auth.uid;
       allow update, delete: if isAuthenticated() && 
                                resource.data.seller_id == request.auth.uid;
     }
-    
-    // User chat sessions: Only accessible by owner
+
+    // Deliverect Integration: Only accessible by owner
+    match /deliverect_connections/{docId} {
+      allow read, write: if isAuthenticated() && 
+                          (resource.data.user_id == request.auth.uid || request.resource.data.user_id == request.auth.uid);
+    }
+    match /deliverect_shipments/{docId} {
+      allow read, write: if isAuthenticated() && 
+                          (resource.data.user_id == request.auth.uid || request.resource.data.user_id == request.auth.uid);
+    }
+    match /deliverect_orders/{docId} {
+      allow read, write: if isAuthenticated() && 
+                          (resource.data.user_id == request.auth.uid || request.resource.data.user_id == request.auth.uid);
+    }
+    match /deliverect_deliveries/{docId} {
+      allow read, write: if isAuthenticated() && 
+                          (resource.data.user_id == request.auth.uid || request.resource.data.user_id == request.auth.uid);
+    }
+
+    // Suppliers: Tenant isolated
+    match /suppliers/{supplierId} {
+      allow read: if isAuthenticated() && resource.data.tenant_id == request.auth.uid;
+      allow write: if isAuthenticated() && request.resource.data.tenant_id == request.auth.uid;
+    }
+
+    // Wishlists: Owner isolated
+    match /wishlists/{wishlistId} {
+      allow read, write: if isAuthenticated() && 
+                          (resource.data.user_id == request.auth.uid || request.resource.data.user_id == request.auth.uid);
+    }
+
+    // Grain Balance (Gamification): Read-only for users (updated by system/Cloud Functions usually, or secure backend)
+    // Assuming for now client can read their own balance
+    match /user_grain_balance/{balanceId} {
+      allow read: if isAuthenticated() && resource.data.user_id == request.auth.uid;
+      // Allow write if client-side logic manages it (simpler for now), else restrict to admin
+      allow write: if isAuthenticated() && request.resource.data.user_id == request.auth.uid;
+    }
+
+    // Events Calendar: Tenant isolated
+    match /events_calendar/{eventId} {
+      allow read, write: if isAuthenticated() && 
+                          (resource.data.tenant_id == request.auth.uid || request.resource.data.tenant_id == request.auth.uid);
+    }
+
+    // Inventory Batches: Only accessible by owner tenant
     match /users/{userId}/chat_sessions/{sessionId} {
       allow read, write: if isAuthenticated() && isOwner(userId);
       
@@ -152,6 +207,42 @@ service cloud.firestore {
     
     // Square connections: Only accessible by owner
     match /square_connections/{connectionId} {
+      allow read: if isAuthenticated() && 
+                     resource.data.tenant_id == request.auth.uid;
+      allow create: if isAuthenticated() && 
+                       request.resource.data.tenant_id == request.auth.uid;
+      allow update, delete: if isAuthenticated() && 
+                               resource.data.tenant_id == request.auth.uid;
+    }
+
+    // POS Synced Sales: Only accessible by owner (store_id)
+    match /pos_sync_sales/{saleId} {
+      allow read: if isAuthenticated() && 
+                     resource.data.store_id == request.auth.uid;
+    }
+
+    // POS Synced Inventory: Only accessible by owner (store_id)
+    match /pos_sync_inventory/{itemId} {
+      allow read: if isAuthenticated() && 
+                     resource.data.store_id == request.auth.uid;
+    }
+
+
+    // Flash Sales: Only accessible by owner tenant
+    match /flash_sales/{saleId} {
+      allow read: if isAuthenticated() && 
+                     (resource.data.tenant_id == request.auth.uid || 
+                      resource.data.userId == request.auth.uid);
+      allow create: if isAuthenticated() && 
+                       (request.resource.data.tenant_id == request.auth.uid || 
+                        request.resource.data.userId == request.auth.uid);
+      allow update, delete: if isAuthenticated() && 
+                               (resource.data.tenant_id == request.auth.uid || 
+                                resource.data.userId == request.auth.uid);
+    }
+    
+    // Inventory Batches: Only accessible by owner tenant
+    match /inventory_batches/{batchId} {
       allow read: if isAuthenticated() && 
                      resource.data.tenant_id == request.auth.uid;
       allow create: if isAuthenticated() && 

@@ -12,7 +12,7 @@ export interface Donation {
     quantity: number;
     ngo: string;
     pickup_time?: string | null;
-    status: 'pending' | 'accepted' | 'rejected' | 'picked_up' | 'completed' | 'scheduled';
+    status: 'pending' | 'accepted' | 'rejected' | 'picked_up' | 'completed' | 'scheduled' | 'external_handoff';
     observations?: string | null;
     document_url?: string;
     expiration_date?: string | null;
@@ -21,6 +21,12 @@ export interface Donation {
     evidence_name?: string;
     created_at: string;
     updated_at: string;
+    // New Availability Signaling Fields
+    action_type?: 'early_proposal' | 'conditional_donation';
+    availability_start?: string;
+    availability_end?: string;
+    storage_conditions?: 'dry' | 'cold' | 'frozen';
+    destination_type?: 'auto_fesbal' | 'local_suggestion';
 }
 
 export interface CreateDonationDTO {
@@ -34,6 +40,12 @@ export interface CreateDonationDTO {
     kg?: number;
     evidence_name?: string;
     created_at?: string;
+    // New Availability Signaling Fields
+    action_type?: 'early_proposal' | 'conditional_donation';
+    availability_start?: string;
+    availability_end?: string;
+    storage_conditions?: 'dry' | 'cold' | 'frozen';
+    destination_type?: 'auto_fesbal' | 'local_suggestion';
 }
 
 export interface IDonationService {

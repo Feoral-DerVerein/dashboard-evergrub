@@ -1,67 +1,105 @@
 
 export interface WeatherData {
     temperature: number;
-    condition: string;
-    humidity: number;
+    weatherCode: number;
     windSpeed: number;
+    isDay: boolean; // 1 = day, 0 = night
+    time: string;
+}
+
+export interface WeatherImpact {
+    condition: string;
+    impact: "Positive" | "Negative" | "Neutral";
+    impactCode: "positive" | "negative" | "neutral";
     description: string;
-    feelsLike: number;
-    forecast: Array<{
-        time: string;
-        temp: number;
-        condition: string;
-    }>;
 }
 
 export const weatherService = {
-    getWeatherCondition(code: number): { condition: string; description: string } {
-        if (code === 0) return { condition: "clear", description: "Clear sky" };
-        if (code <= 3) return { condition: "clouds", description: code === 1 ? "Mainly clear" : code === 2 ? "Partly cloudy" : "Overcast" };
-        if (code <= 48) return { condition: "clouds", description: "Foggy" };
-        if (code <= 55) return { condition: "rain", description: "Drizzle" };
-        if (code <= 65) return { condition: "rain", description: "Rain" };
-        if (code <= 77) return { condition: "snow", description: "Snow" };
-        if (code <= 82) return { condition: "rain", description: "Rain showers" };
-        if (code <= 86) return { condition: "snow", description: "Snow showers" };
-        return { condition: "rain", description: "Thunderstorm" };
-    },
-
-    async fetchWeather(lat: number, lon: number, timezone: string = 'auto'): Promise<WeatherData | null> {
+    /**
+     * Fetches current weather from Open-Meteo API.
+     * Default location: Barcelona (41.3851, 2.1734)
+     * Note: Open-Meteo is free and does NOT require an API Key.
+     */
+    async getCurrentWeather(lat: number = 41.3851, lon: number = 2.1734): Promise<WeatherData | null> {
         try {
             const response = await fetch(
-                `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,apparent_temperature&hourly=temperature_2m,weather_code&timezone=${timezone}&forecast_days=1`
+                `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`
             );
 
-            if (!response.ok) throw new Error('Weather API request failed');
+            if (!response.ok) throw new Error('Weather API failed');
 
             const data = await response.json();
-            const currentWeather = this.getWeatherCondition(data.current.weather_code);
-
-            const forecast = [12, 15, 18, 21].map((hour) => {
-                const hourIndex = data.hourly.time.findIndex((t: string) => new Date(t).getHours() === hour);
-                if (hourIndex !== -1) {
-                    const weatherInfo = this.getWeatherCondition(data.hourly.weather_code[hourIndex]);
-                    return {
-                        time: `${hour}:00`,
-                        temp: Math.round(data.hourly.temperature_2m[hourIndex]),
-                        condition: weatherInfo.condition
-                    };
-                }
-                return null;
-            }).filter(Boolean) as Array<{ time: string; temp: number; condition: string; }>;
+            const current = data.current_weather;
 
             return {
-                temperature: Math.round(data.current.temperature_2m),
-                condition: currentWeather.condition,
-                humidity: data.current.relative_humidity_2m,
-                windSpeed: Math.round(data.current.wind_speed_10m),
-                feelsLike: Math.round(data.current.apparent_temperature),
-                description: currentWeather.description,
-                forecast: forecast
+                temperature: current.temperature,
+                weatherCode: current.weathercode,
+                windSpeed: current.windspeed,
+                isDay: current.is_day === 1,
+                time: current.time
             };
         } catch (error) {
-            console.error('Error in weatherService:', error);
+            console.error("Error fetching weather:", error);
             return null;
         }
+    },
+
+    /**
+     * Translates WMO weather code into business impact
+     */
+    analyzeImpact(weatherCode: number): WeatherImpact {
+        // WMO Weather interpretation codes (WW)
+        // 0: Clear sky
+        // 1, 2, 3: Mainly clear, partly cloudy, and overcast
+        // 45, 48: Fog
+        // 51, 53, 55: Drizzle
+        // 61, 63, 65: Rain
+        // 71, 73, 75: Snow
+        // 80, 81, 82: Rain showers
+        // 95, 96, 99: Thunderstorm
+
+        if (weatherCode === 0 || weatherCode === 1) {
+            return {
+                condition: "Cielo Despejado",
+                impact: "Positive",
+                impactCode: "positive",
+                description: "Buen clima, tráfico peatonal estable."
+            };
+        }
+
+        if (weatherCode >= 51 && weatherCode <= 67 || weatherCode >= 80 && weatherCode <= 82) {
+            return {
+                condition: "Lluvioso",
+                impact: "Negative",
+                impactCode: "negative",
+                description: "Posible reducción de clientes por lluvia."
+            };
+        }
+
+        if (weatherCode >= 71 && weatherCode <= 77 || weatherCode >= 85 && weatherCode <= 86) {
+            return {
+                condition: "Nieve",
+                impact: "Negative",
+                impactCode: "negative",
+                description: "Tráfico afectado por nieve."
+            };
+        }
+
+        if (weatherCode >= 95) {
+            return {
+                condition: "Tormenta",
+                impact: "Negative",
+                impactCode: "negative",
+                description: "Alerta de tormenta, baja afluencia."
+            };
+        }
+
+        // Default neutral (Cloudy, Fog, etc.)
+        return {
+            condition: "Nublado / Estable",
+            impact: "Neutral",
+            impactCode: "neutral",
+            description: "Condiciones climáticas sin impacto significativo."
+        };
     }
 };

@@ -110,7 +110,7 @@
         "predictive_analytics": "Predictive Analytics",
         "autopilot": "Auto-Pilot",
         "inventory_products": "Inventory Products",
-        "impact_compliance": "Impact & Compliance",
+        "impact_compliance": "Legal",
         "account": "Account",
         "integrations": "Integrations",
         "pricing": "Pricing"
@@ -776,5 +776,31 @@
             "description": "Steady foot traffic expected"
         }
     },
-    "units": "units"
+    "units": "units",
+    "delivery_platforms": {
+        "title": "Delivery & Donation Platforms",
+        "connect_description": "Connect your business to delivery platforms and food donation networks",
+        "delivery_section": "Delivery Platforms",
+        "donation_section": "Food Donation Networks",
+        "connected": "Connected",
+        "disconnected": "Disconnected",
+        "connecting": "Connecting...",
+        "connect": "Connect",
+        "settings_saved": "Settings saved successfully",
+        "save_changes": "Save Changes",
+        "close": "Close",
+        "description": {
+            "ubereats": "Connect to send products directly to Uber Eats",
+            "doordash": "Integrate with DoorDash for food delivery",
+            "grubhub": "Sell surplus food through GrubHub platform",
+            "postmates": "Send products via Postmates delivery",
+            "deliveroo": "Connect to Deliveroo marketplace",
+            "foodpanda": "Expand reach with Foodpanda delivery",
+            "feeding_america": "Donate surplus food to those in need",
+            "foodbank_nyc": "Support New York City food bank network",
+            "second_harvest": "Contribute to Second Harvest food rescue",
+            "local_foodbank": "Connect with local community food banks",
+            "food_rescue": "Partner with Food Rescue organizations"
+        }
+    }
 }

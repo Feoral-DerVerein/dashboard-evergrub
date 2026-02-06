@@ -108,7 +108,7 @@ export const smartInventoryService = {
                     id: `ai-waste-${index}-${item.product}`,
                     type: isUrgent ? 'donate' : 'promo',
                     title: isUrgent ? `Donación Urgente: ${item.product}` : `Riesgo de Desperdicio (IA): ${item.product}`,
-                    description: `${item.quantity} unidades en riesgo por "${item.cause}". Nixtla prevé que no se venderán a precio completo.`,
+                    description: `${item.quantity} unidades en riesgo por "${item.cause}". TimesFM prevé que no se venderán a precio completo.`,
                     impact: `Evita pérdida de ${item.value.toFixed(2)}€`,
                     priority: isUrgent ? 'high' : 'medium',
                     productId: item.id || '', // We might need to map IDs if available

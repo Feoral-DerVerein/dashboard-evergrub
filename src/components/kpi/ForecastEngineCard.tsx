@@ -2,12 +2,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HelpTooltip } from "@/components/dashboard/HelpTooltip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { LineChart, Line, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { performanceEngineService, ForecastItem, ForecastChartData } from "@/services/performanceEngineService";
 import { useAuth } from "@/context/AuthContext";
 import { useTranslation } from "react-i18next";
+import { Search } from "lucide-react";
 
 interface ForecastEngineCardProps {
   isLoading?: boolean;
@@ -19,6 +21,8 @@ const ForecastEngineCard = ({ isLoading: externalLoading }: ForecastEngineCardPr
   const [forecastData, setForecastData] = useState<ForecastItem[]>([]);
   const [chartData, setChartData] = useState<ForecastChartData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchProduct, setSearchProduct] = useState("");
+  const [searchSku, setSearchSku] = useState("");
 
   useEffect(() => {
     const loadData = async () => {
@@ -52,6 +56,9 @@ const ForecastEngineCard = ({ isLoading: externalLoading }: ForecastEngineCardPr
       <Card className="apple-card">
         <CardHeader>
           <CardTitle>{t('cards.forecast_engine.title')}</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Predicciones basadas en historial, clima, eventos y estacionalidad
+          </p>
         </CardHeader>
         <CardContent className="space-y-6">
           <Skeleton className="h-[200px] w-full" />
@@ -61,77 +68,133 @@ const ForecastEngineCard = ({ isLoading: externalLoading }: ForecastEngineCardPr
     );
   }
 
+  // Filter forecast data based on search
+  // Filter forecast data based on search
+  const filteredData = forecastData.filter(item => {
+    const term = searchProduct.trim().toLowerCase();
+    const skuTerm = searchSku.trim().toLowerCase();
+
+    // Safety check for null/undefined fields
+    const itemName = String(item.productName || "").toLowerCase();
+    const itemSku = String(item.sku || "").toLowerCase();
+
+    const matchesProduct = term === "" || itemName.includes(term);
+    const matchesSku = skuTerm === "" || itemSku.includes(skuTerm);
+
+    return matchesProduct && matchesSku;
+  });
+
+  // Optimize Search Display: Relevance Sorting
+  // This ensures that if I search "Milk", "Milk 1L" (Exact/Start) floats to top over "Soy Milk" (Contains),
+  // effectively solving the "I can't find my product in the top 5" issue.
+  const isSearching = searchProduct.trim() !== "" || searchSku.trim() !== "";
+  let displayData: ForecastItem[] = [];
+
+  if (isSearching) {
+    // Sort a clone to avoid mutating the filtered reference processing
+    displayData = [...filteredData].sort((a, b) => {
+      const term = searchProduct.trim().toLowerCase();
+      const skuTerm = searchSku.trim().toLowerCase();
+
+      const nameA = String(a.productName || "").toLowerCase();
+      const nameB = String(b.productName || "").toLowerCase();
+      const skuA = String(a.sku || "").toLowerCase();
+      const skuB = String(b.sku || "").toLowerCase();
+
+      // 1. Exact Name Match Priority
+      if (term) {
+        if (nameA === term && nameB !== term) return -1;
+        if (nameB === term && nameA !== term) return 1;
+
+        // 2. Starts With Name Priority
+        if (nameA.startsWith(term) && !nameB.startsWith(term)) return -1;
+        if (nameB.startsWith(term) && !nameA.startsWith(term)) return 1;
+      }
+
+      // 3. SKU Relevance
+      if (skuTerm) {
+        if (skuA === skuTerm && skuB !== skuTerm) return -1;
+        if (skuB === skuTerm && skuA !== skuTerm) return 1;
+
+        if (skuA.startsWith(skuTerm) && !skuB.startsWith(skuTerm)) return -1;
+        if (skuB.startsWith(skuTerm) && !skuA.startsWith(skuTerm)) return 1;
+      }
+
+      // Default: Keep Demand Sort (Stable Sort)
+      return 0;
+    }).slice(0, 5);
+  } else {
+    displayData = filteredData.slice(0, 5);
+  }
+
   return (
     <Card className="apple-card">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          {t('cards.forecast_engine.title')}
-          <HelpTooltip kpiName={t('cards.forecast_engine.title')} />
-        </CardTitle>
+        <div className="flex items-start justify-between">
+          <div className="space-y-1 flex-1">
+            <CardTitle className="flex items-center gap-2">
+              {t('cards.forecast_engine.title')}
+              <HelpTooltip kpiName={t('cards.forecast_engine.title')} />
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Predicciones de los próximos 7 días
+              {isSearching ? (
+                <span className="font-medium text-primary ml-1">• Top 5 resultados de búsqueda</span>
+              ) : (
+                <span className="ml-1">• Top 5 (Mayor Demanda)</span>
+              )}
+            </p>
+          </div>
+
+          {/* Search Filters */}
+          <div className="flex gap-2">
+            <div className="relative w-48">
+              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Buscar producto..."
+                value={searchProduct}
+                onChange={(e) => setSearchProduct(e.target.value)}
+                className="pl-8"
+              />
+            </div>
+            <div className="relative w-32">
+              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="SKU..."
+                value={searchSku}
+                onChange={(e) => setSearchSku(e.target.value)}
+                className="pl-8"
+              />
+            </div>
+          </div>
+        </div>
       </CardHeader>
       <CardContent className="space-y-6">
-        {/* Mini Line Chart */}
-        <div className="h-[200px] w-full mt-2">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={{ top: 5, right: 5, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-              <XAxis
-                dataKey="day"
-                axisLine={false}
-                tickLine={false}
-                tick={{ fill: '#94a3b8', fontSize: 11 }}
-                dy={8}
-              />
-              <YAxis
-                hide={true} // Keep it clean for mini chart
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "#ffffff",
-                  border: "1px solid #e2e8f0",
-                  borderRadius: "8px",
-                  boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
-                }}
-                itemStyle={{ color: "#000000" }}
-                labelStyle={{ color: "#000000", fontWeight: "bold" }}
-              />
-              <Line
-                type="monotone"
-                dataKey="demand"
-                stroke="#3b82f6"
-                strokeWidth={3}
-                dot={{ r: 4, fill: "#3b82f6", strokeWidth: 2, stroke: "#fff" }}
-                activeDot={{ r: 6, fill: "#3b82f6", strokeWidth: 2, stroke: "#fff" }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-
         {/* Forecast Table */}
         <div className="rounded-md border border-border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="font-semibold">{t('cards.forecast_engine.table.sku')}</TableHead>
+                <TableHead className="font-semibold">Producto</TableHead>
                 <TableHead className="font-semibold text-right">{t('cards.forecast_engine.table.forecast')}</TableHead>
                 <TableHead className="font-semibold text-right">{t('cards.forecast_engine.table.confidence')}</TableHead>
                 <TableHead className="font-semibold">{t('cards.forecast_engine.table.drivers')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {forecastData.length === 0 ? (
+              {displayData.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                    {t('cards.forecast_engine.no_data')}
+                    {searchProduct || searchSku ? 'No se encontraron productos' : t('cards.forecast_engine.no_data')}
                   </TableCell>
                 </TableRow>
               ) : (
-                forecastData.map((item) => (
+                displayData.map((item) => (
                   <TableRow key={item.sku}>
                     <TableCell className="font-medium">
                       <div className="flex flex-col">
-                        <span>{item.sku}</span>
-                        <span className="text-xs text-muted-foreground">{item.productName}</span>
+                        <span className="text-sm">{item.productName}</span>
+                        <span className="text-xs text-muted-foreground">SKU: {item.sku}</span>
                       </div>
                     </TableCell>
                     <TableCell className="text-right">{item.demandForecast} units</TableCell>

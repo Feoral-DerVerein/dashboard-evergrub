@@ -234,7 +234,7 @@ export const BankAccountForm = () => {
     
     try {
       // Get existing profile
-      let storeProfile = await storeProfileService.getStoreProfile(user.uid);
+      const storeProfile = await storeProfileService.getStoreProfile(user.uid);
       
       if (storeProfile) {
         // Reset payment details

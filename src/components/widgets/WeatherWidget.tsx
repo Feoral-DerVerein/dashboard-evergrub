@@ -24,8 +24,8 @@ const WeatherWidget = () => {
     condition: "sunny",
     humidity: 65,
     windSpeed: 8,
-    description: "Loading Melbourne weather...",
-    city: "Melbourne, AU",
+    description: "Cargando clima de Barcelona...",
+    city: "Barcelona, ES",
     feelsLike: 24,
     forecast: []
   });
@@ -46,7 +46,7 @@ const WeatherWidget = () => {
 
   const getWeatherIcon = (condition: string, size: "sm" | "lg" = "lg") => {
     const iconSize = size === "sm" ? "w-4 h-4" : "w-8 h-8";
-    
+
     switch (condition.toLowerCase()) {
       case "sunny":
       case "clear":
@@ -69,16 +69,16 @@ const WeatherWidget = () => {
   const fetchWeather = async () => {
     try {
       setLoading(true);
-      
+
       const response = await fetch(
-        'https://api.open-meteo.com/v1/forecast?latitude=-37.8136&longitude=144.9631&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,apparent_temperature&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Australia/Melbourne&forecast_days=5'
+        'https://api.open-meteo.com/v1/forecast?latitude=41.3851&longitude=2.1734&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,apparent_temperature&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Europe/Madrid&forecast_days=5'
       );
 
       if (response.ok) {
         const data = await response.json();
-        
+
         const currentWeather = getWeatherCondition(data.current.weather_code);
-        
+
         // Create 5-day forecast
         const forecast = data.daily.time.map((date: string, index: number) => {
           const weatherInfo = getWeatherCondition(data.daily.weather_code[index]);
@@ -97,7 +97,7 @@ const WeatherWidget = () => {
           windSpeed: Math.round(data.current.wind_speed_10m),
           feelsLike: Math.round(data.current.apparent_temperature),
           description: currentWeather.description,
-          city: "Melbourne, AU",
+          city: "Barcelona, ES",
           forecast: forecast
         });
       } else {
@@ -111,8 +111,8 @@ const WeatherWidget = () => {
         humidity: 66,
         windSpeed: 19,
         feelsLike: 18,
-        description: "Demo Weather Data - Add API Key For Real Data",
-        city: "Melbourne, AU",
+        description: "Datos de demostración - Agrega clave API para datos reales",
+        city: "Barcelona, ES",
         forecast: [
           { date: "Today", tempMax: 22, tempMin: 16, condition: "sunny" },
           { date: "Tomorrow", tempMax: 20, tempMin: 14, condition: "cloudy" },
@@ -138,7 +138,7 @@ const WeatherWidget = () => {
         <CardTitle className="flex items-center justify-between text-blue-900">
           <div className="flex items-center gap-2">
             {getWeatherIcon(weather.condition)}
-            Melbourne Weather Live
+            Clima de Barcelona en Vivo
           </div>
         </CardTitle>
       </CardHeader>
@@ -151,7 +151,7 @@ const WeatherWidget = () => {
               <p className="text-xs text-blue-500 mt-1">Feels like {weather.feelsLike}°C</p>
             </div>
           </div>
-          
+
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div className="flex items-center gap-2">
               <Droplets className="w-4 h-4 text-blue-500" />

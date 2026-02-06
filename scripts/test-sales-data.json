@@ -1,0 +1,91 @@
+[
+  {
+    "tenant_id": "0HiiAijldlcDbpOSwLLiYXhgs4j1",
+    "sale_date": "2026-01-15T14:30:00.000Z",
+    "total_amount": 38.0,
+    "items": [
+      {
+        "product_name": "Leche Entera",
+        "quantity": 10,
+        "unit_price": 2.5,
+        "subtotal": 25.0
+      },
+      {
+        "product_name": "Pan Integral",
+        "quantity": 2,
+        "unit_price": 6.5,
+        "subtotal": 13.0
+      }
+    ]
+  },
+  {
+    "tenant_id": "0HiiAijldlcDbpOSwLLiYXhgs4j1",
+    "sale_date": "2026-01-16T10:00:00.000Z",
+    "total_amount": 12.5,
+    "items": [
+      {
+        "product_name": "Leche Entera",
+        "quantity": 5,
+        "unit_price": 2.5,
+        "subtotal": 12.5
+      }
+    ]
+  },
+  {
+    "tenant_id": "0HiiAijldlcDbpOSwLLiYXhgs4j1",
+    "sale_date": "2026-01-17T16:45:00.000Z",
+    "total_amount": 52.0,
+    "items": [
+      {
+        "product_name": "Leche Entera",
+        "quantity": 8,
+        "unit_price": 2.5,
+        "subtotal": 20.0
+      },
+      {
+        "product_name": "Pan Integral",
+        "quantity": 3,
+        "unit_price": 6.5,
+        "subtotal": 19.5
+      },
+      {
+        "product_name": "Yogurt Natural",
+        "quantity": 5,
+        "unit_price": 2.5,
+        "subtotal": 12.5
+      }
+    ]
+  },
+  {
+    "tenant_id": "0HiiAijldlcDbpOSwLLiYXhgs4j1",
+    "sale_date": "2026-01-18T11:20:00.000Z",
+    "total_amount": 19.5,
+    "items": [
+      {
+        "product_name": "Pan Integral",
+        "quantity": 3,
+        "unit_price": 6.5,
+        "subtotal": 19.5
+      }
+    ]
+  },
+  {
+    "tenant_id": "0HiiAijldlcDbpOSwLLiYXhgs4j1",
+    "sale_date": "2026-01-19T09:15:00.000Z",
+    "total_amount": 35.0,
+    "items": [
+      {
+        "product_name": "Leche Entera",
+        "quantity": 6,
+        "unit_price": 2.5,
+        "subtotal": 15.0
+      },
+      {
+        "product_name": "Yogurt Natural",
+        "quantity": 8,
+        "unit_price": 2.5,
+        "subtotal": 20.0
+      }
+    ]
+  }
+]

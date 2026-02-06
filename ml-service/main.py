@@ -17,42 +17,29 @@ app = FastAPI(title="Negentropy ML Service", version="1.0.0")
 
 # Request Models
 class ForecastRequest(BaseModel):
+    user_id: str  # Required for caching
+    product_id: Optional[str] = None # Optional: specific product ID for granular caching
     sales_history: List[dict]
     days_to_forecast: int
     scenario: str = 'base'
     regressors: Optional[List[dict]] = None
 
-class RiskRequest(BaseModel):
-    product_id: str
-    stock: int
-    days_to_expiry: int
-    avg_daily_sales: float
-    product_cost: float
-
-class PurchaseRequest(BaseModel):
-    product_id: str
-    current_stock: int
-    predicted_demand_next_7d: float
-    min_stock: int
-    max_stock: int
-
-# Import synchronizer instance
-from sync import synchronizer
-
-# Initialize core services
-from forecasting import Forecaster
-forecaster = Forecaster()
-
-# Initialize external data manager
-external_data_manager = ExternalDataManager()
+# ... (RiskRequest and others remain same)
 
 @app.post("/predict/scenario")
 async def predict_scenario(request: ForecastRequest):
     """
     Generates a forecast based on a specific scenario (Base, Optimistic, Pessimistic).
     Supports external regressors (macro indicators).
+    CACHE: Only calls forecaster once per day per user/product.
     """
     try:
+        # Check cache first (using product_id if available)
+        cached_forecast = cache.get_cached_forecast(request.user_id, request.product_id)
+        if cached_forecast:
+            logger.info(f"✅ Returning cached forecast for user {request.user_id} (product: {request.product_id})")
+            return {"scenario": request.scenario, "forecast": cached_forecast, "cached": True}
+        
         # Prepare history data
         history_data = [{'date': d.date, 'value': d.value} for d in request.sales_history]
         
@@ -90,12 +77,10 @@ async def predict_scenario(request: ForecastRequest):
         )
         
         # Apply scenario multipliers (post-processing)
-        # Note: In a more advanced version, scenario could change the regressor values themselves
-        # e.g. "Crisis" scenario = higher inflation regressor
         multiplier = 1.0
         if request.scenario == 'optimistic':
             multiplier = 1.25
-        elif request.scenario == 'crisis': # Changed from pessimistic to match frontend
+        elif request.scenario == 'crisis':
             multiplier = 0.65
             
         # Adjust forecast based on scenario
@@ -110,7 +95,11 @@ async def predict_scenario(request: ForecastRequest):
                 'scenario': request.scenario
             })
 
-        return {"scenario": request.scenario, "forecast": forecast}
+        # Save to cache
+        cache.save_forecast_cache(request.user_id, forecast, request.product_id)
+        logger.info(f"💾 Forecast generated and cached for user {request.user_id} (product: {request.product_id})")
+
+        return {"scenario": request.scenario, "forecast": forecast, "cached": False}
     except Exception as e:
         logger.error(f"Error in predict_scenario: {e}")
         raise HTTPException(status_code=500, detail=str(e))

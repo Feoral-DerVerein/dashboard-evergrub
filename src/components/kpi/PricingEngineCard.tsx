@@ -9,6 +9,9 @@ import { performanceEngineService, PricingItem } from "@/services/performanceEng
 import { useAuth } from "@/context/AuthContext";
 import { useTranslation } from "react-i18next";
 
+import { Input } from "@/components/ui/input";
+import { Search } from "lucide-react";
+
 interface PricingEngineCardProps {
   isLoading?: boolean;
 }
@@ -18,6 +21,8 @@ const PricingEngineCard = ({ isLoading: externalLoading }: PricingEngineCardProp
   const { t } = useTranslation();
   const [pricingData, setPricingData] = useState<PricingItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchProduct, setSearchProduct] = useState("");
+  const [searchSku, setSearchSku] = useState("");
 
   useEffect(() => {
     const loadData = async () => {
@@ -64,13 +69,87 @@ const PricingEngineCard = ({ isLoading: externalLoading }: PricingEngineCardProp
     );
   }
 
+  // Filter Logic (Same as ForecastEngine)
+  const filteredData = pricingData.filter(item => {
+    const term = searchProduct.trim().toLowerCase();
+    const skuTerm = searchSku.trim().toLowerCase();
+
+    // Safety check for null/undefined fields
+    const itemName = String(item.productName || "").toLowerCase();
+    const itemSku = String(item.sku || "").toLowerCase();
+
+    const matchesProduct = term === "" || itemName.includes(term);
+    const matchesSku = skuTerm === "" || itemSku.includes(skuTerm);
+
+    return matchesProduct && matchesSku;
+  });
+
+  const isSearching = searchProduct.trim() !== "" || searchSku.trim() !== "";
+  let displayData: PricingItem[] = [];
+
+  if (isSearching) {
+    displayData = [...filteredData].sort((a, b) => {
+      const term = searchProduct.trim().toLowerCase();
+      const skuTerm = searchSku.trim().toLowerCase();
+
+      const nameA = String(a.productName || "").toLowerCase();
+      const nameB = String(b.productName || "").toLowerCase();
+      const skuA = String(a.sku || "").toLowerCase();
+      const skuB = String(b.sku || "").toLowerCase();
+
+      // 1. Exact Name Match Priority
+      if (term) {
+        if (nameA === term && nameB !== term) return -1;
+        if (nameB === term && nameA !== term) return 1;
+        if (nameA.startsWith(term) && !nameB.startsWith(term)) return -1;
+        if (nameB.startsWith(term) && !nameA.startsWith(term)) return 1;
+      }
+
+      // 2. SKU Relevance
+      if (skuTerm) {
+        if (skuA === skuTerm && skuB !== skuTerm) return -1;
+        if (skuB === skuTerm && skuA !== skuTerm) return 1;
+        if (skuA.startsWith(skuTerm) && !skuB.startsWith(skuTerm)) return -1;
+        if (skuB.startsWith(skuTerm) && !skuA.startsWith(skuTerm)) return 1;
+      }
+
+      return 0;
+    }).slice(0, 5);
+  } else {
+    displayData = filteredData.slice(0, 5);
+  }
+
   return (
     <Card className="apple-card">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          {t('cards.pricing_engine.title')}
-          <HelpTooltip kpiName={t('cards.pricing_engine.title')} />
-        </CardTitle>
+        <div className="flex items-start justify-between">
+          <CardTitle className="flex items-center gap-2">
+            {t('cards.pricing_engine.title')}
+            <HelpTooltip kpiName={t('cards.pricing_engine.title')} />
+          </CardTitle>
+
+          {/* Search Filters */}
+          <div className="flex gap-2">
+            <div className="relative w-48">
+              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Buscar producto..."
+                value={searchProduct}
+                onChange={(e) => setSearchProduct(e.target.value)}
+                className="pl-8"
+              />
+            </div>
+            <div className="relative w-32">
+              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="SKU..."
+                value={searchSku}
+                onChange={(e) => setSearchSku(e.target.value)}
+                className="pl-8"
+              />
+            </div>
+          </div>
+        </div>
       </CardHeader>
       <CardContent className="space-y-6">
         {/* Pricing Table */}
@@ -86,14 +165,14 @@ const PricingEngineCard = ({ isLoading: externalLoading }: PricingEngineCardProp
               </TableRow>
             </TableHeader>
             <TableBody>
-              {pricingData.length === 0 ? (
+              {displayData.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
                     {t('cards.forecast_engine.no_data')}
                   </TableCell>
                 </TableRow>
               ) : (
-                pricingData.map((item) => (
+                displayData.map((item) => (
                   <TableRow key={item.sku}>
                     <TableCell className="font-medium">
                       <div className="flex flex-col">
@@ -129,5 +208,4 @@ const PricingEngineCard = ({ isLoading: externalLoading }: PricingEngineCardProp
     </Card>
   );
 };
-
 export default PricingEngineCard;

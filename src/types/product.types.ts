@@ -16,6 +16,7 @@ export type Product = {
   tenant_id?: string; // Unified tenant ID for security rules
   created_at?: string; // Creation timestamp
   barcode?: string; // Barcode number for the product
+  sku?: string; // SKU identifier
   isMarketplaceVisible?: boolean; // Visible en el marketplace de WiseBite
   // Too Good To Go - Surprise Bag fields
   isSurpriseBag?: boolean; // Indica si es una bolsa sorpresa
@@ -23,6 +24,10 @@ export type Product = {
   pickupTimeStart?: string; // Hora de inicio para recoger la bolsa
   pickupTimeEnd?: string; // Hora de fin para recoger la bolsa
   surpriseBagContents?: string[]; // Lista de posibles contenidos de la bolsa
+  // Location / Aisle fields for audit routing
+  aisle?: string; // Pasillo (e.g. "A", "Lácteos")
+  shelf?: string; // Estantería (e.g. "1", "Superior")
+  zone?: string; // Zona (e.g. "Fondo", "Entrada")
 };
 
 export type SurpriseBag = {

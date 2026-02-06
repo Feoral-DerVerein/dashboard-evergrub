@@ -8,8 +8,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { BottomNav } from "@/components/Dashboard";
 import {
-    ArrowLeft, FileText, Plus, Download, Upload, AlertTriangle,
-    ShieldCheck, Search, FileWarning, Heart, Calendar, FileCheck
+    Check, Clock, Download, ExternalLink, Filter, HelpCircle, LayoutDashboard,
+    MoreHorizontal, Plus, Search, Trash2, Upload, AlertCircle, Calendar, MapPin, Scale, Leaf, Truck, X,
+    ChevronDown, ChevronUp, FileText, AlertTriangle, ArrowRight, Wallet, Settings, Shield,
+    CornerDownRight, CheckCircle2, Factory, Archive, ArrowLeft, ShieldCheck, FileWarning, Heart, FileCheck
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -61,6 +63,7 @@ const ComplianceHub = () => {
     const [generatorType, setGeneratorType] = useState('donation_register');
     const [reportDonation, setReportDonation] = useState<any>(null); // Track single donation report
 
+    const [isArchiveOpen, setIsArchiveOpen] = useState(false); // Archive view state
     const [isMonthlyReportOpen, setIsMonthlyReportOpen] = useState(false);
 
     // Waste Register Logic
@@ -279,6 +282,10 @@ const ComplianceHub = () => {
         uploadEvidence,
         uploadAgreement,
         generateDocument: generateDonationDocument,
+        archiveHistory,
+        deleteHistory, // Ensure this is destructured
+        archivedDonations,
+        fetchArchivedHistory
     } = useDonations();
 
     // Combine pending and history for display
@@ -488,8 +495,8 @@ const ComplianceHub = () => {
     const totalValue = donations.reduce((sum, d) => sum + (d.value_eur || 0), 0);
 
     return (
-        <div className="min-h-screen bg-gray-50 pb-20 md:pb-0 md:flex md:items-start md:justify-center md:pt-8">
-            <div className="max-w-md md:max-w-7xl mx-auto bg-white min-h-screen md:min-h-0 md:rounded-xl md:shadow-sm md:mb-8 w-full">
+        <div className="min-h-screen bg-gray-50 pb-20 md:pb-0">
+            <div className="w-full mx-auto bg-white min-h-screen md:min-h-0 md:p-4">
                 <header className="px-6 pt-8 pb-6 sticky top-0 bg-white z-10 border-b">
                     <div className="flex items-center mb-1">
                         <Link to="/dashboard" className="mr-2">
@@ -678,7 +685,7 @@ const ComplianceHub = () => {
                                             </CardTitle>
                                             <div className="flex gap-2">
                                                 <Button variant="outline" size="sm" onClick={() => setIsRegisterNgoOpen(true)}>
-                                                    {t('compliance_hub.donations.register_ngo')}
+                                                    {t('compliance_hub.donations.register_ngo') || "Registrar ONG"}
                                                 </Button>
 
                                             </div>
@@ -698,11 +705,11 @@ const ComplianceHub = () => {
                                                     </div>
                                                     {ngo.agreement_url ? (
                                                         <Button variant="ghost" size="sm" className="text-blue-600 h-8" onClick={() => window.open(ngo.agreement_url, '_blank')}>
-                                                            {t('compliance_hub.donations.view_agreement')}
+                                                            {t('compliance_hub.donations.view_agreement') || "Ver Convenio"}
                                                         </Button>
                                                     ) : (
                                                         <Button variant="outline" size="sm" className="h-8" onClick={() => handleAgreementUploadClick(ngo.id)}>
-                                                            <Upload className="h-3 w-3 mr-2" /> {t('compliance_hub.donations.upload_agreement')}
+                                                            <Upload className="h-3 w-3 mr-2" /> {t('compliance_hub.donations.upload_agreement') || "Subir Convenio"}
                                                         </Button>
                                                     )}
                                                 </div>
@@ -711,9 +718,9 @@ const ComplianceHub = () => {
                                     </CardContent>
                                 </Card>
 
-                                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                                <div className="grid grid-cols-1 gap-6">
                                     {/* Create Proposals (Existing) */}
-                                    <div className="lg:col-span-2 space-y-6">
+                                    <div className="space-y-6">
                                         <Card>
                                             <CardHeader>
                                                 <CardTitle className="flex items-center gap-2">
@@ -735,7 +742,7 @@ const ComplianceHub = () => {
                                                                     <div className="font-semibold">{item.name}</div>
                                                                     <div className="text-sm text-gray-500">{t('compliance_hub.donations.expires', { date: new Date(item.expiration_date).toLocaleDateString() })}</div>
                                                                 </div>
-                                                                <Button size="sm" onClick={() => handleOpenSchedule(item)} className="bg-green-600 hover:bg-green-700 text-white">{t('compliance_hub.donations.schedule')}</Button>
+                                                                <Button size="sm" onClick={() => handleOpenSchedule(item)} className="bg-green-600 hover:bg-green-700 text-white">{t('compliance_hub.donations.schedule') || "Agendar"}</Button>
                                                             </div>
                                                         ))}
                                                     </div>
@@ -751,12 +758,32 @@ const ComplianceHub = () => {
                                                         {t('compliance_hub.donations.history_title')}
                                                         <HelpTooltip kpiName="Registros de Donación" />
                                                     </CardTitle>
-                                                    <Button size="sm" variant="outline" onClick={() => openGenerator('donation_register')}><Upload className="h-4 w-4 mr-2" />{t('compliance_hub.donations.generate_certificate')}</Button>
+                                                    <div className="flex gap-2">
+                                                        <Button
+                                                            size="sm"
+                                                            variant="destructive"
+                                                            className="bg-white text-red-600 border border-red-200 hover:bg-red-50 hover:text-red-700 hover:border-red-300"
+                                                            onClick={async () => {
+                                                                if (confirm("⚠️ ¿Estás seguro de que quieres ELIMINAR todo el historial? Esta acción es irreversible y borrará permanentemente los registros de la base de datos.")) {
+                                                                    await deleteHistory();
+                                                                }
+                                                            }}
+                                                        >
+                                                            <Trash2 className="h-4 w-4 mr-2" />
+                                                            Eliminar Historial
+                                                        </Button>
+                                                        <Button size="sm" variant="outline" onClick={() => openGenerator('donation_register')}><Upload className="h-4 w-4 mr-2" />{t('compliance_hub.donations.generate_certificate') || "Generar Certificado"}</Button>
+                                                    </div>
                                                 </div>
                                                 <CardDescription>{t('compliance_hub.donations.history_desc')}</CardDescription>
                                             </CardHeader>
-                                            <CardContent>
-                                                <div className="overflow-x-auto">
+
+                                            {/* Archive Dialog */}
+                                            <Dialog open={isArchiveOpen} onOpenChange={setIsArchiveOpen}>
+                                                <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+                                                    <DialogHeader>
+                                                        <DialogTitle>Historial Archivado</DialogTitle>
+                                                    </DialogHeader>
                                                     <Table>
                                                         <TableHeader>
                                                             <TableRow>
@@ -764,15 +791,14 @@ const ComplianceHub = () => {
                                                                 <TableHead>{t('compliance_hub.donations.table.ngo')}</TableHead>
                                                                 <TableHead>{t('compliance_hub.donations.table.qty')}</TableHead>
                                                                 <TableHead>{t('compliance_hub.waste.table.product')}</TableHead>
-                                                                <TableHead className="text-center">{t('compliance_hub.donations.table.status')}</TableHead>
-                                                                <TableHead className="text-center">{t('compliance_hub.donations.table.evidence')}</TableHead>
+                                                                <TableHead>Estado</TableHead>
                                                             </TableRow>
                                                         </TableHeader>
                                                         <TableBody>
-                                                            {allDonations.length === 0 ? (
-                                                                <TableRow><TableCell colSpan={6} className="text-center py-4">{t('compliance_hub.donations.table.empty')}</TableCell></TableRow>
+                                                            {archivedDonations.length === 0 ? (
+                                                                <TableRow><TableCell colSpan={5} className="text-center py-4">No hay donaciones archivadas</TableCell></TableRow>
                                                             ) : (
-                                                                allDonations.map((donation) => (
+                                                                archivedDonations.map((donation) => (
                                                                     <TableRow key={donation.id}>
                                                                         <TableCell>{new Date(donation.created_at).toLocaleDateString()}</TableCell>
                                                                         <TableCell className="font-medium">{donation.ngo}</TableCell>
@@ -780,55 +806,95 @@ const ComplianceHub = () => {
                                                                         <TableCell className="max-w-[200px] truncate" title={donation.observations?.split(' - ')[0] || "Producto"}>
                                                                             {donation.observations?.split(' - ')[0] || "Producto"}
                                                                         </TableCell>
-                                                                        <TableCell className="text-center">
-                                                                            <Badge
-                                                                                variant="outline"
-                                                                                className={
-                                                                                    donation.status === 'completed' ? 'bg-green-50 text-green-700 border-green-200' :
-                                                                                        donation.status === 'scheduled' ? 'bg-blue-50 text-blue-700 border-blue-200' :
-                                                                                            'bg-yellow-50 text-yellow-700 border-yellow-200'
-                                                                                }
-                                                                            >
-                                                                                {donation.status === 'completed' ? t('compliance_hub.donations.table.verified') :
-                                                                                    donation.status === 'scheduled' ? t('compliance_hub.donations.table.scheduled') :
-                                                                                        t('compliance_hub.donations.table.pending')}
-                                                                            </Badge>
-                                                                        </TableCell>
-                                                                        <TableCell className="text-center">
-                                                                            <div className="flex justify-center gap-2">
-                                                                                <Button
-                                                                                    variant="ghost"
-                                                                                    size="sm"
-                                                                                    onClick={() => handleSingleDownload(donation)}
-                                                                                    title={t('compliance_hub.donations.table.download_delivery')}
-                                                                                    className="text-blue-600 hover:bg-blue-50"
-                                                                                >
-                                                                                    <Download className="h-4 w-4 mr-1" />
-                                                                                    <span className="text-xs hidden md:inline">{t('compliance_hub.donations.table.download')}</span>
-                                                                                </Button>
-                                                                                {donation.document_url && (
-                                                                                    <Button
-                                                                                        variant="ghost"
-                                                                                        size="sm"
-                                                                                        onClick={() => {
-                                                                                            const timestamp = new Date(donation.created_at).toISOString().split('T')[0];
-                                                                                            const filename = `Evidencia_Donacion_${timestamp}.pdf`;
-                                                                                            downloadFile(donation.document_url, filename);
-                                                                                        }}
-                                                                                        title={donation.evidence_name || "Ver evidencia"}
-                                                                                    >
-                                                                                        <FileCheck className="h-4 w-4 text-green-600 mr-2" />
-                                                                                        <span className="text-xs">{t('compliance_hub.donations.table.verified')}</span>
-                                                                                    </Button>
-                                                                                )}
-                                                                            </div>
-                                                                        </TableCell>
+                                                                        <TableCell><Badge variant="outline" className="text-gray-500">Archivado</Badge></TableCell>
                                                                     </TableRow>
                                                                 ))
                                                             )}
                                                         </TableBody>
                                                     </Table>
-                                                </div>
+                                                </DialogContent>
+                                            </Dialog>
+                                            <CardContent>
+                                                <Table>
+                                                    <TableHeader>
+                                                        <TableRow>
+                                                            <TableHead>{t('compliance_hub.donations.table.date')}</TableHead>
+                                                            <TableHead>{t('compliance_hub.donations.table.ngo')}</TableHead>
+                                                            <TableHead>{t('compliance_hub.donations.table.qty')}</TableHead>
+                                                            <TableHead>{t('compliance_hub.waste.table.product')}</TableHead>
+                                                            <TableHead className="text-center">{t('compliance_hub.donations.table.status')}</TableHead>
+                                                            <TableHead className="text-center">{t('compliance_hub.donations.table.evidence')}</TableHead>
+                                                        </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {allDonations.length === 0 ? (
+                                                            <TableRow><TableCell colSpan={6} className="text-center py-4">{t('compliance_hub.donations.table.empty')}</TableCell></TableRow>
+                                                        ) : (
+                                                            allDonations.map((donation) => (
+                                                                <TableRow
+                                                                    key={donation.id}
+                                                                    onClick={() => {
+                                                                        if (donation.status === 'pending' || !donation.status) {
+                                                                            setSelectedCandidate(donation as any);
+                                                                            setIsDonationDialogOpen(true);
+                                                                        }
+                                                                    }}
+                                                                    className={donation.status === 'pending' || !donation.status ? 'cursor-pointer hover:bg-gray-50' : ''}
+                                                                >
+                                                                    <TableCell>{new Date(donation.created_at).toLocaleDateString()}</TableCell>
+                                                                    <TableCell className="font-medium">{donation.ngo}</TableCell>
+                                                                    <TableCell>{donation.quantity}</TableCell>
+                                                                    <TableCell className="max-w-[200px] truncate" title={donation.observations?.split(' - ')[0] || "Producto"}>
+                                                                        {donation.observations?.split(' - ')[0] || "Producto"}
+                                                                    </TableCell>
+                                                                    <TableCell className="text-center">
+                                                                        <Badge
+                                                                            variant="outline"
+                                                                            className={
+                                                                                donation.status === 'completed' ? 'bg-green-50 text-green-700 border-green-200' :
+                                                                                    donation.status === 'scheduled' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                                                                                        'bg-yellow-50 text-yellow-700 border-yellow-200'
+                                                                            }
+                                                                        >
+                                                                            {donation.status === 'completed' ? t('compliance_hub.donations.table.verified') :
+                                                                                donation.status === 'scheduled' ? t('compliance_hub.donations.table.scheduled') :
+                                                                                    t('compliance_hub.donations.table.pending')}
+                                                                        </Badge>
+                                                                    </TableCell>
+                                                                    <TableCell className="text-center">
+                                                                        <div className="flex justify-center gap-2">
+                                                                            <Button
+                                                                                variant="ghost"
+                                                                                size="sm"
+                                                                                onClick={() => handleSingleDownload(donation)}
+                                                                                title={t('compliance_hub.donations.table.download_delivery')}
+                                                                                className="text-blue-600 hover:bg-blue-50"
+                                                                            >
+                                                                                <Download className="h-4 w-4 mr-1" />
+                                                                                <span className="text-xs hidden md:inline">{t('compliance_hub.donations.table.download')}</span>
+                                                                            </Button>
+                                                                            {donation.document_url && (
+                                                                                <Button
+                                                                                    variant="ghost"
+                                                                                    size="sm"
+                                                                                    onClick={() => {
+                                                                                        const timestamp = new Date(donation.created_at).toISOString().split('T')[0];
+                                                                                        const filename = `Evidencia_Donacion_${timestamp}.pdf`;
+                                                                                        downloadFile(donation.document_url, filename);
+                                                                                    }}
+                                                                                    title={donation.evidence_name || "Ver evidencia"}
+                                                                                >
+                                                                                    <FileCheck className="h-4 w-4 text-green-600 mr-2" />
+                                                                                    <span className="text-xs">{t('compliance_hub.donations.table.verified')}</span>
+                                                                                </Button>
+                                                                            )}
+                                                                        </div>
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            ))
+                                                        )}
+                                                    </TableBody>
+                                                </Table>
                                             </CardContent>
                                         </Card>
                                     </div>

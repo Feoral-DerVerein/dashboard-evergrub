@@ -1,9 +1,9 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { 
-  Package, 
-  AlertTriangle, 
-  TrendingUp, 
+import {
+  Package,
+  AlertTriangle,
+  TrendingUp,
   DollarSign,
   Clock,
   ArrowUp,
@@ -27,23 +27,24 @@ interface BusinessCardProps {
 }
 
 export const BusinessCard = ({ card, onAddToTaskList }: BusinessCardProps) => {
-  
+
   const getTaskInfo = (cardType: string, cardData: any) => {
     switch (cardType) {
       case 'inventory':
         return {
           title: `Manage inventory: ${cardData.product}`,
           description: `${cardData.quantity} units in ${cardData.location}. Status: ${cardData.status}`,
-          priority: (cardData.status === 'out_of_stock' ? 'critical' : 
-                   cardData.status === 'low_stock' ? 'high' : 'medium') as 'low' | 'medium' | 'high' | 'critical'
+          priority: (cardData.status === 'out_of_stock' ? 'critical' :
+            cardData.status === 'low_stock' ? 'high' : 'medium') as 'low' | 'medium' | 'high' | 'critical'
         };
-      case 'expiry':
+      case 'expiry': {
         const daysLeft = Math.ceil((new Date(cardData.expiry_date).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
         return {
           title: `Product expiring: ${cardData.product}`,
           description: `${cardData.quantity} units expire in ${daysLeft} days`,
           priority: (daysLeft <= 2 ? 'critical' : daysLeft <= 7 ? 'high' : 'medium') as 'low' | 'medium' | 'high' | 'critical'
         };
+      }
       case 'sales':
         return {
           title: `Review sales performance`,
@@ -60,8 +61,8 @@ export const BusinessCard = ({ card, onAddToTaskList }: BusinessCardProps) => {
         return {
           title: `Address alert: ${cardData.message}`,
           description: `Severity: ${cardData.severity}`,
-          priority: (cardData.severity === 'critical' ? 'critical' : 
-                   cardData.severity === 'high' ? 'high' : 'medium') as 'low' | 'medium' | 'high' | 'critical'
+          priority: (cardData.severity === 'critical' ? 'critical' :
+            cardData.severity === 'high' ? 'high' : 'medium') as 'low' | 'medium' | 'high' | 'critical'
         };
       case 'analytics':
         return {
@@ -99,12 +100,12 @@ export const BusinessCard = ({ card, onAddToTaskList }: BusinessCardProps) => {
                     </p>
                   </div>
                   <Badge variant={card.data.status === 'in_stock' ? 'secondary' : card.data.status === 'low_stock' ? 'destructive' : 'outline'}>
-                    {card.data.status === 'in_stock' ? 'In Stock' : 
-                     card.data.status === 'low_stock' ? 'Low Stock' : 
-                     card.data.status === 'expiring_soon' ? 'Expiring Soon' : 'Out of Stock'}
+                    {card.data.status === 'in_stock' ? 'In Stock' :
+                      card.data.status === 'low_stock' ? 'Low Stock' :
+                        card.data.status === 'expiring_soon' ? 'Expiring Soon' : 'Out of Stock'}
                   </Badge>
                 </div>
-                
+
                 <div className="grid grid-cols-2 gap-4">
                   <div className="bg-blue-50 p-3 rounded-lg">
                     <p className="text-xs text-blue-600 font-medium">Quantity</p>
@@ -136,11 +137,10 @@ export const BusinessCard = ({ card, onAddToTaskList }: BusinessCardProps) => {
           // Single product format
           const daysLeft = Math.ceil((new Date(card.data.expiry_date).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
           const isUrgent = daysLeft <= 2;
-          
+
           return (
-            <Card className={`glass-card-chatbot mb-3 border-l-4 animate-fade-in hover:shadow-xl hover:scale-102 transition-all duration-300 cursor-pointer ${
-              isUrgent ? 'border-l-red-500' : 'border-l-orange-500'
-            }`}>
+            <Card className={`glass-card-chatbot mb-3 border-l-4 animate-fade-in hover:shadow-xl hover:scale-102 transition-all duration-300 cursor-pointer ${isUrgent ? 'border-l-red-500' : 'border-l-orange-500'
+              }`}>
               <CardHeader className="pb-3">
                 <CardTitle className={`text-sm flex items-center gap-2 ${isUrgent ? 'text-red-700' : 'text-orange-700'}`}>
                   <AlertTriangle className="w-4 h-4" />
@@ -155,7 +155,7 @@ export const BusinessCard = ({ card, onAddToTaskList }: BusinessCardProps) => {
                       {daysLeft} day{daysLeft !== 1 ? 's' : ''}
                     </Badge>
                   </div>
-                  
+
                   <div className="grid grid-cols-2 gap-3">
                     <div className="text-center">
                       <div className="text-2xl font-bold text-gray-900">{card.data.quantity}</div>
@@ -180,11 +180,10 @@ export const BusinessCard = ({ card, onAddToTaskList }: BusinessCardProps) => {
           const expiringCount = card.data.expiringCount || 0;
           const totalValue = card.data.totalValue || 0;
           const isUrgent = expiringCount > 20;
-          
+
           return (
-            <Card className={`glass-card-chatbot mb-3 border-l-4 animate-fade-in hover:shadow-xl hover:scale-102 transition-all duration-300 cursor-pointer ${
-              isUrgent ? 'border-l-red-500' : 'border-l-orange-500'
-            }`}>
+            <Card className={`glass-card-chatbot mb-3 border-l-4 animate-fade-in hover:shadow-xl hover:scale-102 transition-all duration-300 cursor-pointer ${isUrgent ? 'border-l-red-500' : 'border-l-orange-500'
+              }`}>
               <CardHeader className="pb-3">
                 <CardTitle className={`text-sm flex items-center gap-2 ${isUrgent ? 'text-red-700' : 'text-orange-700'}`}>
                   <AlertTriangle className="w-4 h-4" />
@@ -198,7 +197,7 @@ export const BusinessCard = ({ card, onAddToTaskList }: BusinessCardProps) => {
                       {expiringCount > 0 ? `${expiringCount} products` : 'No urgent items'}
                     </Badge>
                   </div>
-                  
+
                   <div className="grid grid-cols-2 gap-3">
                     <div className="text-center">
                       <div className="text-2xl font-bold text-gray-900">{expiringCount}</div>
@@ -317,9 +316,9 @@ export const BusinessCard = ({ card, onAddToTaskList }: BusinessCardProps) => {
                 <div className="flex justify-between items-center">
                   <h4 className="font-semibold text-gray-900">{card.data.message}</h4>
                   <Badge variant="destructive" className={card.data.severity === 'critical' ? 'animate-pulse' : ''}>
-                    {card.data.severity === 'critical' ? 'Critical' : 
-                     card.data.severity === 'high' ? 'High' : 
-                     card.data.severity === 'medium' ? 'Medium' : 'Low'}
+                    {card.data.severity === 'critical' ? 'Critical' :
+                      card.data.severity === 'high' ? 'High' :
+                        card.data.severity === 'medium' ? 'Medium' : 'Low'}
                   </Badge>
                 </div>
 

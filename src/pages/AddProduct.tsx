@@ -26,6 +26,10 @@ type ProductFormData = {
   pickupTimeStart: string;
   pickupTimeEnd: string;
   surpriseBagContents: string;
+  // Audit location fields
+  aisle: string;
+  shelf: string;
+  zone: string;
 };
 const AddProduct = () => {
   const location = useLocation();
@@ -55,7 +59,10 @@ const AddProduct = () => {
     originalPrice: "",
     pickupTimeStart: "",
     pickupTimeEnd: "",
-    surpriseBagContents: ""
+    surpriseBagContents: "",
+    aisle: "",
+    shelf: "",
+    zone: ""
   });
   const [showCustomBrand, setShowCustomBrand] = useState(false);
   const [brandSearchTerm, setBrandSearchTerm] = useState("");
@@ -189,7 +196,10 @@ const AddProduct = () => {
         pickupTimeEnd: "18:00",
         isSurpriseBag: true,
         customBrand: '',
-        surpriseBagContents: `Contains ${incomingProduct.name} and similar products`
+        surpriseBagContents: `Contains ${incomingProduct.name} and similar products`,
+        aisle: '',
+        shelf: '',
+        zone: ''
       });
     }
   }, [incomingProduct, actionMode]);
@@ -221,7 +231,10 @@ const AddProduct = () => {
               originalPrice: product.originalPrice?.toString() || "",
               pickupTimeStart: product.pickupTimeStart || "",
               pickupTimeEnd: product.pickupTimeEnd || "",
-              surpriseBagContents: Array.isArray(product.surpriseBagContents) ? product.surpriseBagContents.join(', ') : product.surpriseBagContents || ""
+              surpriseBagContents: Array.isArray(product.surpriseBagContents) ? product.surpriseBagContents.join(', ') : product.surpriseBagContents || "",
+              aisle: product.aisle || "",
+              shelf: product.shelf || "",
+              zone: product.zone || ""
             });
             setShowCustomBrand(isCustomBrand);
             if (product.image && product.image !== '/placeholder.svg') {
@@ -605,7 +618,11 @@ const AddProduct = () => {
         pickupTimeStart: formData.isSurpriseBag ? formData.pickupTimeStart : undefined,
         pickupTimeEnd: formData.isSurpriseBag ? formData.pickupTimeEnd : undefined,
         surpriseBagContents: formData.isSurpriseBag ? formData.surpriseBagContents.split(',').map(item => item.trim()).filter(item => item) : undefined,
-        isMarketplaceVisible: true // Auto-enable for marketplace visibility
+        isMarketplaceVisible: true, // Auto-enable for marketplace visibility
+        // Location fields
+        aisle: formData.aisle.trim(),
+        shelf: formData.shelf.trim(),
+        zone: formData.zone.trim()
       };
       console.log("Submitting product with data:", productData);
       let result;
@@ -791,6 +808,40 @@ const AddProduct = () => {
           </div>
         </div>
 
+        {/* Location & Logistics Section */}
+        <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-100">
+          <h3 className="text-sm font-semibold text-blue-800 mb-3 flex items-center gap-2">
+            <Zap className="h-4 w-4" /> Ubicación en Almacén / Tienda
+          </h3>
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1">Pasillo / Aisle</label>
+              <Input
+                placeholder="Ej. A1"
+                value={formData.aisle}
+                onChange={e => setFormData({ ...formData, aisle: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1">Zona</label>
+              <Input
+                placeholder="Ej. Entrada"
+                value={formData.zone}
+                onChange={e => setFormData({ ...formData, zone: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1">Estantería</label>
+              <Input
+                placeholder="Ej. 3 (Sup.)"
+                value={formData.shelf}
+                onChange={e => setFormData({ ...formData, shelf: e.target.value })}
+              />
+            </div>
+          </div>
+        </div>
+
+
         {/* Quantity input */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -922,10 +973,10 @@ const AddProduct = () => {
           {loading ? "Saving..." : isEditMode ? "Update Product" : "Save Product"}
         </button>
       </form>
-    </div>
+    </div >
 
     {/* Barcode Scanner Dialog */}
-    <Dialog open={showBarcodeScanner} onOpenChange={open => {
+    < Dialog open={showBarcodeScanner} onOpenChange={open => {
       if (!open) stopBarcodeScanner();
       setShowBarcodeScanner(open);
     }}>
@@ -952,7 +1003,7 @@ const AddProduct = () => {
           </p>
         </div>
       </DialogContent>
-    </Dialog>
-  </div>;
+    </Dialog >
+  </div >;
 };
 export default AddProduct;

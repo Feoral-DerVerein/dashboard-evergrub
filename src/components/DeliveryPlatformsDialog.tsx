@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Dialog,
   DialogContent,
@@ -9,9 +10,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { 
-  Truck, 
-  Heart, 
+import {
+  Truck,
+  Heart,
   ExternalLink,
   Check,
   X,
@@ -41,6 +42,7 @@ interface Platform {
 }
 
 export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatformsDialogProps) {
+  const { t } = useTranslation();
   const [platforms, setPlatforms] = useState<Platform[]>([
     {
       id: "ubereats",
@@ -49,7 +51,7 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
       icon: Utensils,
       logoUrl: "https://d3i4yxtzktqr9n.cloudfront.net/web-eats-v2/97c43f8974e6c876.svg",
       connected: false,
-      description: "Connect to send products directly to Uber Eats",
+      description: "ubereats",
       color: "from-green-500 to-green-600"
     },
     {
@@ -59,7 +61,7 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
       icon: ShoppingBag,
       logoUrl: "https://cdn.doordash.com/static/img/doordash-logo-red.svg",
       connected: false,
-      description: "Integrate with DoorDash for food delivery",
+      description: "doordash",
       color: "from-red-500 to-red-600"
     },
     {
@@ -69,7 +71,7 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
       icon: Utensils,
       logoUrl: "https://res.cloudinary.com/grubhub/image/upload/v1623103257/Logos/Grubhub_Logo_2016.svg",
       connected: false,
-      description: "Sell surplus food through GrubHub platform",
+      description: "grubhub",
       color: "from-orange-500 to-orange-600"
     },
     {
@@ -79,7 +81,7 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
       icon: Package2,
       logoUrl: "https://upload.wikimedia.org/wikipedia/commons/2/25/Postmates_logo.svg",
       connected: false,
-      description: "Send products via Postmates delivery",
+      description: "postmates",
       color: "from-yellow-500 to-yellow-600"
     },
     {
@@ -89,7 +91,7 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
       icon: Truck,
       logoUrl: "https://upload.wikimedia.org/wikipedia/commons/0/00/Deliveroo_logo.svg",
       connected: false,
-      description: "Connect to Deliveroo marketplace",
+      description: "deliveroo",
       color: "from-teal-500 to-teal-600"
     },
     {
@@ -99,7 +101,7 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
       icon: ShoppingBag,
       logoUrl: "https://upload.wikimedia.org/wikipedia/commons/f/fc/Foodpanda_logo.svg",
       connected: false,
-      description: "Expand reach with Foodpanda delivery",
+      description: "foodpanda",
       color: "from-pink-500 to-pink-600"
     },
     {
@@ -109,7 +111,7 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
       icon: Heart,
       logoUrl: "https://www.feedingamerica.org/themes/custom/feed_america/images/FA_Logo_Primary-tagline_CMYK.svg",
       connected: false,
-      description: "Donate surplus food to those in need",
+      description: "feeding_america",
       color: "from-red-500 to-rose-600"
     },
     {
@@ -119,7 +121,7 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
       icon: Heart,
       logoUrl: "https://www.foodbanknyc.org/wp-content/themes/foodbank/img/fbnyc-logo-white-text.svg",
       connected: false,
-      description: "Support New York City food bank network",
+      description: "foodbank_nyc",
       color: "from-blue-500 to-blue-600"
     },
     {
@@ -129,7 +131,7 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
       icon: Heart,
       logoUrl: "https://www.shfb.org/wp-content/uploads/2021/06/SHFB-logo-2021-horizontal-fullcolor.svg",
       connected: false,
-      description: "Contribute to Second Harvest food rescue",
+      description: "second_harvest",
       color: "from-purple-500 to-purple-600"
     },
     {
@@ -139,7 +141,7 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
       icon: Heart,
       logoUrl: "https://cdn-icons-png.flaticon.com/512/3069/3069172.png",
       connected: false,
-      description: "Connect with local community food banks",
+      description: "local_foodbank",
       color: "from-indigo-500 to-indigo-600"
     },
     {
@@ -149,7 +151,7 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
       icon: Heart,
       logoUrl: "https://foodrescue.us/wp-content/uploads/2021/03/food-rescue-us-logo.svg",
       connected: false,
-      description: "Partner with Food Rescue organizations",
+      description: "food_rescue",
       color: "from-emerald-500 to-emerald-600"
     },
   ]);
@@ -164,20 +166,20 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
     // Simulate OAuth flow
     try {
       await new Promise(resolve => setTimeout(resolve, 1500));
-      
+
       // Simulate random success/failure for demo
       const success = Math.random() > 0.2;
-      
+
       if (success) {
-        setPlatforms(prev => 
-          prev.map(p => 
-            p.id === platformId 
+        setPlatforms(prev =>
+          prev.map(p =>
+            p.id === platformId
               ? { ...p, connected: true }
               : p
           )
         );
         toast.success(`Successfully connected to ${platform.name}`, {
-          description: "You can now send products to this platform"
+          description: t('delivery_platforms.settings_saved')
         });
       } else {
         throw new Error("OAuth authentication failed");
@@ -195,14 +197,14 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
     const platform = platforms.find(p => p.id === platformId);
     if (!platform) return;
 
-    setPlatforms(prev => 
-      prev.map(p => 
-        p.id === platformId 
+    setPlatforms(prev =>
+      prev.map(p =>
+        p.id === platformId
           ? { ...p, connected: false }
           : p
       )
     );
-    
+
     toast.info(`Disconnected from ${platform.name}`);
   };
 
@@ -213,9 +215,9 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Delivery & Donation Platforms</DialogTitle>
+          <DialogTitle>{t('delivery_platforms.title')}</DialogTitle>
           <DialogDescription>
-            Connect your business to delivery platforms and food donation networks
+            {t('delivery_platforms.connect_description')}
           </DialogDescription>
         </DialogHeader>
 
@@ -224,9 +226,9 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
           <div>
             <div className="flex items-center gap-2 mb-4">
               <Truck className="h-5 w-5 text-primary" />
-              <h3 className="text-lg font-semibold">Delivery Platforms</h3>
+              <h3 className="text-lg font-semibold">{t('delivery_platforms.delivery_section')}</h3>
               <Badge variant="secondary">
-                {deliveryPlatforms.filter(p => p.connected).length} Connected
+                {deliveryPlatforms.filter(p => p.connected).length} {t('delivery_platforms.connected')}
               </Badge>
             </div>
 
@@ -234,7 +236,7 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
               {deliveryPlatforms.map((platform) => {
                 const PlatformIcon = platform.icon;
                 const isConnecting = connectingId === platform.id;
-                
+
                 return (
                   <Card key={platform.id} className="relative overflow-hidden">
                     <CardContent className="p-4">
@@ -242,8 +244,8 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
                         <div className="flex-1">
                           <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-lg bg-white border border-gray-200 flex items-center justify-center p-1 shadow-sm">
-                              <img 
-                                src={platform.logoUrl} 
+                              <img
+                                src={platform.logoUrl}
                                 alt={`${platform.name} logo`}
                                 className="w-full h-full object-contain"
                                 onError={(e) => {
@@ -266,7 +268,7 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
                                     <CircleDot className="h-3 w-3 text-green-500 animate-pulse" />
                                     <Badge variant="default" className="gap-1 bg-green-500">
                                       <Check className="h-3 w-3" />
-                                      Connected
+                                      {t('delivery_platforms.connected')}
                                     </Badge>
                                   </div>
                                 )}
@@ -274,21 +276,21 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
                                   <div className="flex items-center gap-1">
                                     <CircleDot className="h-3 w-3 text-gray-400" />
                                     <Badge variant="outline" className="gap-1">
-                                      Disconnected
+                                      {t('delivery_platforms.disconnected')}
                                     </Badge>
                                   </div>
                                 )}
                               </div>
                               <p className="text-sm text-muted-foreground">
-                                {platform.description}
+                                {t(`delivery_platforms.description.${platform.description}`)}
                               </p>
                             </div>
                           </div>
                         </div>
-                        
+
                         <div className="flex items-center gap-2">
                           {!platform.connected ? (
-                            <Button 
+                            <Button
                               onClick={() => handleConnect(platform.id)}
                               disabled={isConnecting}
                               className="gap-2"
@@ -296,26 +298,26 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
                               {isConnecting ? (
                                 <>
                                   <Loader2 className="h-4 w-4 animate-spin" />
-                                  Connecting...
+                                  {t('delivery_platforms.connecting')}
                                 </>
                               ) : (
                                 <>
                                   <Link2 className="h-4 w-4" />
-                                  Connect
+                                  {t('delivery_platforms.connect')}
                                 </>
                               )}
                             </Button>
                           ) : (
                             <div className="flex gap-2">
-                              <Button 
-                                variant="outline" 
+                              <Button
+                                variant="outline"
                                 size="sm"
                                 onClick={() => window.open(`https://${platform.id}.com/dashboard`, '_blank')}
                               >
                                 <ExternalLink className="h-4 w-4" />
                               </Button>
-                              <Button 
-                                variant="destructive" 
+                              <Button
+                                variant="destructive"
                                 size="sm"
                                 onClick={() => handleDisconnect(platform.id)}
                               >
@@ -336,9 +338,9 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
           <div>
             <div className="flex items-center gap-2 mb-4">
               <Heart className="h-5 w-5 text-red-500" />
-              <h3 className="text-lg font-semibold">Food Donation Networks</h3>
+              <h3 className="text-lg font-semibold">{t('delivery_platforms.donation_section')}</h3>
               <Badge variant="secondary" className="bg-red-100 text-red-700">
-                {donationPlatforms.filter(p => p.connected).length} Connected
+                {donationPlatforms.filter(p => p.connected).length} {t('delivery_platforms.connected')}
               </Badge>
             </div>
 
@@ -346,7 +348,7 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
               {donationPlatforms.map((platform) => {
                 const PlatformIcon = platform.icon;
                 const isConnecting = connectingId === platform.id;
-                
+
                 return (
                   <Card key={platform.id} className="border-red-200 relative overflow-hidden">
                     <CardContent className="p-4">
@@ -354,8 +356,8 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
                         <div className="flex-1">
                           <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-lg bg-white border border-red-200 flex items-center justify-center p-1 shadow-sm">
-                              <img 
-                                src={platform.logoUrl} 
+                              <img
+                                src={platform.logoUrl}
                                 alt={`${platform.name} logo`}
                                 className="w-full h-full object-contain"
                                 onError={(e) => {
@@ -378,7 +380,7 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
                                     <CircleDot className="h-3 w-3 text-green-500 animate-pulse" />
                                     <Badge variant="default" className="gap-1 bg-green-500">
                                       <Check className="h-3 w-3" />
-                                      Connected
+                                      {t('delivery_platforms.connected')}
                                     </Badge>
                                   </div>
                                 )}
@@ -386,21 +388,21 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
                                   <div className="flex items-center gap-1">
                                     <CircleDot className="h-3 w-3 text-gray-400" />
                                     <Badge variant="outline" className="gap-1">
-                                      Disconnected
+                                      {t('delivery_platforms.disconnected')}
                                     </Badge>
                                   </div>
                                 )}
                               </div>
                               <p className="text-sm text-muted-foreground">
-                                {platform.description}
+                                {t(`delivery_platforms.description.${platform.description}`)}
                               </p>
                             </div>
                           </div>
                         </div>
-                        
+
                         <div className="flex items-center gap-2">
                           {!platform.connected ? (
-                            <Button 
+                            <Button
                               onClick={() => handleConnect(platform.id)}
                               disabled={isConnecting}
                               className="gap-2 bg-red-500 hover:bg-red-600"
@@ -408,26 +410,26 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
                               {isConnecting ? (
                                 <>
                                   <Loader2 className="h-4 w-4 animate-spin" />
-                                  Connecting...
+                                  {t('delivery_platforms.connecting')}
                                 </>
                               ) : (
                                 <>
                                   <Link2 className="h-4 w-4" />
-                                  Connect
+                                  {t('delivery_platforms.connect')}
                                 </>
                               )}
                             </Button>
                           ) : (
                             <div className="flex gap-2">
-                              <Button 
-                                variant="outline" 
+                              <Button
+                                variant="outline"
                                 size="sm"
                                 onClick={() => window.open(`https://${platform.id}.org/portal`, '_blank')}
                               >
                                 <ExternalLink className="h-4 w-4" />
                               </Button>
-                              <Button 
-                                variant="destructive" 
+                              <Button
+                                variant="destructive"
                                 size="sm"
                                 onClick={() => handleDisconnect(platform.id)}
                               >
@@ -446,13 +448,13 @@ export function DeliveryPlatformsDialog({ open, onOpenChange }: DeliveryPlatform
 
           <div className="flex justify-end gap-2 pt-4 border-t">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
-              Close
+              {t('delivery_platforms.close')}
             </Button>
             <Button onClick={() => {
-              toast.success("Settings saved successfully");
+              toast.success(t('delivery_platforms.settings_saved'));
               onOpenChange(false);
             }}>
-              Save Changes
+              {t('delivery_platforms.save_changes')}
             </Button>
           </div>
         </div>
