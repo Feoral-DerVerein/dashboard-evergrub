@@ -31,3 +31,7 @@ dist-ssr
 test-*.ts
 scratch/
 .env.local
+
+# Large binary files
+local-agent/negentropy-local-agent-*
+functions/lib/public/*.exe
