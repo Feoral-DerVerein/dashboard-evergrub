@@ -45,6 +45,8 @@ import Support from "@/pages/Support";
 import AdminSeedPage from "@/pages/AdminSeedPage";
 import POSDataSimulator from "@/pages/POSDataSimulator";
 import OperationalTasks from "@/pages/OperationalTasks";
+import Sustainability from "@/pages/Sustainability";
+import SupplyChain from "@/pages/SupplyChain";
 
 
 const MainRoutes = () => {
@@ -64,7 +66,7 @@ const MainRoutes = () => {
 
       {/* Protected routes - only accessible when logged in */}
       <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
-        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/dashboard" element={<Navigate to="/sustainability" replace />} />
         <Route path="/billing" element={<Billing />} />
         <Route path="/docs" element={<Documentation />} />
         <Route path="/profile" element={<Profile />} />
@@ -95,6 +97,8 @@ const MainRoutes = () => {
         <Route path="/inventory-enterprise" element={<InventoryEnterprise />} />
         <Route path="/forecasting" element={<ForecastingEnterprise />} />
         <Route path="/legal" element={<ComplianceHub />} />
+        <Route path="/sustainability" element={<Sustainability />} />
+        <Route path="/supply-chain" element={<SupplyChain />} />
         <Route path="/support" element={<Support />} />
         {/* Redirect /negentropy to main dashboard - AI is now integrated there */}
         <Route path="/negentropy" element={<NegentropyAI />} />
@@ -108,7 +112,7 @@ const MainRoutes = () => {
 
       {/* Default redirects */}
       <Route path="/" element={
-        user ? <Navigate to="/dashboard" replace /> : <Navigate to="/login" replace />
+        user ? <Navigate to="/sustainability" replace /> : <Navigate to="/login" replace />
       } />
 
       {/* 404 page */}

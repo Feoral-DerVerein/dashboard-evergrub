@@ -27,6 +27,7 @@ export interface Donation {
     availability_end?: string;
     storage_conditions?: 'dry' | 'cold' | 'frozen';
     destination_type?: 'auto_fesbal' | 'local_suggestion';
+    batch_id?: string | null;
 }
 
 export interface CreateDonationDTO {

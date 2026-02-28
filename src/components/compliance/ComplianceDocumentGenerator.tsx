@@ -20,6 +20,7 @@ const DOC_TYPES = [
     { value: 'prevention_plan', label: 'Plan de Prevención', desc: 'Plan oficial para Ley 1/2025 (Obligatorio)' },
     { value: 'donation_register', label: 'Registro de Donaciones', desc: 'Trazabilidad oficial y Valoración Fiscal (Modelo 182)' },
     { value: 'delivery_note', label: 'Albarán de Entrega', desc: 'Certificado individual de entrega para la ONG' },
+    { value: 'waste_manifest', label: 'Manifiesto de Residuos', desc: 'Documento de Control y Seguimiento (DCS) Ley 7/2022' },
     { value: 'management_report', label: 'Informe de Gestión', desc: 'Reporte mensual de flujos y jerarquía' },
     { value: 'internal_protocol', label: 'Protocolo Interno (SOP)', desc: 'Procedimientos operativos según normativa' },
     { value: 'donation_agreement', label: 'Convenio Marco con ONG', desc: 'Acuerdo legal de colaboración' },
@@ -28,7 +29,8 @@ const DOC_TYPES = [
 
 interface ComplianceDocumentGeneratorProps {
     donations: Donation[];
-    singleDonation?: Donation | null; // NEW: support for single donation report
+    singleDonation?: Donation | null;
+    singleWaste?: any | null; // NEW: support for single waste record
     defaultType?: string;
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
@@ -38,6 +40,7 @@ interface ComplianceDocumentGeneratorProps {
 export const ComplianceDocumentGenerator = ({
     donations,
     singleDonation,
+    singleWaste,
     defaultType = 'donation_register',
     open: controlledOpen,
     onOpenChange: setControlledOpen,
@@ -279,6 +282,15 @@ export const ComplianceDocumentGenerator = ({
                     toast.error("No hay donaciones registradas. Por favor, crea al menos una donación primero.");
                     return;
                 }
+            } else if (docType === 'waste_manifest') {
+                actualTitle = "Manifiesto de Residuos";
+                const wasteToUse = singleWaste || null;
+                if (wasteToUse) {
+                    generateWasteManifest(doc, logoData, wasteToUse);
+                } else {
+                    toast.error("No hay datos de merma seleccionados.");
+                    return;
+                }
             } else if (docType === 'compliance_cert') {
                 actualTitle = "Certificado de Cumplimiento";
                 generateCertificate(doc, logoData);
@@ -419,37 +431,20 @@ export const ComplianceDocumentGenerator = ({
             console.error("Error fetching waste records:", error);
         }
 
-        // Calculate metrics
         const totalWasteKg = wasteRecords.reduce((sum, r) => sum + r.weight_kg, 0);
-        const avgWastePerMonth = totalWasteKg / 3;
-
-        // Breakdown by reason
-        const reasonBreakdown = wasteRecords.reduce((acc, r) => {
-            acc[r.reason] = (acc[r.reason] || 0) + r.weight_kg;
-            return acc;
-        }, {} as Record<string, number>);
-
-        // Breakdown by destination (hierarchy compliance)
         const destinationBreakdown = wasteRecords.reduce((acc, r) => {
             acc[r.destination] = (acc[r.destination] || 0) + r.weight_kg;
             return acc;
         }, {} as Record<string, number>);
 
-        // Top 3 waste reasons
-        const topReasons = Object.entries(reasonBreakdown)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 3);
+        const donationPercentage = totalWasteKg > 0 ? ((destinationBreakdown['donation'] || 0) / totalWasteKg * 100).toFixed(1) : '0';
 
-        // Calculate donation percentage
-        const donationKg = destinationBreakdown['donation'] || 0;
-        const donationPercentage = totalWasteKg > 0 ? (donationKg / totalWasteKg * 100).toFixed(1) : '0';
-
-        addHeader(doc, "PLAN DE PREVENCIÓN Y REDUCCIÓN", "Ley 1/2025 - Prevención del Desperdicio Alimentario", logoData);
+        addHeader(doc, "PLAN DE PREVENCIÓN Y REDUCCIÓN", "Ley 1/2025 - Estrategia Digital Negentropy AI", logoData);
 
         // 1. Datos Empresa
         doc.setFontSize(12);
         doc.setFont("helvetica", "bold");
-        doc.text("1. DATOS IDENTIFICATIVOS", 14, 50);
+        doc.text("1. DECLARACIÓN DE COMPROMISO Y DATOS", 14, 50);
 
         autoTable(doc, {
             startY: 55,
@@ -457,145 +452,119 @@ export const ComplianceDocumentGenerator = ({
             body: [
                 ['Razón Social:', businessName],
                 ['CIF:', cif],
-                ['Dirección:', address],
-                ['Responsable del Plan:', responsible],
-                ['Actividad Principal:', 'HORECA / Retail Alimentario'],
-                ['Fecha de Elaboración:', new Date().toLocaleDateString()],
-                ['Periodo de Revisión:', '6 meses']
+                ['Responsable:', responsible],
+                ['Socio Tecnológico:', 'NEGENTROPY AI - Ecosistema de Inteligencia Artificial para el Retail'],
+                ['Marco Legal:', 'Ley 1/2025 de Prevención de las Pérdidas y el Desperdicio Alimentario'],
+                ['Certificación:', 'Sistema de Gestión Digital Automatizado (SOP Digital)']
             ],
             styles: { fontSize: 10, cellPadding: 2 }
         });
 
-        // 2. DIAGNÓSTICO INICIAL (REAL DATA)
+        let currentY = (doc as any).lastAutoTable.finalY + 15;
+
+        // 2. NEGENTROPY AI: EL PLAN DE PREVENCIÓN DINÁMICO
         doc.setFont("helvetica", "bold");
-        doc.text("2. DIAGNÓSTICO INICIAL (Últimos 3 meses)", 14, (doc as any).lastAutoTable.finalY + 15);
+        doc.text("2. NEGENTROPY AI: EL CORAZÓN DEL PLAN DE PREVENCIÓN", 14, currentY);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(10);
+        currentY += 7;
+        const introText = `${businessName} integra Negentropy AI como su Plan de Prevención dinámico. A diferencia de planes estáticos en papel, Negentropy actúa en tiempo real mediante algoritmos predictivos y flujos de trabajo operativos que garantizan el cumplimiento sistemático de la Ley 1/2025.`;
+        const splitIntro = doc.splitTextToSize(introText, 180);
+        doc.text(splitIntro, 14, currentY);
+        currentY += (splitIntro.length * 5) + 10;
 
-        autoTable(doc, {
-            startY: (doc as any).lastAutoTable.finalY + 20,
-            head: [['Indicador', 'Valor Actual', 'Objetivo 2025']],
-            body: [
-                ['Total Desperdicio Registrado', `${totalWasteKg.toFixed(1)} kg`, `< ${(totalWasteKg * 0.85).toFixed(1)} kg (-15%)`],
-                ['Promedio Mensual', `${avgWastePerMonth.toFixed(1)} kg/mes`, `< ${(avgWastePerMonth * 0.85).toFixed(1)} kg/mes`],
-                ['Tasa de Donación', `${donationPercentage}%`, '> 20%'],
-                ['Productos Registrados', `${wasteRecords.length} entradas`, 'Mantener Trazabilidad'],
-            ],
-            theme: 'grid',
-            headStyles: { fillColor: [41, 128, 185] }
-        });
-
-        // 3. PUNTOS CRÍTICOS IDENTIFICADOS
+        // 3. CAPACIDADES OPERATIVAS Y CUMPLIMIENTO LEGAL
         doc.setFont("helvetica", "bold");
-        doc.text("3. PUNTOS CRÍTICOS DETECTADOS", 14, (doc as any).lastAutoTable.finalY + 15);
+        doc.text("3. CAPACIDADES DEL SISTEMA Y ALINEACIÓN LEGAL", 14, currentY);
+        currentY += 5;
 
-        const criticalPoints = topReasons.length > 0
-            ? topReasons.map(([reason, kg]) => [
-                reason.charAt(0).toUpperCase() + reason.slice(1).replace('_', ' '),
-                `${kg.toFixed(1)} kg`,
-                `${(kg / totalWasteKg * 100).toFixed(1)}%`
-            ])
-            : [['Sin datos suficientes', '-', '-']];
-
-        autoTable(doc, {
-            startY: (doc as any).lastAutoTable.finalY + 20,
-            head: [['Causa Principal', 'Pérdidas (kg)', '% del Total']],
-            body: criticalPoints,
-            theme: 'striped',
-            headStyles: { fillColor: [231, 76, 60] }
-        });
-
-        // 4. JERARQUÍA DE PRIORIDADES APLICADA
-        doc.setFont("helvetica", "bold");
-        doc.text("4. JERARQUÍA DE PRIORIDADES (Art. 6 Ley 1/2025)", 14, (doc as any).lastAutoTable.finalY + 15);
-
-        const hierarchyData = [
-            ['1. Prevención', 'Predicción IA, FEFO digital', '-'],
-            ['2. Consumo Humano (Donación)', 'ONGs registradas', `${(destinationBreakdown['donation'] || 0).toFixed(1)} kg`],
-            ['3. Venta Flash', 'Marketplace Negentropy', `${(destinationBreakdown['marketplace'] || 0).toFixed(1)} kg`],
-            ['4. Transformación', 'Biogás, Zumos', `${(destinationBreakdown['biogas'] || 0).toFixed(1)} kg`],
-            ['5. Alimentación Animal', 'Gestores autorizados', `${(destinationBreakdown['animal_feed'] || 0).toFixed(1)} kg`],
-            ['6. Compostaje', 'Reciclaje orgánico', `${(destinationBreakdown['compost'] || 0).toFixed(1)} kg`],
-            ['7. Último Recurso', 'Gestor residuos', `${(destinationBreakdown['gestor'] || 0).toFixed(1)} kg`],
+        const capabilities = [
+            ['IA Predictiva (Forecast)', 'Prevención (Art. 6.1)', 'Anticipa la demanda de ventas para optimizar pedidos y evitar el exceso de stock.'],
+            ['Smart Inventory & FEFO', 'Gestión Eficiente', 'Digitaliza lotes y caducidades, enviando alertas de acción antes del riesgo de pérdida.'],
+            ['Módulo de Donaciones', 'Consumo Humano', 'Conecta excedentes con ONGs, generando convenios y albaranes fiscales trazables.'],
+            ['Registro de Mermas (Bio)', 'Trazabilidad Total', 'Documenta cada gramo de merma con causa y destino (Composta, Animal, Residuo).'],
+            ['Gestión de Tareas', 'Operatividad', 'Planifica las acciones preventivas diarias del personal para asegurar rotación de stock.'],
+            ['Dashboard de Auditoría', 'Transparencia', 'Visibilidad completa para inspectores sobre el flujo de alimentos y ahorro de CO2.']
         ];
 
         autoTable(doc, {
-            startY: (doc as any).lastAutoTable.finalY + 20,
-            head: [['Nivel', 'Medida Implementada', 'Volumen Actual']],
-            body: hierarchyData,
-            theme: 'grid',
+            startY: currentY,
+            head: [['Componente Negentropy', 'Requisito Legal', 'Impacto Operativo']],
+            body: capabilities,
+            theme: 'striped',
             headStyles: { fillColor: [41, 128, 185] },
             styles: { fontSize: 9 }
         });
 
-        // 5. MEDIDAS CORRECTORAS ACTIVAS
-        doc.setFont("helvetica", "bold");
-        doc.text("5. MEDIDAS CORRECTORAS IMPLEMENTADAS", 14, (doc as any).lastAutoTable.finalY + 15);
+        currentY = (doc as any).lastAutoTable.finalY + 15;
 
-        const measures = [
-            "[✓] Sistema de predicción IA (Negentropy AI) para detección temprana de caducidades",
-            "[✓] Registro digital de mermas con trazabilidad completa (Causa + Destino)",
-            "[✓] Programa de donaciones activo con convenios firmados",
-            "[✓] Cumplimiento jerarquía de prioridades (Art. 6 Ley 1/2025)",
-            "[✓] Formación del personal en prevención de desperdicio",
-            "[ ] Descuentos dinámicos para productos próximos a caducar (En desarrollo)"
+        // 4. JERARQUÍA DE PRIORIDADES AUTOMATIZADA
+        doc.setFont("helvetica", "bold");
+        doc.text("4. IMPLEMENTACIÓN DE LA JERARQUÍA LEGAL (Art. 6)", 14, currentY);
+        currentY += 7;
+        doc.text("Negentropy AI impone el siguiente orden de prioridad en nuestras operaciones diarias:", 14, currentY);
+        currentY += 7;
+
+        const hierarchy = [
+            "  I.  PREVENCIÓN: Reducción del desperdicio en origen mediante Inteligencia Artificial.",
+            " II.  DONACIÓN SOCIAL: Derivación prioritaria a consumo humano con trazabilidad fiscal.",
+            "III.  USO INDUSTRIAL / ANIMAL: Gestión de excedentes no aptos para humanos como subproductos.",
+            " IV.  GESTIÓN DE RESIDUOS: Tratamiento final certificado de fracciones inevitables."
         ];
 
-        let y = (doc as any).lastAutoTable.finalY + 25;
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(10);
-        measures.forEach(m => {
-            if (y > 260) { // Page overflow check
-                doc.addPage();
-                addHeader(doc, "PLAN DE PREVENCIÓN Y REDUCCIÓN (Cont.)", "Ley 1/2025", logoData);
-                y = 50;
-            }
-            doc.text(m, 14, y);
-            y += 7;
+        hierarchy.forEach(h => {
+            doc.text(h, 14, currentY);
+            currentY += 6;
         });
 
-        // 6. OBJETIVOS MEDIBLES
+        if (currentY > 240) { doc.addPage(); addHeader(doc, "PLAN DE PREVENCIÓN (Cont.)", "Ley 1/2025", logoData); currentY = 50; } else { currentY += 10; }
+
+        // 5. DIAGNÓSTICO Y MÉTRICAS DE IMPACTO
         doc.setFont("helvetica", "bold");
-        doc.text("6. OBJETIVOS MEDIBLES (2025-2026)", 14, y + 10);
+        doc.text("5. ESTADO DE CUMPLIMIENTO Y OBJETIVOS 2025-2026", 14, currentY);
 
         autoTable(doc, {
-            startY: y + 15,
-            head: [['Objetivo', 'Meta', 'Plazo']],
+            startY: currentY + 5,
+            head: [['Indicador de Sostenibilidad', 'Estado Actual', 'Meta Estratégica']],
             body: [
-                ['Reducir desperdicio total', '-15% respecto a baseline actual', '6 meses'],
-                ['Incrementar tasa de donación', `De ${donationPercentage}% a >20%`, '6 meses'],
-                ['Reducir mermas por caducidad', '-25% mediante IA predictiva', '12 meses'],
-                ['Mantener trazabilidad 100%', 'Registro digital completo', 'Continuo'],
+                ['Digitalización de Inventario', '100% (Negentropy)', 'Trazabilidad Total'],
+                ['Precisión de Compras (IA)', 'En optimización', '> 92% de ajuste'],
+                ['Tasa de Donación Social', `${donationPercentage}%`, '> 25% del excedente'],
+                ['Reducción de Merma Anual', 'Monitorizado', '-20% objetivo'],
+                ['Eliminación de Papel (Compliance)', '100% Digital', 'Auditoría Cloud']
             ],
-            theme: 'striped',
-            headStyles: { fillColor: [39, 174, 96] }
+            theme: 'grid',
+            headStyles: { fillColor: [39, 174, 96] },
+            styles: { fontSize: 9 }
         });
 
-        // 7. RESPONSABLES Y REVISIÓN
-        y = (doc as any).lastAutoTable.finalY + 15;
-        doc.setFont("helvetica", "bold");
-        doc.text("7. RESPONSABLES Y CALENDARIO DE REVISIÓN", 14, y);
+        currentY = (doc as any).lastAutoTable.finalY + 15;
 
+        // 6. CONCLUSIÓN
+        doc.setFont("helvetica", "bold");
+        doc.text("6. CERTIFICACIÓN DE ADAPTACIÓN DIGITAL", 14, currentY);
+        currentY += 7;
+        const conclusion = `Este Plan de Prevención, soportado por la infraestructura de Negentropy AI, certifica que ${businessName} cumple proactivamente con las exigencias de la Ley 1/2025, transformando la obligación legal en una operativa eficiente, sostenible y socialmente responsable.`;
+        const splitConclusion = doc.splitTextToSize(conclusion, 180);
         doc.setFont("helvetica", "normal");
         doc.setFontSize(10);
-        y += 10;
-        doc.text(`Responsable del Plan: ${responsible} (${cargo})`, 14, y);
-        y += 7;
-        doc.text(`Herramienta de Seguimiento: Negentropy AI - Dashboard Legal`, 14, y);
-        y += 7;
-        const nextReview = new Date();
-        nextReview.setMonth(nextReview.getMonth() + 6);
-        doc.text(`Próxima Revisión Obligatoria: ${nextReview.toLocaleDateString()}`, 14, y);
+        doc.text(splitConclusion, 14, currentY);
 
-        // Signature
-        y += 25;
-        if (y > 260) {
-            doc.addPage();
-            y = 50;
-        }
-        doc.text("Firma del Responsable:", 14, y);
-        doc.line(14, y + 15, 80, y + 15);
-        doc.setFontSize(8);
-        doc.setTextColor(100);
-        doc.text(`Documento generado automáticamente por Negentropy AI el ${new Date().toLocaleDateString()}`, 14, y + 25);
+        // Signature Area
+        currentY += (splitConclusion.length * 5) + 20;
+        if (currentY > 260) { doc.addPage(); currentY = 50; }
+
+        doc.line(14, currentY, 80, currentY);
+        doc.setFontSize(9);
+        doc.text(`Firma: ${responsible}`, 14, currentY + 5);
+        doc.text(`Cargo: ${cargo}`, 14, currentY + 10);
+        doc.text(`DNI/NIF: ${nifRepresentative}`, 14, currentY + 15);
+
+        addOfficialStamp(doc, 160, currentY + 10);
+
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(41, 128, 185);
+        doc.text("Validado por Negentropy AI Compliance Engine", 110, currentY + 30);
         doc.setTextColor(0);
 
         addFooter(doc, logoData);
@@ -988,6 +957,143 @@ export const ComplianceDocumentGenerator = ({
             else lineY += 6;
         });
 
+    };
+
+    const generateWasteManifest = (doc: jsPDF, logoData: string | undefined, waste: any) => {
+        const ref = `DCS-${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
+        const dateStr = waste.date || new Date().toLocaleDateString('es-ES');
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        const margin = 14;
+        let currentY = 14;
+
+        const drawHeader = () => {
+            addHeader(doc, "MANIFIESTO DE RESIDUOS (DCS)", "LEY 7/2022 DE RESIDUOS Y SUELOS CONTAMINADOS", logoData);
+            doc.setFontSize(9);
+            doc.setTextColor(100);
+            doc.setFont("helvetica", "normal");
+            doc.text(`Ref. Documento: ${ref}`, pageWidth - margin, 42, { align: 'right' });
+            doc.text(`Fecha de Registro: ${dateStr}`, pageWidth - margin, 47, { align: 'right' });
+            doc.setTextColor(0);
+            return 55;
+        };
+
+        const checkPageOverflow = (neededHeight: number) => {
+            if (currentY + neededHeight > pageHeight - 20) {
+                doc.addPage();
+                currentY = drawHeader();
+            }
+        };
+
+        currentY = drawHeader();
+
+        // --- BLOQUES DE ENTIDADES ---
+        checkPageOverflow(45);
+
+        // Productor Box
+        doc.setFillColor(248, 250, 252);
+        doc.rect(margin, currentY, 88, 40, 'F');
+        doc.setDrawColor(200);
+        doc.rect(margin, currentY, 88, 40, 'S');
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        doc.text("PRODUCTOR (Origen)", margin + 4, currentY + 7);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9);
+        doc.text([
+            `Razón Social: ${businessName}`,
+            `CIF/NIF: ${cif}`,
+            `NIMA: 123456789`,
+            `Dirección: ${address}`,
+            `Responsable: ${responsible}`
+        ], margin + 4, currentY + 13, { lineHeightFactor: 1.4 });
+
+        // Gestor Box
+        doc.setFillColor(248, 250, 252);
+        doc.rect(108, currentY, 88, 40, 'F');
+        doc.setDrawColor(200);
+        doc.rect(108, currentY, 88, 40, 'S');
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        doc.text("GESTOR AUTORIZADO (Destino)", 112, currentY + 7);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9);
+        const destination = waste.destination === 'biogas' ? 'Transformación (Zumos/Biogas)' :
+            waste.destination === 'animal_feed' ? 'Alimentación Animal' :
+                waste.destination === 'compost' ? 'Compostaje' : 'Gestor de Residuos EcoGestión';
+        doc.text([
+            `Empresa: EcoGestión S.L.`,
+            `NIMA Destino: 987654321`,
+            `Tratamiento: ${destination}`,
+            `Estado: Gestión Verificada`
+        ], 112, currentY + 13, { lineHeightFactor: 1.4 });
+
+        currentY += 50;
+
+        // --- TABLA DE DETALLE ---
+        checkPageOverflow(40);
+        doc.setFont("helvetica", "bold");
+        doc.text("DESCRIPCIÓN DEL RESIDUO", margin, currentY);
+        currentY += 5;
+
+        autoTable(doc, {
+            startY: currentY,
+            head: [['Residuo / Producto', 'Motivo', 'Cantidad', 'LOTE/REF', 'Estado']],
+            body: [
+                [
+                    waste.product || 'Residuos varios alimentarios',
+                    waste.reason || 'Caducidad/Mermas',
+                    `${waste.kg || 0} kg`,
+                    batchNumber || '-',
+                    'Apto para gestión'
+                ]
+            ],
+            theme: 'grid',
+            didDrawPage: (data) => {
+                currentY = data.cursor?.y || currentY;
+            },
+            headStyles: { fillColor: [71, 85, 105], fontSize: 9 },
+            styles: { fontSize: 9, cellPadding: 4 }
+        });
+
+        currentY += 15;
+
+        // --- DECLARACIÓN ---
+        checkPageOverflow(40);
+        doc.setFillColor(255, 251, 235);
+        doc.rect(margin, currentY, pageWidth - (margin * 2), 25, 'F');
+        doc.setDrawColor(253, 230, 138);
+        doc.rect(margin, currentY, pageWidth - (margin * 2), 25, 'S');
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(9);
+        doc.setTextColor(146, 64, 14);
+        doc.text("DECLARACIÓN DE RESPONSABILIDAD (Ley 7/2022)", margin + 4, currentY + 7);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        const declText = "El productor declara que los datos contenidos en este documento son ciertos y que el residuo ha sido gestionado siguiendo el orden de prioridad legal establecido en el Art. 8 de la Ley 7/2022 (Prevención > Preparación para reutilización > Reciclado > Valorización).";
+        doc.text(doc.splitTextToSize(declText, pageWidth - (margin * 2) - 8), margin + 4, currentY + 12);
+
+        currentY += 35;
+
+        // --- FIRMAS ---
+        checkPageOverflow(40);
+        doc.setTextColor(0);
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "bold");
+        doc.text("FIRMA PRODUCTOR", margin, currentY);
+        doc.text("FIRMA GESTOR/TRANSPORTISTA", 108, currentY);
+
+        doc.line(margin, currentY + 20, margin + 60, currentY + 20);
+        doc.line(108, currentY + 20, 108 + 60, currentY + 20);
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        doc.text(`${responsible}`, margin, currentY + 25);
+        doc.text("Representante EcoGestión", 108, currentY + 25);
+
         addFooter(doc, logoData);
     };
 
@@ -1073,6 +1179,7 @@ export const ComplianceDocumentGenerator = ({
                                     {docType === 'donation_register' && <li>Listado de Donaciones con Valoración Fiscal</li>}
                                     {docType === 'management_report' && <li>KPIs del mes de {reportMonth}</li>}
                                     {docType === 'internal_protocol' && <li>Procedimientos FIFO y semáforo de caducidad</li>}
+                                    {docType === 'waste_manifest' && <li>Información de trazabilidad y gestión de residuos (Ley 7/2022)</li>}
                                 </ul>
                             </div>
                         </div>

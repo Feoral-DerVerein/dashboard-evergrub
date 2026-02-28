@@ -53,7 +53,7 @@ const ForecastEngineCard = ({ isLoading: externalLoading }: ForecastEngineCardPr
 
   if (isLoading) {
     return (
-      <Card className="apple-card">
+      <Card className="glass-card">
         <CardHeader>
           <CardTitle>{t('cards.forecast_engine.title')}</CardTitle>
           <p className="text-sm text-muted-foreground">
@@ -128,7 +128,7 @@ const ForecastEngineCard = ({ isLoading: externalLoading }: ForecastEngineCardPr
   }
 
   return (
-    <Card className="apple-card">
+    <Card className="glass-card">
       <CardHeader>
         <div className="flex items-start justify-between">
           <div className="space-y-1 flex-1">

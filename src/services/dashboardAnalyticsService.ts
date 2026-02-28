@@ -87,6 +87,19 @@ export interface Recommendation {
   priority: number;
 }
 
+export interface DailyImpactMetrics {
+  co2Saved: string;
+  wasteReduction: string;
+  donatedMeals: string;
+  savings: string;
+}
+
+export interface UrgentExpiryStats {
+  todayCount: number;
+  tomorrowCount: number;
+  totalValue: number;
+}
+
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query, where, Timestamp } from 'firebase/firestore';
 import { weatherService } from './weatherService';
@@ -703,5 +716,54 @@ export const dashboardAnalyticsService = {
   // Alias for compatibility
   async getAlerts(userId: string): Promise<Alert[]> {
     return this.fetchAlerts(userId);
+  },
+
+  async fetchDailyImpactMetrics(userId: string): Promise<DailyImpactMetrics> {
+    try {
+      const kpis = await this.fetchKPIMetrics(userId);
+      return {
+        co2Saved: kpis.co2Impact.value,
+        wasteReduction: kpis.wasteReduction.value,
+        donatedMeals: kpis.donatedMeals.value,
+        savings: kpis.operationalSavings.value
+      };
+    } catch (e) {
+      return { co2Saved: '0', wasteReduction: '0', donatedMeals: '0', savings: '0' };
+    }
+  },
+
+  async fetchUrgentExpiryStats(userId: string): Promise<UrgentExpiryStats> {
+    try {
+      const productsQuery = query(collection(db, 'products'), where('tenant_id', '==', userId));
+      const snapshot = await getDocs(productsQuery);
+      const products = snapshot.docs.map(d => d.data());
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+
+      let todayCount = 0;
+      let tomorrowCount = 0;
+      let totalValue = 0;
+
+      products.forEach((p: any) => {
+        if (p.expiration_date) {
+          const expDate = new Date(p.expiration_date);
+          expDate.setHours(0, 0, 0, 0);
+          if (expDate.getTime() === today.getTime()) {
+            todayCount++;
+            totalValue += (p.price || 0) * (p.quantity || 1);
+          } else if (expDate.getTime() === tomorrow.getTime()) {
+            tomorrowCount++;
+            totalValue += (p.price || 0) * (p.quantity || 1);
+          }
+        }
+      });
+
+      return { todayCount, tomorrowCount, totalValue };
+    } catch (e) {
+      return { todayCount: 0, tomorrowCount: 0, totalValue: 0 };
+    }
   }
 };

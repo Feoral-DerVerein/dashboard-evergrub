@@ -9,6 +9,10 @@ export interface ApiKeyData {
     lastUsed?: string;
     name: string;
     status: 'active' | 'revoked';
+
+    // EPCIS External Integration
+    epcisEndpoint?: string;
+    epcisToken?: string;
 }
 
 const generateRandomString = (prefix: string, length: number) => {
@@ -44,7 +48,9 @@ export const apiKeysService = {
                 webhookSecret: generateRandomString('whsec', 24),
                 createdAt: new Date().toISOString(),
                 name,
-                status: 'active'
+                status: 'active',
+                epcisEndpoint: "",
+                epcisToken: ""
             };
 
             await setDoc(doc(db, "api_keys", userId), keyData);
@@ -63,6 +69,19 @@ export const apiKeysService = {
             return true;
         } catch (error) {
             console.error("Error revoking API key:", error);
+            return false;
+        }
+    },
+
+    saveEpcisConfig: async (userId: string, endpoint: string, token: string): Promise<boolean> => {
+        try {
+            await updateDoc(doc(db, "api_keys", userId), {
+                epcisEndpoint: endpoint,
+                epcisToken: token
+            });
+            return true;
+        } catch (error) {
+            console.error("Error saving EPCIS config:", error);
             return false;
         }
     }

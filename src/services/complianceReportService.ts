@@ -16,11 +16,11 @@ export interface ComplianceStats {
 }
 
 export interface ComplianceReportRequest {
-    reportType: 'spain_ley1_2025' | 'australia_epa' | 'prevention_plan_spain' | 'donation_receipt' | 'donation_register';
+    reportType: 'spain_ley1_2025' | 'australia_epa' | 'prevention_plan_spain' | 'donation_receipt' | 'donation_register' | 'waste_manifest';
     startDate: string;
     endDate: string;
     businessName?: string;
-    donationId?: string; // For single donation receipts
+    donationId?: string; // For single receipts
 }
 
 export const complianceReportService = {
@@ -178,6 +178,14 @@ export const complianceReportService = {
                     break;
                 }
 
+                case 'waste_manifest': {
+                    // Documento de Control y Seguimiento (DCS) - Single waste manifest
+                    const singleWaste = donations[0] || {};
+                    title = 'Manifiesto_Residuos';
+                    htmlContent = this.generateWasteManifest(singleWaste, request.businessName || 'Su Establecimiento');
+                    break;
+                }
+
                 case 'donation_register':
                     // Registro de Donaciones - Multiple donations register
                     title = 'Registro_Donaciones';
@@ -281,6 +289,86 @@ export const complianceReportService = {
                 <div style="margin-top: 30px; text-align: center; font-size: 10px; color: #888;">
                     <p>Documento generado automáticamente por Negentropy AI</p>
                     <p>Cumplimiento LEY 1/2025 - Plan de Prevención del Desperdicio Alimentario</p>
+                </div>
+            </div>
+        `;
+    },
+
+    /**
+     * Generates HTML for a waste manifest (Documento de Control y Seguimiento)
+     */
+    generateWasteManifest(waste: any, businessName: string): string {
+        const date = waste.date || 'N/A';
+        const product = waste.product || 'Residuos Varios';
+        const kg = waste.kg || 0;
+        const reason = waste.reason || 'Caducidad';
+        const destination = waste.destination === 'biogas' ? 'Transformación (Zumos/Biogas)' :
+            waste.destination === 'animal_feed' ? 'Alimentación Animal' :
+                waste.destination === 'compost' ? 'Compostaje' : 'Gestor Autorizado';
+
+        return `
+            <div style="font-family: Arial, sans-serif; padding: 20px; max-width: 800px; margin: auto;">
+                <div style="background: #f1f5f9; padding: 20px; border-bottom: 4px solid #475569; margin-bottom: 20px;">
+                    <h1 style="margin: 0; color: #1e293b; font-size: 20px;">DOCUMENTO DE CONTROL Y SEGUIMIENTO (DCS)</h1>
+                    <p style="margin: 5px 0; color: #64748b;">Evidencia para LEY 7/2022 de Residuos y Suelos Contaminados</p>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+                    <div>
+                        <h3 style="border-bottom: 1px solid #e2e8f0; padding-bottom: 5px;">Productor (Origen)</h3>
+                        <p><strong>Razón Social:</strong> ${businessName}</p>
+                        <p><strong>NIMA:</strong> 123456789 (Asignatario)</p>
+                        <p><strong>Fecha Registro:</strong> ${date}</p>
+                    </div>
+                    <div>
+                        <h3 style="border-bottom: 1px solid #e2e8f0; padding-bottom: 5px;">Gestor (Destino)</h3>
+                        <p><strong>Empresa:</strong> EcoGestión S.L.</p>
+                        <p><strong>NIMA Destino:</strong> 987654321</p>
+                        <p><strong>Tratamiento:</strong> ${destination}</p>
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 20px;">
+                    <h3 style="border-bottom: 1px solid #e2e8f0; padding-bottom: 5px;">Descripción del Residuo</h3>
+                    <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+                        <thead>
+                            <tr style="background: #f8fafc;">
+                                <th style="border: 1px solid #e2e8f0; padding: 10px; text-align: left;">Residuo/Producto</th>
+                                <th style="border: 1px solid #e2e8f0; padding: 10px; text-align: left;">Motivo</th>
+                                <th style="border: 1px solid #e2e8f0; padding: 10px; text-align: right;">Cantidad</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="border: 1px solid #e2e8f0; padding: 10px;">${product}</td>
+                                <td style="border: 1px solid #e2e8f0; padding: 10px; text-transform: capitalize;">${reason}</td>
+                                <td style="border: 1px solid #e2e8f0; padding: 10px; text-align: right;">${kg} kg</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div style="background: #fffbeb; border: 1px solid #fde68a; padding: 15px; border-radius: 8px; margin-bottom: 25px;">
+                    <p style="margin: 0; color: #92400e; font-size: 13px;">
+                        <strong>Declaración:</strong> El productor declara que los datos contenidos en este documento son ciertos y que el residuo 
+                        ha sido gestionado siguiendo el orden de prioridad legal (Prevención > Preparación para reutilización > Reciclado).
+                    </p>
+                </div>
+
+                <div style="display: flex; justify-content: space-between; margin-top: 40px;">
+                    <div style="text-align: center; width: 45%;">
+                        <div style="border-bottom: 1px solid #475569; margin-bottom: 5px; height: 60px;"></div>
+                        <p style="margin: 0; font-weight: bold; color: #1e293b;">Firma Productor</p>
+                    </div>
+                    <div style="text-align: center; width: 45%;">
+                        <div style="border-bottom: 1px solid #475569; margin-bottom: 5px; height: 60px;"></div>
+                        <p style="margin: 0; font-weight: bold; color: #1e293b;">Firma Transportista/Gestor</p>
+                    </div>
+                </div>
+
+                <div style="margin-top: 50px; text-align: center; font-size: 10px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 15px;">
+                    <p>ID Transacción: DCS-${Math.random().toString(36).substr(2, 9).toUpperCase()}</p>
+                    <p>Generado por Negentropy AI - Digital compliance solution</p>
                 </div>
             </div>
         `;

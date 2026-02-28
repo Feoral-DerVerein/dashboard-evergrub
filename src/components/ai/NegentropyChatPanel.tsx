@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Send, User, Sparkles, TrendingUp, AlertCircle, Mic, FileText, Image as ImageIcon, File, Menu, Plus, MessageSquare, Trash2, Scale, Box, AlertTriangle, ScanBarcode } from 'lucide-react'
+import { Send, User, Sparkles, TrendingUp, AlertCircle, Mic, FileText, Image as ImageIcon, File, Menu, Plus, MessageSquare, Trash2, Scale, Box, AlertTriangle, ScanBarcode, Paperclip, Package } from 'lucide-react'
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -34,6 +34,7 @@ import {
     SheetTrigger,
 } from "@/components/ui/sheet"
 import { ChatProductCard, ProductData } from '@/components/chat/ChatProductCard';
+import { ChatProductCarousel } from '@/components/chat/ChatProductCarousel';
 import { ChatActionCard } from '@/components/chat/ChatActionCard';
 import { RestockDialog } from '@/components/chat/RestockDialog';
 import { ChatChartCard } from '@/components/chat/ChatChartCard';
@@ -55,17 +56,19 @@ import { ChatOptimalPricingCard } from '@/components/chat/ChatOptimalPricingCard
 import { AutoDiagnosisCard } from '@/components/chat/AutoDiagnosisCard';
 import { ChatProductLifecycleCard } from '@/components/chat/ChatProductLifecycleCard';
 import { ChatInventoryOptimizerCard } from '@/components/chat/ChatInventoryOptimizerCard';
+import { GlobalReportsCard } from '@/components/chat/GlobalReportsCard';
 import { toast } from 'sonner'
 import { useNegentropyChat } from '@/context/NegentropyChatContext'
 import { storageService } from '@/services/storageService'
 import { useAuth } from '@/context/AuthContext'
 import { DailyBriefing } from '@/components/dashboard/DailyBriefing';
+import { OperationalRelocationModal } from '@/components/chat/OperationalRelocationModal';
 
-import { DonationDialog } from '@/components/inventory/DonationDialog';
-import { WasteRegistrationDialog } from '@/components/compliance/WasteRegistrationDialog';
 import { ProductEditDialog } from '@/components/inventory/ProductEditDialog';
-import { FlashSaleDialog } from '@/components/chat/FlashSaleDialog';
 import { BarcodeScannerDialog } from '@/components/chat/BarcodeScannerDialog';
+import { OperationalDonationModal } from '@/components/chat/OperationalDonationModal';
+import { OperationalWasteModal } from '@/components/chat/OperationalWasteModal';
+import { OperationalMarketplaceModal } from '@/components/chat/OperationalMarketplaceModal';
 import { DeliveryPlatformsDialog } from '@/components/DeliveryPlatformsDialog';
 import { POSConnectionDialog } from '@/components/POSConnectionDialog';
 
@@ -127,6 +130,8 @@ export function NegentropyChatPanel({ className }: NegentropyChatPanelProps) {
     const [sessionToDelete, setSessionToDelete] = useState<string | null>(null);
 
     // Donation Dialog State
+    const [isRelocationOpen, setIsRelocationOpen] = useState(false);
+    const [relocationProduct, setRelocationProduct] = useState<any>(null);
     const [isDonationOpen, setIsDonationOpen] = useState(false);
     const [donationProduct, setDonationProduct] = useState<any>(null);
 
@@ -421,7 +426,10 @@ export function NegentropyChatPanel({ className }: NegentropyChatPanelProps) {
 
 
     const handleProductAction = async (action: string, product: any) => {
-        if (action === 'donate') {
+        if (action === 'relocate') {
+            setRelocationProduct(product);
+            setIsRelocationOpen(true);
+        } else if (action === 'donate') {
             setDonationProduct(product);
             setIsDonationOpen(true);
         } else if (action === 'register_waste') {
@@ -526,65 +534,31 @@ export function NegentropyChatPanel({ className }: NegentropyChatPanelProps) {
             <div className="flex-1 flex flex-col bg-transparent relative h-full">
 
                 {/* Welcome Screen - ChatGPT Style */}
-                {/* Welcome Screen - ChatGPT Style REPLACED by Morning Briefing */}
-                {!isChatStarted && (
-                    <div className="flex-1 flex flex-col items-center justify-center p-8 z-10 animate-in fade-in duration-700 slide-in-from-bottom-10 w-full overflow-y-auto">
-                        <DailyBriefing onAction={handleBriefingAction} />
-
-                        {/* Quick Action Bubbles - Moved below briefing */}
-                        <div className="mt-12 flex gap-4 animate-in slide-in-from-bottom-5 duration-700 delay-300">
-                            {suggestedQueries.map((section, idx) => {
-                                const IconComponent = section.icon;
-                                return (
-                                    <HoverCard key={idx} openDelay={0} closeDelay={100}>
-                                        <HoverCardTrigger asChild>
-                                            <button
-                                                className="glass-bubble h-10 w-10 flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-white/80 transition-all border border-transparent hover:border-slate-200 rounded-full"
-                                                title={section.category}
-                                            >
-                                                <IconComponent className={`h-5 w-5`} />
-                                            </button>
-                                        </HoverCardTrigger>
-                                        <HoverCardContent
-                                            side="top"
-                                            align="center"
-                                            sideOffset={10}
-                                            className="w-72 p-0 overflow-hidden border-slate-200 bg-white/95 backdrop-blur-sm shadow-xl z-50 rounded-xl"
-                                        >
-                                            <div className="bg-slate-50/80 px-4 py-3 border-b flex items-center gap-2">
-                                                <IconComponent className={`h-4 w-4 ${section.color}`} />
-                                                <h4 className="font-semibold text-sm text-slate-800">{section.category}</h4>
-                                            </div>
-                                            <div className="flex flex-col p-1">
-                                                {section.questions.map((q, qIdx) => (
-                                                    <button
-                                                        key={qIdx}
-                                                        onClick={() => {
-                                                            setInput(q);
-                                                            setTimeout(() => handleSend(), 0);
-                                                        }}
-                                                        className="text-left px-4 py-3 text-sm text-slate-600 hover:bg-slate-100/90 hover:text-slate-900 transition-all w-full border-b border-gray-50 last:border-0"
-                                                    >
-                                                        {q}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        </HoverCardContent>
-                                    </HoverCard>
-                                );
-                            })}
+                {/* Welcome Screen - Minimalist Style */}
+                <div className={`absolute inset-0 flex flex-col items-center justify-center p-8 z-10 w-full overflow-y-auto bg-gradient-to-b from-[#f8f6fc] to-[#fcfcfd] transition-all duration-700 ease-in-out ${isChatStarted ? 'opacity-0 -translate-y-16 pointer-events-none' : 'opacity-100 translate-y-0'}`}>
+                    <div className="max-w-xl w-full text-center space-y-4">
+                        <div className="space-y-1">
+                            <h1 className="text-4xl md:text-5xl font-serif tracking-tight font-medium text-gradient-purple pb-0">Hola {user?.displayName?.split(' ')[0] || ''}</h1>
+                            <h2 className="text-4xl md:text-5xl font-serif tracking-tight text-slate-800 font-medium pb-2">{t('chat.welcome_screen.title')}</h2>
                         </div>
 
-                        <div className="mt-8 text-xs text-gray-400 font-mono">
-                            Negentropy AI v2.1 • Ametller Origen Edition
+                        {/* Suggestions (Pills) */}
+                        <div className="flex flex-wrap justify-center gap-3 mt-12">
+                            <button onClick={() => setInput(t('chat.welcome_screen.analysis.q1'))} className="flex items-center gap-3 bg-white/50 border border-white/60 hover:-translate-y-1 transition-all duration-300 py-2 ps-2 pe-5 rounded-2xl shadow-sm">
+                                <div className="bg-white rounded-xl p-2 shadow-sm"><TrendingUp className="w-5 h-5 text-indigo-900" /></div>
+                                <span className="text-sm text-slate-600 font-medium text-left leading-tight">{t('chat.welcome_screen.generate_reports', 'Generar Informes')}</span>
+                            </button>
+                            <button onClick={() => setInput(t('chat.welcome_screen.inventory.q1'))} className="flex items-center gap-3 bg-white/50 border border-white/60 hover:-translate-y-1 transition-all duration-300 py-2 ps-2 pe-5 rounded-2xl shadow-sm">
+                                <div className="bg-white rounded-xl p-2 shadow-sm"><AlertCircle className="w-5 h-5 text-indigo-900" /></div>
+                                <span className="text-sm text-slate-600 font-medium text-left leading-tight">{t('chat.welcome_screen.tasks_today', 'Tareas para hoy')}</span>
+                            </button>
                         </div>
                     </div>
-                )}
-
+                </div>
 
                 {/* Messages Area */}
-                {isChatStarted && (
-                    <ScrollArea className="flex-1 w-full p-4 overflow-y-auto" ref={scrollAreaRef}>
+                <div className={`flex-1 w-full h-full relative z-20 transition-all duration-700 ease-in-out ${isChatStarted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10 pointer-events-none'}`}>
+                    <ScrollArea className="h-full w-full p-4 overflow-y-auto" ref={scrollAreaRef}>
                         <div className="space-y-6 pb-32 max-w-2xl mx-auto">
                             {messages.map((message, index) => (
                                 <div
@@ -662,16 +636,10 @@ export function NegentropyChatPanel({ className }: NegentropyChatPanelProps) {
                                             )}
                                             {message.component && message.component.type === 'product_carousel' && (
                                                 <div className="mt-2 text-left w-full">
-                                                    <div className="flex flex-col gap-4 w-full max-w-2xl">\
-                                                        {(message.component.data as any[]).map((product) => (
-                                                            <ChatProductCard
-                                                                key={product.id}
-                                                                product={product}
-                                                                actions={['donate', 'marketplace', 'flash_sale', 'restock']}
-                                                                onAction={handleProductAction}
-                                                            />
-                                                        ))}
-                                                    </div>
+                                                    <ChatProductCarousel
+                                                        products={message.component.data}
+                                                        onAction={handleProductAction}
+                                                    />
                                                 </div>
                                             )}
                                             {message.component && (message.component as any).type === 'money_card' && (
@@ -809,6 +777,12 @@ export function NegentropyChatPanel({ className }: NegentropyChatPanelProps) {
                                                     <ChatAuditRouteCard data={message.component.data} />
                                                 </div>
                                             )}
+                                            {/* Global Reports Card */}
+                                            {message.component && (message.component as any).type === 'global_reports' && (
+                                                <div className="mt-2 text-left w-full animate-in zoom-in-95 duration-500">
+                                                    <GlobalReportsCard />
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                 </div>
@@ -838,17 +812,16 @@ export function NegentropyChatPanel({ className }: NegentropyChatPanelProps) {
                             )}
                         </div>
                     </ScrollArea>
-                )}
+                </div>
 
-                {/* Bottom Input Section with Gradient Border */}
-                <div className="absolute bottom-4 left-0 right-0 w-full max-w-3xl mx-auto px-4 z-20">
-                    <div className={`relative flex items-center bg-white/60 backdrop-blur-md shadow-lg shadow-black/5 rounded-[2rem] p-1.5 transition-all border border-white/50 ${loading ? 'opacity-80' : ''}`}>
+                {/* Bottom Input Section */}
+                <div className="absolute bottom-6 left-0 right-0 w-full max-w-3xl mx-auto px-4 z-20">
+                    <div className={`relative flex items-center glass-card hover:-translate-y-px rounded-[3rem] p-1.5 transition-all border border-white/50 bg-white/40 shadow-[0_8px_32px_rgba(0,0,0,0.05)] ${loading ? 'opacity-80' : ''}`}>
 
                         {/* Loading Overlay */}
                         {loading && (
-                            <div className="absolute inset-0 z-50 bg-white/50 backdrop-blur-sm rounded-[2rem] flex items-center justify-center gap-2 cursor-wait">
-                                <div className="animate-spin h-5 w-5 border-2 border-indigo-500 border-t-transparent rounded-full" />
-                                <span className="text-sm font-medium text-indigo-600 animate-pulse">Pensando...</span>
+                            <div className="absolute inset-0 z-50 bg-white/50 backdrop-blur-sm rounded-[3rem] flex items-center justify-center gap-2 cursor-wait">
+                                <div className="animate-spin h-5 w-5 border-2 border-slate-400 border-t-transparent rounded-full" />
                             </div>
                         )}
 
@@ -859,19 +832,32 @@ export function NegentropyChatPanel({ className }: NegentropyChatPanelProps) {
                             onChange={handleFileUpload}
                         />
 
-                        {/* Attach Button */}
+                        {/* AI Orb Icon */}
+                        <div className="w-10 h-10 ml-1 rounded-full ai-orb shrink-0 flex items-center justify-center opacity-80" />
+
+                        {/* Text Input */}
+                        <Input
+                            value={input}
+                            onChange={(e) => setInput(e.target.value)}
+                            onKeyDown={handleKeyPress}
+                            placeholder={loading ? t('chat.placeholder_typing') : t('chat.placeholder_idle')}
+                            className="flex-1 bg-transparent border-0 focus-visible:ring-0 shadow-none px-4 h-12 text-[15px] font-medium text-slate-700 placeholder:text-slate-500 placeholder:font-normal"
+                            disabled={loading}
+                        />
+
+                        {/* Attach Button (Paperclip) */}
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="h-10 w-10 ml-0.5 text-gray-500 hover:text-indigo-600 rounded-full hover:bg-indigo-50 transition-colors"
+                                    className="h-10 w-10 mr-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-50 transition-colors shrink-0"
                                     disabled={loading}
                                 >
-                                    <Plus className="h-5 w-5 stroke-[2.5]" />
+                                    <Paperclip className="h-5 w-5 stroke-[2]" />
                                 </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="start" side="top" className="mb-2 rounded-xl">
+                            <DropdownMenuContent align="end" side="top" className="mb-2 rounded-xl">
                                 <DropdownMenuItem onClick={() => handleFileClick("application/pdf")}>
                                     <FileText className="mr-2 h-4 w-4" />
                                     <span>Documento PDF</span>
@@ -887,73 +873,59 @@ export function NegentropyChatPanel({ className }: NegentropyChatPanelProps) {
                             </DropdownMenuContent>
                         </DropdownMenu>
 
-                        {/* Text Input */}
-                        <Input
-                            value={input}
-                            onChange={(e) => setInput(e.target.value)}
-                            onKeyDown={handleKeyPress}
-                            placeholder={loading ? "Negentropy está escribiendo..." : "Escribe tu pregunta sobre el negocio..."}
-                            className="flex-1 bg-transparent border-0 focus-visible:ring-0 shadow-none px-4 h-11 text-base placeholder:text-gray-400"
-                            disabled={loading}
-                        />
-
-                        {/* Mic Button */}
-                        <Button
-                            onClick={handleMicClick}
-                            variant="ghost"
-                            size="icon"
-                            className={`h-10 w-10 text-gray-400 hover:text-gray-700 rounded-full transition-all ${isListening ? 'bg-red-100 text-red-500 animate-pulse' : 'hover:bg-gray-100'}`}
-                            disabled={loading}
-                        >
-                            <Mic className="h-5 w-5" />
-                        </Button>
-
-                        {/* Send Button */}
-                        <Button
-                            onClick={handleSend}
-                            size="icon"
-                            className={`h-10 w-10 ml-1 rounded-full shadow-md transition-all duration-300 ${input.trim()
-                                ? 'bg-black text-white hover:bg-gray-800 scale-100'
-                                : 'bg-gray-200 text-gray-400 scale-90'
-                                }`}
-                            disabled={!input.trim() || loading}
-                        >
-                            {loading ? (
-                                <div className="h-4 w-4 border-2 border-white/50 border-t-white rounded-full animate-spin" />
-                            ) : (
-                                <Send className="h-5 w-5 ml-0.5" />
-                            )}
-                        </Button>
+                        {/* Conditional Send Button */}
+                        {input.trim() && (
+                            <Button
+                                onClick={handleSend}
+                                size="icon"
+                                className="h-10 w-10 mr-1 rounded-full transition-all duration-300 shrink-0 bg-indigo-500 hover:bg-indigo-600 text-white shadow-md animate-in zoom-in"
+                                disabled={loading}
+                            >
+                                <Send className="h-4 w-4 ml-0.5" />
+                            </Button>
+                        )}
                     </div>
                 </div>
             </div>
 
+            <OperationalRelocationModal
+                open={isRelocationOpen}
+                onOpenChange={setIsRelocationOpen}
+                product={relocationProduct}
+            />
 
-            <DonationDialog
+            <OperationalDonationModal
                 open={isDonationOpen}
                 onOpenChange={setIsDonationOpen}
                 product={donationProduct ? {
                     id: donationProduct.id,
-                    name: donationProduct.name,
-                    category: 'Inventario', // Default or fetch real category if available in product data
-                    stock: donationProduct.stock,
+                    product_name: donationProduct.name,
+                    sku: donationProduct.sku || '',
+                    location: donationProduct.location || '',
+                    quantity: donationProduct.stock,
                     price: donationProduct.price,
-                    expirationDate: donationProduct.expiryDate
-                } : {
-                    id: '', name: '', category: '', stock: 0, price: 0
-                }}
+                    deductible: donationProduct.taxSavings || 0,
+                    expiration_date: donationProduct.expiryDate
+                } : null}
                 onSuccess={() => {
                     toast.success("Donación procesada correctamente desde el asistente");
                 }}
             />
 
-            <WasteRegistrationDialog
+            <OperationalWasteModal
                 open={isWasteOpen}
                 onOpenChange={setIsWasteOpen}
-                initialProduct={wasteProduct ? {
+                product={wasteProduct ? {
                     id: wasteProduct.id,
-                    name: wasteProduct.name
+                    product_name: wasteProduct.name,
+                    sku: wasteProduct.sku || '',
+                    location: wasteProduct.location || '',
+                    quantity: wasteProduct.stock || wasteProduct.quantity,
+                    price: wasteProduct.price
                 } : null}
+                onSuccess={() => {
+                    toast.success("Merma registrada.");
+                }}
             />
 
             <ProductEditDialog
@@ -965,17 +937,20 @@ export function NegentropyChatPanel({ className }: NegentropyChatPanelProps) {
                 }}
             />
 
-            <FlashSaleDialog
+            <OperationalMarketplaceModal
                 open={isFlashSaleOpen}
                 onOpenChange={setIsFlashSaleOpen}
                 product={flashSaleProduct ? {
                     id: flashSaleProduct.id,
-                    name: flashSaleProduct.name,
-                    price: flashSaleProduct.price,
-                    quantity: flashSaleProduct.quantity || flashSaleProduct.stock,
-                    image: flashSaleProduct.image
+                    product_name: flashSaleProduct.name,
+                    sku: flashSaleProduct.sku || '',
+                    location: flashSaleProduct.location || '',
+                    quantity: flashSaleProduct.stock || flashSaleProduct.quantity,
+                    price: flashSaleProduct.price
                 } : null}
-                onConfirm={handleFlashSaleConfirm}
+                onSuccess={() => {
+                    toast.success("Venta flash publicada activamente");
+                }}
             />
 
             <RestockDialog

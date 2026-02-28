@@ -58,7 +58,7 @@ const PricingEngineCard = ({ isLoading: externalLoading }: PricingEngineCardProp
 
   if (isLoading) {
     return (
-      <Card className="apple-card">
+      <Card className="glass-card">
         <CardHeader>
           <CardTitle>{t('cards.pricing_engine.title')}</CardTitle>
         </CardHeader>
@@ -120,7 +120,7 @@ const PricingEngineCard = ({ isLoading: externalLoading }: PricingEngineCardProp
   }
 
   return (
-    <Card className="apple-card">
+    <Card className="glass-card">
       <CardHeader>
         <div className="flex items-start justify-between">
           <CardTitle className="flex items-center gap-2">

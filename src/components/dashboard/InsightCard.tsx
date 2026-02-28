@@ -9,7 +9,7 @@ interface InsightCardProps {
 
 export function InsightCard({ label, value, trend, icon }: InsightCardProps) {
     return (
-        <div className="apple-card-hover p-3 h-full min-h-20 flex flex-col justify-between bg-white backdrop-blur-sm border border-gray-200 rounded-lg">
+        <div className="glass-card hover:-translate-y-1 transition-all duration-300 p-3 h-full min-h-20 flex flex-col justify-between  rounded-lg">
             <div className="flex items-center justify-between mb-0.5">
                 <span className="text-muted-foreground text-xs font-medium">{label}</span>
                 <HelpTooltip kpiName={label} />

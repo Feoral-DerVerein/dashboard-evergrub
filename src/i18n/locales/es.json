@@ -17,6 +17,12 @@
         },
         "welcome_screen": {
             "title": "¿En qué puedo ayudarte hoy?",
+            "greeting_morning": "Buenos días",
+            "greeting_afternoon": "Buenas tardes",
+            "greeting_night": "Buenas noches",
+            "assistant_subtitle": "Soy Negentropy, tu asistente AI",
+            "generate_reports": "Generar Informes",
+            "tasks_today": "Tareas para hoy",
             "predictions": {
                 "title": "Predicciones",
                 "q1": "Dame una predicción de ventas para los siguientes 7 días",
@@ -35,7 +41,9 @@
                 "q2": "¿Qué día de la semana vendo más?",
                 "q3": "Comparar ventas de este mes vs el mes pasado"
             }
-        }
+        },
+        "placeholder_typing": "Escribiendo...",
+        "placeholder_idle": "Escribe un mensaje..."
     },
     "dashboard": {
         "title": "Panel de Control",
@@ -113,6 +121,23 @@
         "account": "Cuenta",
         "integrations": "Integraciones",
         "pricing": "Precios"
+    },
+    "proactive_dashboard": {
+        "greeting_card": "¡Buenos días, Equipo! ☀️",
+        "assistant_name": "Soy Negentropy, tu asistente AI",
+        "urgent_expiry_title": "⚠️ Alerta de Caducidad Crítica",
+        "urgent_expiry_desc": "Hay <strong>{{count}} productos</strong> caducando hoy. Valor total en riesgo: <strong>{{value}}</strong>",
+        "manage_now": "GESTIONAR AHORA",
+        "metric_savings": "Ahorro Operativo",
+        "metric_co2": "CO₂ Evitado",
+        "metric_donations": "Alimentos Donados",
+        "metric_waste": "Desperdicio Evitado",
+        "action_tasks": "Tareas del Día",
+        "action_donation": "Donación Exprés",
+        "action_compliance": "Legal Compliance",
+        "action_reports": "Informes Globales",
+        "analytics_title": "Análisis Predictivo de Negocio",
+        "analytics_subtitle": "Predicción de ventas y demanda basada en TimesFM AI"
     },
     "kpi": {
         "stock_value": "Valor del Stock",
@@ -442,7 +467,7 @@
             }
         },
         "waste": {
-            "register_title": "Registro de Pérdidas y Mermas",
+            "register_title": "Registro de Pérdidas, Mermas y Reubicación",
             "register_btn": "Registrar/Generar Informe",
             "register_desc": "Obligación de medición interna",
             "table": {
@@ -840,5 +865,53 @@
             "local_foodbank": "Conecta con bancos de alimentos locales",
             "food_rescue": "Colabora con organizaciones de rescate de alimentos"
         }
+    },
+    "sustainability_page": {
+        "title": "Sostenibilidad",
+        "loading_inventory": "Cargando inventario crítico...",
+        "no_expiring": "Sin productos próximos a caducar",
+        "no_expiring_desc": "El sistema monitoriza el inventario en tiempo real a través de la integración POS.",
+        "kpi": {
+            "co2_label": "CO₂ EVITADO",
+            "co2_tip": "Estimado: 2.5 kg CO₂eq por kg de alimento rescatado",
+            "waste_label": "MERMA REGISTRADA",
+            "waste_tip": "Total registrado en el registro de mermas del mes en curso",
+            "donations_label": "ALIMENTOS DONADOS",
+            "donations_tip": "Total de kg donados este mes",
+            "value_label": "VALOR RESCATADO",
+            "value_tip": "Valor económico de los productos donados (evitado como pérdida)"
+        }
+    },
+    "legal_page": {
+        "title": "Cumplimiento Legal (Ley 1/2025)",
+        "risk_score_title": "Puntuación de Riesgo Regulatorio",
+        "risk_score_value": "Medio (45/100)",
+        "risk_fines": "Multas potenciales: 2.001 € - 60.000 €",
+        "risk_reason": "¿Por qué? Faltan recibos de donación del mes pasado.",
+        "alerts_title": "Alertas de Incumplimiento",
+        "alert_quota_title": "Cuota Obligatoria de Donación No Cumplida",
+        "alert_quota_desc": "Has donado el 12% del excedente. La ley exige el 20% para tu nivel.",
+        "alert_audit_title": "Informe de Auditoría Pendiente",
+        "alert_audit_desc": "El informe anual de auditoría de residuos vence en 15 días.",
+        "documents_title": "Documentos Legales",
+        "documents_desc": "Gestiona tus planes de prevención y auditorías.",
+        "generate_plan_btn": "Generar Plan",
+        "generate_plan_dialog_title": "Generar Plan de Prevención",
+        "generate_plan_dialog_desc": "Esto generará un nuevo Plan de Prevención de Desperdicio Alimentario basado en tu inventario y datos de ventas actuales, cumpliendo con las regulaciones locales.",
+        "cancel": "Cancelar",
+        "generate": "Generar",
+        "table_type": "Tipo",
+        "table_period": "Periodo",
+        "table_status": "Estado",
+        "table_date": "Fecha",
+        "table_actions": "Acciones",
+        "table_loading": "Cargando...",
+        "table_empty": "No se encontraron documentos.",
+        "traceability_title": "Registro Completo de Trazabilidad",
+        "traceability_desc": "Rastrea cada artículo desde la entrada hasta la salida (Venta, Donación o Desperdicio)",
+        "sample_batch": "Aguacates Orgánicos (50kg)",
+        "sample_sold": "30kg Vendidos",
+        "sample_donated": "15kg Donados",
+        "sample_waste": "5kg Desperdicio"
     }
 }

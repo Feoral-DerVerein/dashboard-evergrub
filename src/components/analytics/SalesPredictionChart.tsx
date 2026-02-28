@@ -104,7 +104,7 @@ const SalesPredictionChart = memo(() => {
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
-    const locale = i18n.language === 'en' ? 'en-US' :
+    const locale = i18n.language === 'en' ? 'en-GB' :
       i18n.language === 'es' ? 'es-MX' :
         i18n.language === 'ca' ? 'ca-ES' : 'de-DE';
 

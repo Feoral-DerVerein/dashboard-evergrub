@@ -1,0 +1,7 @@
+functions-framework==3.*
+google-cloud-bigquery==3.*
+google-cloud-firestore==2.*
+lightgbm==4.*
+pandas==2.*
+numpy==1.*
+scikit-learn==1.*

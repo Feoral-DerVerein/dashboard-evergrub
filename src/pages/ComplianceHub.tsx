@@ -11,7 +11,8 @@ import {
     Check, Clock, Download, ExternalLink, Filter, HelpCircle, LayoutDashboard,
     MoreHorizontal, Plus, Search, Trash2, Upload, AlertCircle, Calendar, MapPin, Scale, Leaf, Truck, X,
     ChevronDown, ChevronUp, FileText, AlertTriangle, ArrowRight, Wallet, Settings, Shield,
-    CornerDownRight, CheckCircle2, Factory, Archive, ArrowLeft, ShieldCheck, FileWarning, Heart, FileCheck
+    CornerDownRight, CheckCircle2, Factory, Archive, ArrowLeft, ShieldCheck, FileWarning, Heart, FileCheck,
+    Recycle, Euro
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -30,12 +31,13 @@ import { DonationDialog } from "@/components/inventory/DonationDialog";
 import { complianceService, WasteEntry } from "@/services/complianceService";
 import { inventoryProductsService, InventoryProduct } from "@/services/inventoryProductsService";
 import { squareService } from "@/services/squareService";
-import { collection, query, limit, getDocs, where } from "firebase/firestore";
+import { collection, query, limit, getDocs, where, deleteDoc, doc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { ComplianceReportDialog } from "@/components/compliance/ComplianceReportDialog";
+
 import { useTranslation } from "react-i18next";
 import { Model182Dialog } from "@/components/compliance/Model182Dialog";
 import { ComplianceDocumentGenerator } from "@/components/compliance/ComplianceDocumentGenerator";
+import { ChatSplitLayout } from "@/components/layout/ChatSplitLayout";
 
 
 const donationFormSchema = z.object({
@@ -62,9 +64,19 @@ const ComplianceHub = () => {
     const [isGeneratorOpen, setIsGeneratorOpen] = useState(false);
     const [generatorType, setGeneratorType] = useState('donation_register');
     const [reportDonation, setReportDonation] = useState<any>(null); // Track single donation report
+    const [reportWaste, setReportWaste] = useState<any>(null); // Track single waste manifest report
 
     const [isArchiveOpen, setIsArchiveOpen] = useState(false); // Archive view state
-    const [isMonthlyReportOpen, setIsMonthlyReportOpen] = useState(false);
+
+
+    // New Course Logic
+    const [isAddCourseOpen, setIsAddCourseOpen] = useState(false);
+    const [newCourseForm, setNewCourseForm] = useState({
+        topic: "",
+        date: new Date().toISOString().split('T')[0],
+        attendees: 1
+    });
+    const [addingCourse, setAddingCourse] = useState(false);
 
     // Waste Register Logic
     // Search Filter State
@@ -158,6 +170,27 @@ const ComplianceHub = () => {
         }
     };
 
+    const deleteWasteHistory = async () => {
+        if (!user?.uid) return;
+        try {
+            const q = query(collection(db, "waste_logs"), where("tenant_id", "==", user.uid));
+            const snapshot = await getDocs(q);
+            const today = new Date().toISOString().split('T')[0];
+            const batchPromises = snapshot.docs
+                .filter(d => d.data().date !== today)
+                .map(d => deleteDoc(doc(db, "waste_logs", d.id)));
+
+            await Promise.all(batchPromises);
+
+            setWasteEntries(prev => prev.filter(entry => entry.date === today));
+            toast.success("Historial antiguo de mermas eliminado");
+        } catch (error) {
+            console.error("Error deleting waste history:", error);
+            toast.error("Error al eliminar el historial");
+        }
+    };
+
+
     const getDestinationBadge = (dest: string) => {
         switch (dest) {
             case 'biogas': return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">Transformación (Zumos)</Badge>;
@@ -172,12 +205,21 @@ const ComplianceHub = () => {
     const openGenerator = (type: string) => {
         setGeneratorType(type);
         setReportDonation(null); // Reset single mode
+        setReportWaste(null);
         setIsGeneratorOpen(true);
     };
 
     const handleSingleDownload = (donation: any) => {
         setGeneratorType('delivery_note');
         setReportDonation(donation);
+        setReportWaste(null);
+        setIsGeneratorOpen(true);
+    };
+
+    const handleWasteDownload = (waste: any) => {
+        setGeneratorType('waste_manifest');
+        setReportWaste(waste);
+        setReportDonation(null);
         setIsGeneratorOpen(true);
     };
 
@@ -385,6 +427,31 @@ const ComplianceHub = () => {
         setTrainingSessions(sessions.map(s => ({ ...s, isEditing: false })));
     };
 
+    const handleAddCourse = async () => {
+        if (!user?.uid || !newCourseForm.topic.trim()) {
+            toast.error("Por favor, introduce el nombre de la formación.");
+            return;
+        }
+        setAddingCourse(true);
+        try {
+            await complianceService.addTrainingSession({
+                tenant_id: user.uid,
+                topic: newCourseForm.topic,
+                date: newCourseForm.date,
+                attendees: newCourseForm.attendees,
+                created_at: new Date().toISOString(),
+            });
+            toast.success("✅ Sesión de formación registrada correctamente");
+            setNewCourseForm({ topic: "", date: new Date().toISOString().split('T')[0], attendees: 1 });
+            setIsAddCourseOpen(false);
+            await fetchTrainingSessions();
+        } catch (e) {
+            toast.error("Error al guardar la sesión de formación");
+        } finally {
+            setAddingCourse(false);
+        }
+    };
+
     // Handlers for Uploads
     const handleTrainingFileChange = async (e: React.ChangeEvent<HTMLInputElement>, sessionId: string) => {
         const file = e.target.files?.[0];
@@ -485,270 +552,189 @@ const ComplianceHub = () => {
         await scheduleDonation(candidate, selectedNgo);
     };
 
-    // Metrics for Donations
+    // --- COMPLIANCE METRICS (Real-time from Firestore) ---
+    const nowMetrics = new Date();
+    const currentMonth = nowMetrics.getMonth();
+    const currentYear = nowMetrics.getFullYear();
+
+    // 1. Current Month Donations
     const thisMonthDonations = allDonations.filter((d) => {
-        const donationDate = new Date(d.created_at);
-        const now = new Date();
-        return donationDate.getMonth() === now.getMonth() && donationDate.getFullYear() === now.getFullYear();
+        const dDate = new Date(d.created_at);
+        return dDate.getMonth() === currentMonth && dDate.getFullYear() === currentYear;
     });
-    const totalKg = allDonations.reduce((sum, d) => sum + (d.kg || 0), 0);
-    const totalValue = donations.reduce((sum, d) => sum + (d.value_eur || 0), 0);
+
+    // 2. Current Month Waste
+    const thisMonthWaste = wasteEntries.filter((w) => {
+        const wDate = new Date(w.date || w.created_at);
+        return wDate.getMonth() === currentMonth && wDate.getFullYear() === currentYear;
+    });
+
+    // 3. Totals for KPI Cards
+    const totalDonationKg = thisMonthDonations.reduce((sum, d) => sum + (Number(d.kg) || Number(d.quantity) || 0), 0);
+    const totalWasteKg = thisMonthWaste.reduce((sum, w) => sum + (Number(w.kg) || 0), 0);
+    const totalRescuedValue = thisMonthDonations.reduce((sum, d) => sum + (Number(d.value_eur) || 0), 0);
+
+    // CO2 estimate: 1kg food waste avoided ≈ 2.5kg CO2eq (FAO standard)
+    const co2Saved = Math.round((totalDonationKg + totalWasteKg) * 2.5 * 10) / 10;
+
+    // Helper for KPI Colors/Icons (Premium Style)
+    const kpiCards = [
+        {
+            label: 'CO₂ EVITADO',
+            value: `${co2Saved} kg`,
+            icon: <Leaf className="h-4 w-4 text-emerald-600" />,
+            iconBg: 'bg-emerald-50',
+            tip: 'Estimado: 2.5 kg CO₂eq por kg de alimento rescatado'
+        },
+        {
+            label: 'MERMA REGISTRADA',
+            value: `${totalWasteKg.toFixed(1)} kg`,
+            icon: <Recycle className="h-4 w-4 text-amber-600" />,
+            iconBg: 'bg-amber-50',
+            tip: 'Total registrado en waste_logs del mes en curso'
+        },
+        {
+            label: 'ALIMENTOS DONADOS',
+            value: `${totalDonationKg.toFixed(1)} kg`,
+            icon: <Heart className="h-4 w-4 text-pink-600" />,
+            iconBg: 'bg-pink-50',
+            tip: 'Total de kg donados este mes'
+        },
+        {
+            label: 'VALOR RESCATADO',
+            value: `${totalRescuedValue.toFixed(2)} €`,
+            icon: <Euro className="h-4 w-4 text-blue-600" />,
+            iconBg: 'bg-blue-50',
+            tip: 'Valor económico de los productos donados (evitado como pérdida)'
+        }
+    ];
 
     return (
-        <div className="min-h-screen bg-gray-50 pb-20 md:pb-0">
-            <div className="w-full mx-auto bg-white min-h-screen md:min-h-0 md:p-4">
-                <header className="px-6 pt-8 pb-6 sticky top-0 bg-white z-10 border-b">
-                    <div className="flex items-center mb-1">
-                        <Link to="/dashboard" className="mr-2">
-                            <ArrowLeft className="h-5 w-5" />
-                        </Link>
-                        <h1 className="text-xl font-semibold">{t('compliance_hub.title')}</h1>
-                    </div>
-                    <p className="text-sm text-gray-600 mt-1">
-                        {t('compliance_hub.header_desc')}
-                    </p>
-                </header>
+        <ChatSplitLayout>
+            <div className="p-8 space-y-8 animate-in fade-in duration-500 max-w-7xl mx-auto">
+                <div className="bg-white rounded-xl shadow-sm w-full">
+                    <header className="px-6 pt-8 pb-6 sticky top-0 bg-white z-10 border-b rounded-t-xl">
+                        <div className="flex items-center mb-1">
+                            <Link to="/dashboard" className="mr-2">
+                                <ArrowLeft className="h-5 w-5" />
+                            </Link>
+                            <h1 className="text-xl font-semibold">{t('compliance_hub.title')}</h1>
+                        </div>
+                        <p className="text-sm text-gray-600 mt-1">
+                            {t('compliance_hub.header_desc')}
+                        </p>
+                    </header>
 
-                <main className="px-6 py-4 grid grid-cols-1 lg:grid-cols-4 gap-6">
-                    <div className="lg:col-span-3">
-                        <Tabs defaultValue={initialTab} className="space-y-6">
-                            <TabsList className="grid w-full grid-cols-2 md:grid-cols-5 h-auto">
-                                <TabsTrigger value="overview">{t('compliance_hub.tabs.overview')}</TabsTrigger>
-                                <TabsTrigger value="prevention">{t('compliance_hub.tabs.prevention')}</TabsTrigger>
-                                <TabsTrigger value="donations">{t('compliance_hub.tabs.donations')}</TabsTrigger>
-                                <TabsTrigger value="waste">{t('compliance_hub.tabs.waste')}</TabsTrigger>
-                                <TabsTrigger value="training">{t('compliance_hub.tabs.training')}</TabsTrigger>
-                            </TabsList>
+                    <main className="px-6 py-4 grid grid-cols-1 lg:grid-cols-4 gap-6">
+                        <div className="lg:col-span-3">
+                            <Tabs defaultValue={initialTab} className="space-y-6">
+                                <TabsList className="grid w-full grid-cols-2 md:grid-cols-5 h-auto">
+                                    <TabsTrigger value="overview">{t('compliance_hub.tabs.overview')}</TabsTrigger>
+                                    <TabsTrigger value="prevention">{t('compliance_hub.tabs.prevention')}</TabsTrigger>
+                                    <TabsTrigger value="donations">{t('compliance_hub.tabs.donations')}</TabsTrigger>
+                                    <TabsTrigger value="waste">{t('compliance_hub.tabs.waste')}</TabsTrigger>
+                                    <TabsTrigger value="training">{t('compliance_hub.tabs.training')}</TabsTrigger>
+                                </TabsList>
 
-                            {/* --- TAB 1: OVERVIEW (Resumen) --- */}
-                            <TabsContent value="overview" className="space-y-6">
-                                {/* Risk Score & Alerts Section */}
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                    <Card className="bg-orange-50 border-orange-200">
-                                        <CardHeader className="pb-2">
-                                            <CardTitle className="text-lg flex items-center gap-2 text-orange-800">
-                                                <ShieldCheck className="h-5 w-5" />
-                                                {t('compliance_hub.risk_score.title')}
-                                                <HelpTooltip kpiName="Nivel de Cumplimiento" />
-                                            </CardTitle>
-                                        </CardHeader>
-                                        <CardContent>
-                                            <div className="text-3xl font-bold text-orange-700">{t('compliance_hub.risk_score.level')}</div>
-                                            <p className="text-sm text-orange-600 mt-1">{t('compliance_hub.risk_score.attention_needed')}</p>
-                                            <div className="mt-4 text-xs text-orange-800 font-medium">
-                                                {t('compliance_hub.risk_score.missing_plan')}
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-
-                                    <Card className="md:col-span-2">
-                                        <CardHeader className="pb-2">
-                                            <CardTitle className="text-lg flex items-center gap-2">
-                                                <AlertTriangle className="h-5 w-5 text-red-500" />
-                                                {t('compliance_hub.alerts.title')}
-                                                <HelpTooltip kpiName="Alertas de Cumplimiento" />
-                                            </CardTitle>
-                                        </CardHeader>
-                                        <CardContent>
-                                            <div className="space-y-3">
-                                                <div className="flex items-start gap-3 p-3 bg-red-50 rounded-lg border border-red-100">
-                                                    <FileWarning className="h-5 w-5 text-red-600 mt-0.5" />
-                                                    <div>
-                                                        <h4 className="font-medium text-red-900">{t('compliance_hub.alerts.pending_plan_title')}</h4>
-                                                        <p className="text-sm text-red-700">{t('compliance_hub.alerts.pending_plan_desc')}</p>
-                                                    </div>
-                                                </div>
-                                                <div className="flex items-start gap-3 p-3 bg-yellow-50 rounded-lg border border-yellow-100">
-                                                    <FileText className="h-5 w-5 text-yellow-600 mt-0.5" />
-                                                    <div>
-                                                        <h4 className="font-medium text-yellow-900">{t('compliance_hub.alerts.update_agreements_title')}</h4>
-                                                        <p className="text-sm text-yellow-700">{t('compliance_hub.alerts.update_agreements_desc')}</p>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                </div>
-
-                                {/* Key Indicators Preview */}
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                    <Card>
-                                        <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">{t('compliance_hub.kpi.donations_month')}</CardTitle></CardHeader>
-                                        <CardContent><div className="text-2xl font-bold">{thisMonthDonations.length}</div></CardContent>
-                                    </Card>
-                                    <Card>
-                                        <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">{t('compliance_hub.kpi.kg_recovered')}</CardTitle></CardHeader>
-                                        <CardContent><div className="text-2xl font-bold">{totalKg.toFixed(1)} kg</div></CardContent>
-                                    </Card>
-                                    <Card>
-                                        <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">{t('compliance_hub.kpi.waste_registered')}</CardTitle></CardHeader>
-                                        <CardContent><div className="text-2xl font-bold">12.5 kg</div></CardContent>
-                                    </Card>
-                                </div>
-                            </TabsContent>
-
-                            {/* --- TAB 2: PREVENTION (Prevención y Procedimientos) --- */}
-                            <TabsContent value="prevention" className="space-y-6">
-                                <div className="flex justify-between items-center bg-blue-50 p-4 rounded-lg border border-blue-100">
-                                    <div>
-                                        <h2 className="text-lg font-semibold text-blue-900">{t('compliance_hub.prevention.title')}</h2>
-                                        <p className="text-sm text-blue-700">{t('compliance_hub.prevention.subtitle')}</p>
-                                    </div>
-                                    <div className="flex gap-2">
-                                        <Button
-                                            className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800"
-                                            onClick={() => openGenerator('prevention_plan')}
-                                        >
-                                            <FileText className="h-4 w-4 mr-2" />
-                                            Plan de Prevención
-                                        </Button>
-                                        <Button
-                                            className="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800"
-                                            onClick={() => setIsMonthlyReportOpen(true)}
-                                        >
-                                            <Download className="h-4 w-4 mr-2" />
-                                            {t('compliance_hub.prevention.download_report')}
-                                        </Button>
-                                    </div>
-                                </div>
-
-                                {/* Saved Plans Table */}
-                                <Card>
-                                    <CardHeader>
-                                        <CardTitle className="flex items-center gap-2">
-                                            {t('compliance_hub.prevention.history_title')}
-                                            <HelpTooltip kpiName="Historial de Planes" />
-                                        </CardTitle>
-                                        <CardDescription>{t('compliance_hub.prevention.history_desc')}</CardDescription>
-                                    </CardHeader>
-                                    <CardContent className="p-0">
-                                        <Table>
-                                            <TableHeader>
-                                                <TableRow>
-                                                    <TableHead>{t('compliance_hub.prevention.table.document')}</TableHead>
-                                                    <TableHead>{t('compliance_hub.prevention.table.period')}</TableHead>
-                                                    <TableHead>{t('compliance_hub.prevention.table.status')}</TableHead>
-                                                    <TableHead>{t('compliance_hub.prevention.table.generated_date')}</TableHead>
-                                                    <TableHead className="text-right">{t('compliance_hub.prevention.table.actions')}</TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                                {loadingDocs ? (
-                                                    <TableRow><TableCell colSpan={5} className="text-center py-4">{t('compliance_hub.prevention.table.loading')}</TableCell></TableRow>
-                                                ) : documents.length === 0 ? (
-                                                    <TableRow><TableCell colSpan={5} className="text-center py-4 text-gray-500">{t('compliance_hub.prevention.table.empty')}</TableCell></TableRow>
-                                                ) : (
-                                                    documents.map((doc) => (
-                                                        <TableRow key={doc.id}>
-                                                            <TableCell className="font-medium capitalize">{doc.document_type.replace('_', ' ')}</TableCell>
-                                                            <TableCell>{doc.period_start ? `${new Date(doc.period_start).toLocaleDateString()} - ${new Date(doc.period_end).toLocaleDateString()}` : '-'}</TableCell>
-                                                            <TableCell><Badge variant={doc.status === 'ready' ? 'default' : 'secondary'}>{doc.status}</Badge></TableCell>
-                                                            <TableCell>{new Date(doc.generated_at).toLocaleDateString()}</TableCell>
-                                                            <TableCell className="text-right">
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    size="sm"
-                                                                    disabled={doc.status !== 'ready'}
-                                                                    onClick={() => {
-                                                                        const timestamp = new Date(doc.generated_at).toISOString().split('T')[0];
-                                                                        const cleanType = doc.document_type.replace('_', ' ');
-                                                                        const filename = `${cleanType}_${timestamp}.pdf`;
-                                                                        downloadFile(doc.document_url, filename);
-                                                                    }}
-                                                                >
-                                                                    <Download className="h-4 w-4" />
-                                                                </Button>
-                                                            </TableCell>
-                                                        </TableRow>
-                                                    ))
-                                                )}
-                                            </TableBody>
-                                        </Table>
-                                    </CardContent>
-                                </Card>
-
-
-                            </TabsContent>
-
-                            {/* --- TAB 3: DONATIONS (Gestión de Donaciones) --- */}
-                            <TabsContent value="donations" className="space-y-6">
-                                {/* Donation Sub-tabs could be implemented here, but stacking sections is fine for now */}
-
-                                {/* Donation Agreements (Block 2) */}
-                                <Card>
-                                    <CardHeader className="pb-3">
-                                        <div className="flex items-center justify-between">
-                                            <CardTitle className="text-base flex items-center gap-2">
-                                                <FileText className="h-4 w-4 text-blue-600" />
-                                                {t('compliance_hub.donations.agreements_title')}
-                                                <HelpTooltip kpiName="Convenios de Donación" />
-                                            </CardTitle>
-                                            <div className="flex gap-2">
-                                                <Button variant="outline" size="sm" onClick={() => setIsRegisterNgoOpen(true)}>
-                                                    {t('compliance_hub.donations.register_ngo') || "Registrar ONG"}
-                                                </Button>
-
-                                            </div>
-                                        </div>
-                                        <CardDescription>{t('compliance_hub.donations.contracts_desc')}</CardDescription>
-                                    </CardHeader>
-                                    <CardContent className="pt-0">
-                                        <div className="space-y-2">
-                                            {ngos.map(ngo => (
-                                                <div key={ngo.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-md">
-                                                    <div className="flex items-center gap-3">
-                                                        <div className="bg-white p-2 rounded border"><Heart className="h-4 w-4 text-pink-500" /></div>
-                                                        <div>
-                                                            <div className="font-medium text-sm">{ngo.name}</div>
-                                                            <div className="text-xs text-gray-500">{t('compliance_hub.donations.valid_until', { date: '31/12/2025' })}</div>
-                                                        </div>
-                                                    </div>
-                                                    {ngo.agreement_url ? (
-                                                        <Button variant="ghost" size="sm" className="text-blue-600 h-8" onClick={() => window.open(ngo.agreement_url, '_blank')}>
-                                                            {t('compliance_hub.donations.view_agreement') || "Ver Convenio"}
-                                                        </Button>
-                                                    ) : (
-                                                        <Button variant="outline" size="sm" className="h-8" onClick={() => handleAgreementUploadClick(ngo.id)}>
-                                                            <Upload className="h-3 w-3 mr-2" /> {t('compliance_hub.donations.upload_agreement') || "Subir Convenio"}
-                                                        </Button>
-                                                    )}
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </CardContent>
-                                </Card>
-
-                                <div className="grid grid-cols-1 gap-6">
-                                    {/* Create Proposals (Existing) */}
-                                    <div className="space-y-6">
-                                        <Card>
-                                            <CardHeader>
-                                                <CardTitle className="flex items-center gap-2">
-                                                    <Calendar className="h-5 w-5 text-orange-600" />
-                                                    {t('compliance_hub.donations.proposals_title')}
-                                                    <HelpTooltip kpiName="Propuestas de Donación Pendientes" />
+                                {/* --- TAB 1: OVERVIEW (Resumen) --- */}
+                                <TabsContent value="overview" className="space-y-6">
+                                    {/* Risk Score & Alerts Section */}
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                        <Card className="bg-orange-50 border-orange-200">
+                                            <CardHeader className="pb-2">
+                                                <CardTitle className="text-lg flex items-center gap-2 text-orange-800">
+                                                    <ShieldCheck className="h-5 w-5" />
+                                                    {t('compliance_hub.risk_score.title')}
+                                                    <HelpTooltip kpiName="Nivel de Cumplimiento" />
                                                 </CardTitle>
                                             </CardHeader>
                                             <CardContent>
-                                                {loadingDonations ? (
-                                                    <div className="text-center py-4">{t('compliance_hub.prevention.table.loading')}</div>
-                                                ) : donationCandidates.length === 0 ? (
-                                                    <div className="text-center py-8 text-gray-500">{t('compliance_hub.donations.no_candidates')}</div>
-                                                ) : (
-                                                    <div className="space-y-3">
-                                                        {donationCandidates.map((item) => (
-                                                            <div key={item.id} className="p-4 border rounded-lg flex items-center justify-between">
-                                                                <div>
-                                                                    <div className="font-semibold">{item.name}</div>
-                                                                    <div className="text-sm text-gray-500">{t('compliance_hub.donations.expires', { date: new Date(item.expiration_date).toLocaleDateString() })}</div>
-                                                                </div>
-                                                                <Button size="sm" onClick={() => handleOpenSchedule(item)} className="bg-green-600 hover:bg-green-700 text-white">{t('compliance_hub.donations.schedule') || "Agendar"}</Button>
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                )}
+                                                <div className="text-3xl font-bold text-orange-700">{t('compliance_hub.risk_score.level')}</div>
+                                                <p className="text-sm text-orange-600 mt-1">{t('compliance_hub.risk_score.attention_needed')}</p>
+                                                <div className="mt-4 text-xs text-orange-800 font-medium">
+                                                    {t('compliance_hub.risk_score.missing_plan')}
+                                                </div>
                                             </CardContent>
                                         </Card>
+
+                                        <Card className="md:col-span-2">
+                                            <CardHeader className="pb-2">
+                                                <CardTitle className="text-lg flex items-center gap-2">
+                                                    <AlertTriangle className="h-5 w-5 text-red-500" />
+                                                    {t('compliance_hub.alerts.title')}
+                                                    <HelpTooltip kpiName="Alertas de Cumplimiento" />
+                                                </CardTitle>
+                                            </CardHeader>
+                                            <CardContent>
+                                                <div className="space-y-3">
+                                                    <div className="flex items-start gap-3 p-3 bg-red-50 rounded-lg border border-red-100">
+                                                        <FileWarning className="h-5 w-5 text-red-600 mt-0.5" />
+                                                        <div>
+                                                            <h4 className="font-medium text-red-900">{t('compliance_hub.alerts.pending_plan_title')}</h4>
+                                                            <p className="text-sm text-red-700">{t('compliance_hub.alerts.pending_plan_desc')}</p>
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-start gap-3 p-3 bg-yellow-50 rounded-lg border border-yellow-100">
+                                                        <FileText className="h-5 w-5 text-yellow-600 mt-0.5" />
+                                                        <div>
+                                                            <h4 className="font-medium text-yellow-900">{t('compliance_hub.alerts.update_agreements_title')}</h4>
+                                                            <p className="text-sm text-yellow-700">{t('compliance_hub.alerts.update_agreements_desc')}</p>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </CardContent>
+                                        </Card>
+                                    </div>
+
+                                    {/* Real-time Key Indicators (Premium Style) */}
+                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                        {kpiCards.map((card) => (
+                                            <Card key={card.label} className="border-slate-100 shadow-sm hover:shadow-md transition-shadow">
+                                                <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+                                                    <CardTitle className="text-[10px] font-bold text-slate-500 tracking-wider">
+                                                        {card.label}
+                                                    </CardTitle>
+                                                    <div className={`p-1.5 ${card.iconBg} rounded-lg`}>
+                                                        {card.icon}
+                                                    </div>
+                                                </CardHeader>
+                                                <CardContent>
+                                                    <div className="text-2xl font-bold text-slate-800">{card.value}</div>
+                                                    <p className="text-[10px] text-slate-500 mt-1 line-clamp-1">{card.tip}</p>
+                                                </CardContent>
+                                            </Card>
+                                        ))}
+                                    </div>
+                                </TabsContent>
+
+                                {/* --- TAB 2: PREVENTION (Prevención y Procedimientos) --- */}
+                                <TabsContent value="prevention" className="space-y-6">
+                                    <div className="flex justify-between items-center bg-blue-50 p-4 rounded-lg border border-blue-100">
+                                        <div>
+                                            <h2 className="text-lg font-semibold text-blue-900">{t('compliance_hub.prevention.title')}</h2>
+                                            <p className="text-sm text-blue-700">{t('compliance_hub.prevention.subtitle')}</p>
+                                        </div>
+                                        <div className="flex gap-2">
+                                            <Button
+                                                className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800"
+                                                onClick={() => openGenerator('prevention_plan')}
+                                            >
+                                                <FileText className="h-4 w-4 mr-2" />
+                                                Plan de Prevención
+                                            </Button>
+                                        </div>
+                                    </div>
+
+
+
+
+                                </TabsContent>
+
+                                {/* --- TAB 3: DONATIONS (Gestión de Donaciones) --- */}
+                                <TabsContent value="donations" className="space-y-6">
+                                    {/* Donation Sub-tabs could be implemented here, but stacking sections is fine for now */}
+
+                                    <div className="grid grid-cols-1 gap-6">
 
                                         {/* Donation History (Block 3 & 4) */}
                                         <Card>
@@ -758,22 +744,6 @@ const ComplianceHub = () => {
                                                         {t('compliance_hub.donations.history_title')}
                                                         <HelpTooltip kpiName="Registros de Donación" />
                                                     </CardTitle>
-                                                    <div className="flex gap-2">
-                                                        <Button
-                                                            size="sm"
-                                                            variant="destructive"
-                                                            className="bg-white text-red-600 border border-red-200 hover:bg-red-50 hover:text-red-700 hover:border-red-300"
-                                                            onClick={async () => {
-                                                                if (confirm("⚠️ ¿Estás seguro de que quieres ELIMINAR todo el historial? Esta acción es irreversible y borrará permanentemente los registros de la base de datos.")) {
-                                                                    await deleteHistory();
-                                                                }
-                                                            }}
-                                                        >
-                                                            <Trash2 className="h-4 w-4 mr-2" />
-                                                            Eliminar Historial
-                                                        </Button>
-                                                        <Button size="sm" variant="outline" onClick={() => openGenerator('donation_register')}><Upload className="h-4 w-4 mr-2" />{t('compliance_hub.donations.generate_certificate') || "Generar Certificado"}</Button>
-                                                    </div>
                                                 </div>
                                                 <CardDescription>{t('compliance_hub.donations.history_desc')}</CardDescription>
                                             </CardHeader>
@@ -897,403 +867,346 @@ const ComplianceHub = () => {
                                                 </Table>
                                             </CardContent>
                                         </Card>
+
+                                        {/* Compliance Center & Model 182 Card - MOVED TO SIDEBAR */}
                                     </div>
+                                </TabsContent>
 
-                                    {/* Compliance Center & Model 182 Card - MOVED TO SIDEBAR */}
-                                </div>
-                            </TabsContent>
+                                {/* --- TAB 4: WASTE (Residuos y Mermas) --- */}
+                                <TabsContent value="waste" className="space-y-6">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        {/* Loss Register (Block 6) */}
+                                        <Card className="md:col-span-2">
+                                            <CardHeader>
+                                                <div className="flex items-center justify-between">
+                                                    <CardTitle className="flex items-center gap-2">
+                                                        {t('compliance_hub.waste.register_title')}
+                                                        <HelpTooltip kpiName="Registro de Pérdidas, Mermas y Reubicación" />
+                                                    </CardTitle>
+                                                </div>
+                                                <CardDescription>{t('compliance_hub.waste.register_desc')}</CardDescription>
+                                            </CardHeader>
+                                            <CardContent>
+                                                <div className="mb-4">
+                                                    <div className="relative">
+                                                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+                                                        <Input
+                                                            placeholder="Buscar por producto..."
+                                                            className="pl-9"
+                                                            value={wasteSearchQuery}
+                                                            onChange={(e) => setWasteSearchQuery(e.target.value)}
+                                                        />
+                                                    </div>
+                                                </div>
 
-                            {/* --- TAB 4: WASTE (Residuos y Mermas) --- */}
-                            <TabsContent value="waste" className="space-y-6">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    {/* Loss Register (Block 6) */}
-                                    <Card className="md:col-span-2">
+                                                <Table>
+                                                    <TableHeader>
+                                                        <TableRow>
+                                                            <TableHead>{t('compliance_hub.waste.table.date')}</TableHead>
+                                                            <TableHead>{t('compliance_hub.waste.table.reason')}</TableHead>
+                                                            <TableHead>{t('compliance_hub.waste.table.product')}</TableHead>
+                                                            <TableHead>Cantidad</TableHead>
+                                                            <TableHead>{t('compliance_hub.waste.table.destination')}</TableHead>
+                                                            <TableHead>Evidencia</TableHead>
+                                                        </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {wasteEntries
+                                                            .filter(entry => (entry.product || "").toLowerCase().includes(wasteSearchQuery.toLowerCase()))
+                                                            .map((entry, idx) => (
+                                                                <TableRow key={idx}>
+                                                                    <TableCell>{entry.date}</TableCell>
+                                                                    <TableCell className="capitalize">{entry.reason}</TableCell>
+                                                                    <TableCell>{entry.product}</TableCell>
+                                                                    <TableCell>{entry.kg} kg</TableCell>
+                                                                    <TableCell>{getDestinationBadge(entry.destination)}</TableCell>
+                                                                    <TableCell>
+                                                                        <Button
+                                                                            variant="ghost"
+                                                                            size="sm"
+                                                                            className="h-8 w-8 p-0 text-slate-500 hover:text-green-600"
+                                                                            onClick={() => handleWasteDownload(entry)}
+                                                                            title="Descargar Evidencia PDF"
+                                                                        >
+                                                                            <FileText className="h-4 w-4" />
+                                                                        </Button>
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            ))}
+                                                    </TableBody>
+                                                </Table>
+                                            </CardContent>
+                                        </Card>
+
+                                        {/* Waste Manager (Block 7) */}
+                                        <Card>
+                                            <CardHeader>
+                                                <CardTitle className="text-base flex items-center gap-2">
+                                                    {t('compliance_hub.waste.manager_title')}
+                                                    <HelpTooltip kpiName="Gestor de Residuos" />
+                                                </CardTitle>
+                                                <CardDescription>{t('compliance_hub.waste.manager_desc')}</CardDescription>
+                                            </CardHeader>
+                                            <CardContent className="space-y-4">
+                                                <div className="p-3 border rounded-lg bg-gray-50">
+                                                    <div className="font-semibold text-sm">EcoGestión S.L.</div>
+                                                    <div className="text-xs text-gray-500">NIMA: 123456789</div>
+                                                    <div className="flex gap-2 mt-2">
+                                                        {wasteContractUrl ? (
+                                                            <Button size="sm" variant="ghost" className="h-7 text-xs text-blue-600" onClick={() => window.open(wasteContractUrl, '_blank')}>
+                                                                Ver Contrato
+                                                            </Button>
+                                                        ) : (
+                                                            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={handleWasteContractClick}>
+                                                                <Upload className="h-3 w-3 mr-2" /> Subir Contrato
+                                                            </Button>
+                                                        )}
+
+                                                        {wasteCertificateUrl ? (
+                                                            <Button size="sm" variant="ghost" className="h-7 text-xs text-blue-600" onClick={() => window.open(wasteCertificateUrl, '_blank')}>
+                                                                Ver Certificados
+                                                            </Button>
+                                                        ) : (
+                                                            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={handleWasteCertificateClick}>
+                                                                <Upload className="h-3 w-3 mr-2" /> Subir Certificados
+                                                            </Button>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </CardContent>
+                                        </Card>
+                                    </div>
+                                </TabsContent>
+
+                                {/* --- TAB 5: TRAINING (Formación) --- */}
+                                <TabsContent value="training" className="space-y-6">
+                                    <Card>
                                         <CardHeader>
                                             <div className="flex items-center justify-between">
                                                 <CardTitle className="flex items-center gap-2">
-                                                    {t('compliance_hub.waste.register_title')}
-                                                    <HelpTooltip kpiName="Registro de Pérdidas y Mermas" />
+                                                    Registro de Formación del Personal
+                                                    <HelpTooltip kpiName="Registro de Formación del Personal" />
                                                 </CardTitle>
-
-                                            </div>
-                                            <CardDescription>{t('compliance_hub.waste.register_desc')}</CardDescription>
-                                        </CardHeader>
-                                        <CardContent>
-                                            <div className="flex flex-col md:flex-row gap-3 p-4 bg-slate-50 rounded-lg mb-6 border border-slate-100">
-                                                <div className="flex-1 space-y-2">
-                                                    <label className="text-xs font-medium text-slate-500">{t('compliance_hub.waste.table.date')}</label>
-                                                    <Input
-                                                        type="date"
-                                                        className="bg-white h-9"
-                                                        value={wasteForm.date}
-                                                        onChange={(e) => setWasteForm({ ...wasteForm, date: e.target.value })}
-                                                    />
-                                                </div>
-                                                <div className="flex-[2] space-y-2">
-                                                    <label className="text-xs font-medium text-slate-500">{t('compliance_hub.waste.table.product')}</label>
-                                                    <Select
-                                                        value={wasteForm.productId}
-                                                        onValueChange={(val) => {
-                                                            const p = inventoryProducts.find(ip => ip.id === val);
-                                                            setWasteForm({
-                                                                ...wasteForm,
-                                                                productId: val,
-                                                                product: p ? p.product_name : ""
-                                                            });
-                                                        }}
+                                                <div className="flex items-center gap-3">
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        className="gap-2 text-blue-700 border-blue-200 hover:bg-blue-50"
+                                                        onClick={() => window.open('https://negentropylabs.milaulas.com/pluginfile.php/20/mod_resource/content/2/GUI%CC%81A%20DIDA%CC%81CTICA%20PREVENCIO%CC%81N%20DEL%20DESPERDICIO%20ALIMENTARIO%20%28LEY%2012025%29.pdf', '_blank')}
                                                     >
-                                                        <SelectTrigger className="bg-white h-9">
-                                                            <SelectValue placeholder="Seleccionar producto..." />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            {inventoryProducts.map(p => (
-                                                                <SelectItem key={p.id} value={p.id}>
-                                                                    {p.product_name} (Stock: {p.stock_quantity})
-                                                                </SelectItem>
-                                                            ))}
-                                                        </SelectContent>
-                                                    </Select>
-                                                </div>
-                                                <div className="flex-1 space-y-2">
-                                                    <label className="text-xs font-medium text-slate-500">Cantidad</label>
-                                                    <Input
-                                                        type="number"
-                                                        placeholder="0.0"
-                                                        className="bg-white h-9"
-                                                        value={wasteForm.kg}
-                                                        onChange={(e) => setWasteForm({ ...wasteForm, kg: e.target.value })}
-                                                    />
-                                                </div>
-                                                <div className="flex-[1.5] space-y-2">
-                                                    <label className="text-xs font-medium text-slate-500">{t('compliance_hub.waste.table.reason')}</label>
-                                                    <Select value={wasteForm.reason} onValueChange={(val) => setWasteForm({ ...wasteForm, reason: val })}>
-                                                        <SelectTrigger className="bg-white h-9">
-                                                            <SelectValue placeholder="Seleccionar..." />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            <SelectItem value="caducidad">Caducidad</SelectItem>
-                                                            <SelectItem value="rotura">Rotura / Daño</SelectItem>
-                                                            <SelectItem value="calidad">Calidad / Madurez</SelectItem>
-                                                            <SelectItem value="estetico">Estético</SelectItem>
-                                                        </SelectContent>
-                                                    </Select>
-                                                </div>
-                                                <div className="flex-[1.5] space-y-2">
-                                                    <label className="text-xs font-medium text-slate-500">{t('compliance_hub.waste.table.destination')}</label>
-                                                    <Select value={wasteForm.destination} onValueChange={(val) => setWasteForm({ ...wasteForm, destination: val })}>
-                                                        <SelectTrigger className="bg-white h-9">
-                                                            <SelectValue placeholder="Seleccionar..." />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            <SelectItem value="donation">Donación</SelectItem>
-                                                            <SelectItem value="marketplace">Marketplace (Venta Flash)</SelectItem>
-                                                            <SelectItem value="biogas">Biogás</SelectItem>
-                                                            <SelectItem value="compost">Compostaje</SelectItem>
-                                                            <SelectItem value="animal_feed">Alimentación Animal</SelectItem>
-                                                            <SelectItem value="gestor">Gestor Autorizado</SelectItem>
-                                                        </SelectContent>
-                                                    </Select>
-                                                </div>
-                                                <div className="flex items-end pb-0.5">
-                                                    <Button size="sm" className="h-9 w-9 p-0 bg-green-600 hover:bg-green-700" onClick={handleAddWaste}>
-                                                        <Plus className="h-5 w-5 text-white" />
+                                                        <FileText className="h-4 w-4" /> Guía didáctica
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        className="gap-2 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                                                        onClick={() => window.open('https://negentropylabs.milaulas.com/course/view.php?id=2', '_blank')}
+                                                    >
+                                                        <ExternalLink className="h-4 w-4" /> Acceder al curso
                                                     </Button>
                                                 </div>
                                             </div>
-
-                                            <div className="mb-4">
-                                                <div className="relative">
-                                                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-                                                    <Input
-                                                        placeholder="Buscar por producto..."
-                                                        className="pl-9"
-                                                        value={wasteSearchQuery}
-                                                        onChange={(e) => setWasteSearchQuery(e.target.value)}
-                                                    />
-                                                </div>
-                                            </div>
-
+                                            <CardDescription>Evidencias de capacitación sobre el Plan de Prevención (Ley 1/2025)</CardDescription>
+                                        </CardHeader>
+                                        <CardContent>
                                             <Table>
                                                 <TableHeader>
                                                     <TableRow>
-                                                        <TableHead>{t('compliance_hub.waste.table.date')}</TableHead>
-                                                        <TableHead>{t('compliance_hub.waste.table.reason')}</TableHead>
-                                                        <TableHead>{t('compliance_hub.waste.table.product')}</TableHead>
-                                                        <TableHead>Cantidad</TableHead>
-                                                        <TableHead>{t('compliance_hub.waste.table.destination')}</TableHead>
+                                                        <TableHead>Fecha</TableHead>
+                                                        <TableHead>Formación</TableHead>
+                                                        <TableHead>Asistentes</TableHead>
+                                                        <TableHead>Evidencia</TableHead>
+                                                        <TableHead className="text-right">Acciones</TableHead>
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
-                                                    {wasteEntries
-                                                        .filter(entry => (entry.product || "").toLowerCase().includes(wasteSearchQuery.toLowerCase()))
-                                                        .map((entry, idx) => (
-                                                            <TableRow key={idx}>
-                                                                <TableCell>{entry.date}</TableCell>
-                                                                <TableCell className="capitalize">{entry.reason}</TableCell>
-                                                                <TableCell>{entry.product}</TableCell>
-                                                                <TableCell>{entry.kg} kg</TableCell>
-                                                                <TableCell>{getDestinationBadge(entry.destination)}</TableCell>
-                                                            </TableRow>
-                                                        ))}
+                                                    {trainingSessions.map((session) => (
+                                                        <TableRow key={session.id}>
+                                                            <TableCell>
+                                                                {session.isEditing ? (
+                                                                    <Input
+                                                                        value={session.date}
+                                                                        onChange={(e) => updateSessionField(session.id, 'date', e.target.value)}
+                                                                        className="h-7 w-28 text-xs"
+                                                                    />
+                                                                ) : (
+                                                                    <div className="flex items-center gap-2 group">
+                                                                        {session.date}
+                                                                        <Button
+                                                                            variant="ghost"
+                                                                            size="icon"
+                                                                            className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                                                                            onClick={() => toggleEditSession(session.id)}
+                                                                        >
+                                                                            <span className="text-xs text-gray-400 hover:text-blue-600">✎</span>
+                                                                        </Button>
+                                                                    </div>
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell className="font-medium">{session.topic}</TableCell>
+                                                            <TableCell>
+                                                                {session.isEditing ? (
+                                                                    <div className="flex items-center gap-1">
+                                                                        <Input
+                                                                            type="number"
+                                                                            value={session.attendees}
+                                                                            onChange={(e) => updateSessionField(session.id, 'attendees', parseInt(e.target.value) || 0)}
+                                                                            className="h-7 w-16 text-xs"
+                                                                        />
+                                                                        <span className="text-xs text-gray-500">empleados</span>
+                                                                    </div>
+                                                                ) : (
+                                                                    <div className="flex items-center gap-2 group">
+                                                                        {session.attendees} empleados
+                                                                        <Button
+                                                                            variant="ghost"
+                                                                            size="icon"
+                                                                            className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                                                                            onClick={() => toggleEditSession(session.id)}
+                                                                        >
+                                                                            <span className="text-xs text-gray-400 hover:text-blue-600">✎</span>
+                                                                        </Button>
+                                                                    </div>
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                {session.evidenceUrl ? (
+                                                                    <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 cursor-pointer" onClick={() => window.open(session.evidenceUrl!, '_blank')}>
+                                                                        <FileCheck className="h-3 w-3 mr-1" /> Ver Acta
+                                                                    </Badge>
+                                                                ) : (
+                                                                    <Button variant="ghost" size="sm" className="h-7 text-xs text-blue-600" onClick={() => handleTrainingUploadClick(session.id as 'protocol' | 'waste')}>
+                                                                        <Upload className="h-3 w-3 mr-1" /> Subir Acta
+                                                                    </Button>
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell className="text-right">
+                                                                {session.isEditing ? (
+                                                                    <Button size="sm" onClick={() => toggleEditSession(session.id)} className="h-7 text-xs">Guardar</Button>
+                                                                ) : (
+                                                                    <Button variant="ghost" size="sm"><Download className="h-4 w-4" /></Button>
+                                                                )}
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    ))}
                                                 </TableBody>
                                             </Table>
                                         </CardContent>
                                     </Card>
+                                </TabsContent>
 
-                                    {/* Waste Manager (Block 7) */}
-                                    <Card>
-                                        <CardHeader>
-                                            <CardTitle className="text-base flex items-center gap-2">
-                                                {t('compliance_hub.waste.manager_title')}
-                                                <HelpTooltip kpiName="Gestor de Residuos" />
-                                            </CardTitle>
-                                            <CardDescription>{t('compliance_hub.waste.manager_desc')}</CardDescription>
-                                        </CardHeader>
-                                        <CardContent className="space-y-4">
-                                            <div className="p-3 border rounded-lg bg-gray-50">
-                                                <div className="font-semibold text-sm">EcoGestión S.L.</div>
-                                                <div className="text-xs text-gray-500">NIMA: 123456789</div>
-                                                <div className="flex gap-2 mt-2">
-                                                    {wasteContractUrl ? (
-                                                        <Button size="sm" variant="ghost" className="h-7 text-xs text-blue-600" onClick={() => window.open(wasteContractUrl, '_blank')}>
-                                                            Ver Contrato
-                                                        </Button>
-                                                    ) : (
-                                                        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={handleWasteContractClick}>
-                                                            <Upload className="h-3 w-3 mr-2" /> Subir Contrato
-                                                        </Button>
-                                                    )}
+                            </Tabs>
+                        </div>
 
-                                                    {wasteCertificateUrl ? (
-                                                        <Button size="sm" variant="ghost" className="h-7 text-xs text-blue-600" onClick={() => window.open(wasteCertificateUrl, '_blank')}>
-                                                            Ver Certificados
-                                                        </Button>
-                                                    ) : (
-                                                        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={handleWasteCertificateClick}>
-                                                            <Upload className="h-3 w-3 mr-2" /> Subir Certificados
-                                                        </Button>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                </div>
-                            </TabsContent>
+                        <div className="lg:col-span-1">
+                            <div className="sticky top-24 space-y-6">
+                                {/* Compliance Center & Model 182 Card (Sticky Sidebar) */}
 
-                            {/* --- TAB 5: TRAINING (Formación) --- */}
-                            <TabsContent value="training" className="space-y-6">
-                                <Card>
-                                    <CardHeader>
-                                        <div className="flex items-center justify-between">
-                                            <CardTitle className="flex items-center gap-2">
-                                                Registro de Formación del Personal
-                                                <HelpTooltip kpiName="Registro de Formación del Personal" />
-                                            </CardTitle>
-                                            <Button size="sm"><Upload className="h-4 w-4 mr-2" />Subir Acta</Button>
-                                        </div>
-                                        <CardDescription>Evidencias de capacitación sobre el Plan de Prevención</CardDescription>
+
+                                {/* Helper Card for Quick Links */}
+                                <Card className="bg-white border-slate-200">
+                                    <CardHeader className="pb-2">
+                                        <CardTitle className="text-sm font-medium text-slate-700">¿Necesitas Ayuda?</CardTitle>
                                     </CardHeader>
                                     <CardContent>
-                                        <Table>
-                                            <TableHeader>
-                                                <TableRow>
-                                                    <TableHead>Fecha</TableHead>
-                                                    <TableHead>Formación</TableHead>
-                                                    <TableHead>Asistentes</TableHead>
-                                                    <TableHead>Evidencia</TableHead>
-                                                    <TableHead className="text-right">Acciones</TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                                {trainingSessions.map((session) => (
-                                                    <TableRow key={session.id}>
-                                                        <TableCell>
-                                                            {session.isEditing ? (
-                                                                <Input
-                                                                    value={session.date}
-                                                                    onChange={(e) => updateSessionField(session.id, 'date', e.target.value)}
-                                                                    className="h-7 w-28 text-xs"
-                                                                />
-                                                            ) : (
-                                                                <div className="flex items-center gap-2 group">
-                                                                    {session.date}
-                                                                    <Button
-                                                                        variant="ghost"
-                                                                        size="icon"
-                                                                        className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                                                                        onClick={() => toggleEditSession(session.id)}
-                                                                    >
-                                                                        <span className="text-xs text-gray-400 hover:text-blue-600">✎</span>
-                                                                    </Button>
-                                                                </div>
-                                                            )}
-                                                        </TableCell>
-                                                        <TableCell className="font-medium">{session.topic}</TableCell>
-                                                        <TableCell>
-                                                            {session.isEditing ? (
-                                                                <div className="flex items-center gap-1">
-                                                                    <Input
-                                                                        type="number"
-                                                                        value={session.attendees}
-                                                                        onChange={(e) => updateSessionField(session.id, 'attendees', parseInt(e.target.value) || 0)}
-                                                                        className="h-7 w-16 text-xs"
-                                                                    />
-                                                                    <span className="text-xs text-gray-500">empleados</span>
-                                                                </div>
-                                                            ) : (
-                                                                <div className="flex items-center gap-2 group">
-                                                                    {session.attendees} empleados
-                                                                    <Button
-                                                                        variant="ghost"
-                                                                        size="icon"
-                                                                        className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                                                                        onClick={() => toggleEditSession(session.id)}
-                                                                    >
-                                                                        <span className="text-xs text-gray-400 hover:text-blue-600">✎</span>
-                                                                    </Button>
-                                                                </div>
-                                                            )}
-                                                        </TableCell>
-                                                        <TableCell>
-                                                            {session.evidenceUrl ? (
-                                                                <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 cursor-pointer" onClick={() => window.open(session.evidenceUrl!, '_blank')}>
-                                                                    <FileCheck className="h-3 w-3 mr-1" /> Ver Acta
-                                                                </Badge>
-                                                            ) : (
-                                                                <Button variant="ghost" size="sm" className="h-7 text-xs text-blue-600" onClick={() => handleTrainingUploadClick(session.id as 'protocol' | 'waste')}>
-                                                                    <Upload className="h-3 w-3 mr-1" /> Subir Acta
-                                                                </Button>
-                                                            )}
-                                                        </TableCell>
-                                                        <TableCell className="text-right">
-                                                            {session.isEditing ? (
-                                                                <Button size="sm" onClick={() => toggleEditSession(session.id)} className="h-7 text-xs">Guardar</Button>
-                                                            ) : (
-                                                                <Button variant="ghost" size="sm"><Download className="h-4 w-4" /></Button>
-                                                            )}
-                                                        </TableCell>
-                                                    </TableRow>
-                                                ))}
-                                            </TableBody>
-                                        </Table>
+                                        <p className="text-xs text-slate-500 mb-2">Consulta la guía oficial de la Ley de Prevención.</p>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="w-full text-xs"
+                                            onClick={() => window.open('https://www.boe.es/buscar/act.php?id=BOE-A-2025-6597', '_blank')}
+                                        >
+                                            Ver Normativa
+                                        </Button>
                                     </CardContent>
                                 </Card>
-                            </TabsContent>
-
-                        </Tabs>
-                    </div>
-
-                    <div className="lg:col-span-1">
-                        <div className="sticky top-24 space-y-6">
-                            {/* Compliance Center & Model 182 Card (Sticky Sidebar) */}
-
-
-                            {/* Helper Card for Quick Links */}
-                            <Card className="bg-white border-slate-200">
-                                <CardHeader className="pb-2">
-                                    <CardTitle className="text-sm font-medium text-slate-700">¿Necesitas Ayuda?</CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <p className="text-xs text-slate-500 mb-2">Consulta la guía oficial de la Ley de Prevención.</p>
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        className="w-full text-xs"
-                                        onClick={() => window.open('https://www.boe.es/buscar/act.php?id=BOE-A-2025-6597', '_blank')}
-                                    >
-                                        Ver Normativa
-                                    </Button>
-                                </CardContent>
-                            </Card>
+                            </div>
                         </div>
-                    </div>
-                </main>
+                    </main>
 
-                <BottomNav />
-            </div >
+                    <BottomNav />
+                </div >
 
-            <RegisterNgoDialog open={isRegisterNgoOpen} onOpenChange={setIsRegisterNgoOpen} />
-            <Model182Dialog
-                open={isModel182Open}
-                onOpenChange={setIsModel182Open}
-                donations={donations}
-                user={user}
-            />
+                <RegisterNgoDialog open={isRegisterNgoOpen} onOpenChange={setIsRegisterNgoOpen} />
+                <Model182Dialog
+                    open={isModel182Open}
+                    onOpenChange={setIsModel182Open}
+                    donations={donations}
+                    user={user}
+                />
 
-            <ComplianceDocumentGenerator
-                open={isGeneratorOpen}
-                onOpenChange={setIsGeneratorOpen}
-                defaultType={generatorType}
-                donations={allDonations}
-                singleDonation={reportDonation}
-            />
+                <ComplianceDocumentGenerator
+                    open={isGeneratorOpen}
+                    onOpenChange={setIsGeneratorOpen}
+                    defaultType={generatorType}
+                    donations={allDonations}
+                    singleDonation={reportDonation}
+                    singleWaste={reportWaste}
+                />
 
-            {/* Hidden File Input for Evidence Upload */}
-            <input
-                type="file"
-                ref={fileInputRef}
-                className="hidden"
-                accept=".pdf,.jpg,.jpeg,.png"
-                onChange={handleFileChange}
-            />
+                {/* Hidden File Input for Evidence Upload */}
+                <input
+                    type="file"
+                    ref={fileInputRef}
+                    className="hidden"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    onChange={handleFileChange}
+                />
 
-            {/* Donation Dialog for Candidates */}
-            <DonationDialog
-                open={isDonationDialogOpen}
-                onOpenChange={setIsDonationDialogOpen}
-                product={selectedCandidate}
-                onSuccess={() => {
-                    fetchDonationHistory();
-                    fetchPendingProposals();
-                    toast.success("Registro actualizado");
-                }}
-            />
+                {/* Donation Dialog for Candidates */}
+                <DonationDialog
+                    open={isDonationDialogOpen}
+                    onOpenChange={setIsDonationDialogOpen}
+                    product={selectedCandidate}
+                    onSuccess={() => {
+                        fetchDonationHistory();
+                        fetchPendingProposals();
+                        toast.success("Registro actualizado");
+                    }}
+                />
 
-            {/* Hidden File Input for Agreement Upload */}
-            <input
-                type="file"
-                ref={agreementInputRef}
-                className="hidden"
-                accept=".pdf,.doc,.docx"
-                onChange={handleAgreementFileChange}
-            />
+                {/* Hidden File Input for Agreement Upload */}
+                <input
+                    type="file"
+                    ref={agreementInputRef}
+                    className="hidden"
+                    accept=".pdf,.doc,.docx"
+                    onChange={handleAgreementFileChange}
+                />
 
-            {/* Hidden Inputs for Waste Manager */}
-            <input
-                type="file"
-                ref={wasteContractInputRef}
-                className="hidden"
-                accept=".pdf"
-                onChange={handleWasteContractFileChange}
-            />
-            <input
-                type="file"
-                ref={wasteCertificateInputRef}
-                className="hidden"
-                accept=".pdf"
-                onChange={handleWasteCertificateFileChange}
-            />
+                {/* Hidden Inputs for Waste Manager */}
+                <input
+                    type="file"
+                    ref={wasteContractInputRef}
+                    className="hidden"
+                    accept=".pdf"
+                    onChange={handleWasteContractFileChange}
+                />
+                <input
+                    type="file"
+                    ref={wasteCertificateInputRef}
+                    className="hidden"
+                    accept=".pdf"
+                    onChange={handleWasteCertificateFileChange}
+                />
 
-            {/* Hidden Inputs for Training */}
-            <input
-                type="file"
-                ref={trainingProtocolInputRef}
-                className="hidden"
-                accept=".pdf,.jpg,.png"
-                onChange={(e) => handleTrainingFileChange(e, 'protocol')}
-            />
-            <input
-                type="file"
-                ref={trainingWasteInputRef}
-                className="hidden"
-                accept=".pdf,.jpg,.png"
-                onChange={(e) => handleTrainingFileChange(e, 'waste')}
-            />
-            <ComplianceReportDialog
-                open={isMonthlyReportOpen}
-                onOpenChange={setIsMonthlyReportOpen}
-            />
-        </div >
+                {/* Hidden Inputs for Training */}
+                <input
+                    type="file"
+                    ref={trainingProtocolInputRef}
+                    className="hidden"
+                    accept=".pdf,.jpg,.png"
+                    onChange={(e) => handleTrainingFileChange(e, 'protocol')}
+                />
+                <input
+                    type="file"
+                    ref={trainingWasteInputRef}
+                    className="hidden"
+                    accept=".pdf,.jpg,.png"
+                    onChange={(e) => handleTrainingFileChange(e, 'waste')}
+                />
+            </div>
+        </ChatSplitLayout>
     );
 };
 

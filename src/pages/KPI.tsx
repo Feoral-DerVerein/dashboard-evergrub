@@ -390,7 +390,7 @@ const KPI = () => {
       setIsGeneratingInsights(false);
     }
   };
-  return <div className="min-h-screen bg-white pb-20 md:pb-0">
+  return <div className="min-h-screen pb-20 md:pb-0">
     <div className="w-full min-h-screen page-transition-enter">
       <header className="px-6 pt-8 pb-6">
         <div className="flex justify-between items-center mb-1">
@@ -524,7 +524,7 @@ const KPI = () => {
 
         {aiInsights && <div className="space-y-4">
           {/* Main AI Summary */}
-          <div className="apple-card-hover p-6 bg-white backdrop-blur-sm border border-gray-200">
+          <div className="glass-card hover:-translate-y-1 transition-all duration-300 p-6 ">
             <h4 className="font-semibold mb-2 text-indigo-900">{t('cards.ai_summary.title')}</h4>
             <p className="text-sm text-indigo-700/80 mb-3">{aiInsights.executive_summary}</p>
             {Array.isArray(aiInsights.recommendations) && aiInsights.recommendations.length > 0 && <div>
@@ -537,7 +537,7 @@ const KPI = () => {
 
           {/* Sustainability Impact Cards */}
           {aiInsights.sustainability_impact && <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="apple-card-hover p-4 bg-white backdrop-blur-sm border border-gray-200">
+            <div className="glass-card hover:-translate-y-1 transition-all duration-300 p-4 ">
               <h4 className="font-semibold text-emerald-800 mb-2">Sustainability Impact</h4>
               <div className="space-y-3">
                 <div>
@@ -553,7 +553,7 @@ const KPI = () => {
               </div>
             </div>
 
-            <div className="apple-card-hover p-4 bg-white backdrop-blur-sm border border-gray-200">
+            <div className="glass-card hover:-translate-y-1 transition-all duration-300 p-4 ">
               <h4 className="font-semibold text-blue-800 mb-2">{t('kpi.insights.title', 'Customer Insights')}</h4>
               <div className="space-y-3">
                 <div>
@@ -569,7 +569,7 @@ const KPI = () => {
               </div>
             </div>
 
-            <div className="apple-card-hover p-4 bg-white backdrop-blur-sm border border-gray-200">
+            <div className="glass-card hover:-translate-y-1 transition-all duration-300 p-4 ">
               <h4 className="font-semibold text-purple-800 mb-2">{t('kpi.savings_waste.title', 'Savings & Food Waste')}</h4>
               <div className="space-y-3">
                 <div>
@@ -649,7 +649,7 @@ const KPI = () => {
       <section className="px-6">
         {/* NSW EPA Compliance Report */}
         <div className="mt-8 max-w-md mx-auto">
-          <Card className="bg-white/80">
+          <Card>
 
 
           </Card>

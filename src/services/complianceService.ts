@@ -106,6 +106,17 @@ export class ComplianceService {
         }
     }
 
+    async addTrainingSession(session: Omit<TrainingSession, 'id'>): Promise<string> {
+        try {
+            const trainingRef = collection(db, 'training_sessions');
+            const docRef = await addDoc(trainingRef, session);
+            return docRef.id;
+        } catch (error) {
+            console.error("Error adding training session:", error);
+            throw error;
+        }
+    }
+
     async getWasteEntries(userId: string): Promise<WasteEntry[]> {
         try {
             const q = query(

@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { apiKeysService, ApiKeyData } from "@/services/apiKeysService";
+import { db } from "@/lib/firebase";
+import { collection, query, where, getDocs, deleteDoc, doc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
-import { Copy, Key, RefreshCw, ShieldAlert, Terminal, Server, Store, Download } from "lucide-react";
+import { Copy, Key, RefreshCw, ShieldAlert, Terminal, Server, Store, Download, Wifi, Save, Trash2 } from "lucide-react";
 import { POSConnectionDialog } from "@/components/POSConnectionDialog";
 
 const DeveloperSettings = () => {
@@ -14,6 +16,40 @@ const DeveloperSettings = () => {
     const [loading, setLoading] = useState(true);
     const [generating, setGenerating] = useState(false);
     const [isPOSDialogOpen, setIsPOSDialogOpen] = useState(false);
+
+    // EPCIS specific state
+    const [epcisEndpoint, setEpcisEndpoint] = useState("");
+    const [epcisToken, setEpcisToken] = useState("");
+    const [savingEpcis, setSavingEpcis] = useState(false);
+
+    const [clearing, setClearing] = useState(false);
+
+    const clearOldMocks = async () => {
+        if (!user?.uid) return;
+        setClearing(true);
+        const toastId = toast.loading("Buscando productos mock antiguos...");
+        try {
+            const TARGETS = ['Sal de Mesa', 'Manzanas Rojas', 'Leche Entera', 'Frijoles Negros', 'Pollo Entero'];
+            const productsRef = collection(db, "products");
+            const q = query(productsRef, where("tenant_id", "==", user.uid));
+            const snap = await getDocs(q);
+
+            let count = 0;
+            for (const docSnap of snap.docs) {
+                const data = docSnap.data();
+                if (data.name && TARGETS.includes(data.name) || data.product_name && TARGETS.includes(data.product_name)) {
+                    await deleteDoc(doc(db, "products", docSnap.id));
+                    count++;
+                }
+            }
+            toast.success(`Eliminados ${count} productos del mock antiguo (Sal, Manzanas...)`, { id: toastId });
+        } catch (error) {
+            console.error("Error deleting mocks:", error);
+            toast.error("Hubo un error al eliminar los mocks", { id: toastId });
+        } finally {
+            setClearing(false);
+        }
+    };
 
     useEffect(() => {
         if (user?.uid) {
@@ -25,7 +61,11 @@ const DeveloperSettings = () => {
         if (!user?.uid) return;
         setLoading(true);
         const key = await apiKeysService.getApiKey(user.uid);
-        setApiKey(key);
+        if (key) {
+            setApiKey(key);
+            setEpcisEndpoint(key.epcisEndpoint || "");
+            setEpcisToken(key.epcisToken || "");
+        }
         setLoading(false);
     };
 
@@ -35,11 +75,29 @@ const DeveloperSettings = () => {
         const newKey = await apiKeysService.generateApiKey(user.uid);
         if (newKey) {
             setApiKey(newKey);
+            setEpcisEndpoint(newKey.epcisEndpoint || "");
+            setEpcisToken(newKey.epcisToken || "");
             toast.success("API Key generada correctamente");
         } else {
             toast.error("Error al generar API Key");
         }
         setGenerating(false);
+    };
+
+    const handleSaveEpcis = async () => {
+        if (!user?.uid) return;
+        setSavingEpcis(true);
+        const success = await apiKeysService.saveEpcisConfig(user.uid, epcisEndpoint, epcisToken);
+        if (success) {
+            toast.success("Configuración EPCIS guardada");
+            // Also update local state
+            if (apiKey) {
+                setApiKey({ ...apiKey, epcisEndpoint, epcisToken });
+            }
+        } else {
+            toast.error("Error al guardar la configuración EPCIS");
+        }
+        setSavingEpcis(false);
     };
 
     const handleCopy = (text: string, label: string) => {
@@ -212,6 +270,83 @@ const DeveloperSettings = () => {
                             El servidor MCP actúa como un puente universal entre tu hardware local y Negentropy AI.
                             Requiere una API Key activa.
                         </p>
+                    </CardContent>
+                </Card>
+
+                {/* EPCIS Connection config */}
+                <Card className="border-emerald-200 bg-emerald-50/30">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-emerald-900">
+                            <Wifi className="w-5 h-5 text-emerald-500" />
+                            Trazabilidad EPCIS (GS1)
+                        </CardTitle>
+                        <CardDescription className="text-emerald-700">
+                            Conecta un repositorio EPCIS 2.0 externo (ej. Ametller, Nestlé) para obtener datos de trazabilidad 100% reales en lugar de simulados.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="space-y-2">
+                            <label className="text-xs font-medium text-emerald-800">Endpoint EPCIS (URL Base)</label>
+                            <Input
+                                placeholder="https://api.ametllerorigen.com/epcis/v2"
+                                value={epcisEndpoint}
+                                onChange={(e) => setEpcisEndpoint(e.target.value)}
+                                className="bg-white border-emerald-200 focus-visible:ring-emerald-500"
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <label className="text-xs font-medium text-emerald-800">Bearer Token / API Key del Proveedor</label>
+                            <Input
+                                type="password"
+                                placeholder={"ey..."}
+                                value={epcisToken}
+                                onChange={(e) => setEpcisToken(e.target.value)}
+                                className="bg-white border-emerald-200 focus-visible:ring-emerald-500 font-mono text-sm"
+                            />
+                        </div>
+                        <Button
+                            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white mt-2"
+                            onClick={handleSaveEpcis}
+                            disabled={savingEpcis || !apiKey}
+                        >
+                            {savingEpcis ? (
+                                <>
+                                    <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Guardando...
+                                </>
+                            ) : (
+                                <>
+                                    <Save className="mr-2 h-4 w-4" /> Guardar Conexión EPCIS
+                                </>
+                            )}
+                        </Button>
+                        {!apiKey && (
+                            <p className="text-[10px] text-red-500 text-center mt-2">
+                                Debes generar una API Key primero para poder guardar esta configuración.
+                            </p>
+                        )}
+                    </CardContent>
+                </Card>
+
+                <Card className="border-orange-200 bg-orange-50/20">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-orange-900">
+                            <Trash2 className="w-5 h-5 text-orange-500" />
+                            Limpiar Mocks Antiguos
+                        </CardTitle>
+                        <CardDescription className="text-orange-700">
+                            Si sigues viendo "Sal de Mesa", "Manzanas Rojas" o "Leche Entera" en el chatbot, es porque están almacenados en tu base de datos debido a pruebas de un tutorial anterior. Usa este botón para eliminarlos de Firestore.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Button
+                            variant="destructive"
+                            className="bg-orange-600 hover:bg-orange-700 flex items-center gap-2"
+                            onClick={clearOldMocks}
+                            disabled={clearing}
+                        >
+                            <Trash2 className="w-4 h-4" />
+                            {clearing ? "Eliminando..." : "Eliminar Mocks de Prueba DB"}
+                        </Button>
                     </CardContent>
                 </Card>
 

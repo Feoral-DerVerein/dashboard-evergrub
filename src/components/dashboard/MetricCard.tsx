@@ -10,7 +10,7 @@ interface MetricCardProps {
 
 export function MetricCard({ icon: Icon, value, label, trend }: MetricCardProps) {
     return (
-        <div className="apple-card-hover p-3 h-full min-h-20 flex flex-col justify-between bg-white backdrop-blur-sm border border-gray-200 rounded-lg">
+        <div className="glass-card hover:-translate-y-1 transition-all duration-300 p-3 h-full min-h-20 flex flex-col justify-between  rounded-lg">
             <div className="flex items-center justify-between mb-0.5">
                 <div className="flex items-center gap-1.5">
                     <Icon className="w-3.5 h-3.5 text-blue-600" />

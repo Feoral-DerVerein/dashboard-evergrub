@@ -12,7 +12,7 @@ const RatingInsightCard = ({ label, rating, percentage, status }: RatingInsightC
   const displayValue = rating ? `${rating}` : `${percentage}%`;
 
   return (
-    <div className="apple-card-hover p-4 h-full min-h-28 flex flex-col justify-between bg-white backdrop-blur-sm border border-gray-200">
+    <div className="glass-card hover:-translate-y-1 transition-all duration-300 p-4 h-full min-h-28 flex flex-col justify-between ">
       <div className="flex items-center justify-between mb-1">
         <span className="text-foreground text-sm font-medium">{label}</span>
         <HelpTooltip kpiName={label} />

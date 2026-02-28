@@ -78,7 +78,7 @@ export const kpiDefinitions: Record<string, string> = {
     "Convenios de Donación": "Contratos activos con entidades receptoras autorizadas para donaciones.",
     "Propuestas de Donación Pendientes": "Lotes de alimentos disponibles esperando aceptación por parte de una ONG.",
     "Registros de Donación": "Historial oficial de entregas realizadas con sus correspondientes certificados.",
-    "Registro de Pérdidas y Mermas": "Libro digital obligatorio para registrar y justificar cualquier alimento desechado.",
+    "Registro de Pérdidas, Mermas y Reubicación": "Libro digital obligatorio para registrar y justificar cualquier alimento desechado o reubicado entre sucursales.",
     "Gestor de Residuos": "Información y contratos con las empresas autorizadas para la recolección de residuos.",
     "Registro de Formación del Personal": "Evidencias de capacitación a empleados sobre protocolos de prevención de desperdicio.",
     "Inventario de Productos": "Gestión completa del stock con alertas de caducidad y sugerencias de acción.",

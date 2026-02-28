@@ -24,14 +24,14 @@ const AppLayout = () => {
   }, [user?.uid]);
 
   return (
-    <div className="flex w-full h-screen bg-white overflow-hidden">
+    <div className="flex w-full h-screen overflow-hidden bg-transparent">
       {/* Desktop/Tablet Sidebar - Hidden on Mobile */}
       <aside className="hidden md:block h-full flex-shrink-0">
         <AppSidebar />
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 h-full relative">
+      <div className="flex-1 flex flex-col min-w-0 h-full relative overflow-hidden">
 
         {/* Mobile Header - ChatGPT Style */}
         <header className="md:hidden h-14 flex items-center justify-between px-3 bg-white flex-shrink-0 z-20 relative">
@@ -66,7 +66,7 @@ const AppLayout = () => {
         <NotificationPermissionBanner />
 
         {/* Scrollable Main Content */}
-        <main className="flex-1 overflow-y-auto overflow-x-hidden md:pb-0 relative">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden relative h-full">
           <Outlet />
         </main>
       </div>

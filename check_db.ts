@@ -1,0 +1,1 @@
+import { db } from './src/lib/firebase'; import { collection, getDocs } from 'firebase/firestore'; async function test() { const s = await getDocs(collection(db, 'products')); console.log(s.docs.map(d => d.data().product_name || d.data().name)); process.exit(0); } test();

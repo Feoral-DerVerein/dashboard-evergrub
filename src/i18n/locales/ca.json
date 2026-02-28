@@ -2,6 +2,12 @@
     "chat": {
         "welcome_screen": {
             "title": "En què et puc ajudar avui?",
+            "greeting_morning": "Bon dia",
+            "greeting_afternoon": "Bona tarda",
+            "greeting_night": "Bona nit",
+            "assistant_subtitle": "Sóc Negentropy, el teu assistent AI",
+            "generate_reports": "Generar Informes",
+            "tasks_today": "Tasques per avui",
             "predictions": {
                 "title": "Prediccions",
                 "q1": "Dona'm una predicció de vendes per als propers 7 dies",
@@ -20,7 +26,9 @@
                 "q2": "Quin dia de la setmana venc més?",
                 "q3": "Compara vendes d'aquest mes vs el mes passat"
             }
-        }
+        },
+        "placeholder_typing": "Escrivint...",
+        "placeholder_idle": "Escriu un missatge..."
     },
     "common": {
         "dashboard": "Tauler de Control",
@@ -39,10 +47,27 @@
         "predictive_analytics": "Analítica Predictiva",
         "autopilot": "Pilot Automàtic",
         "inventory_products": "Inventari de Productes",
-        "impact_compliance": "Impacte i Compliment",
+        "impact_compliance": "Legal",
         "account": "Compte",
         "integrations": "Integracions",
         "pricing": "Preus"
+    },
+    "proactive_dashboard": {
+        "greeting_card": "¡Bon dia, Equip! ☀️",
+        "assistant_name": "Sóc Negentropy, el teu assistent AI",
+        "urgent_expiry_title": "⚠️ Alerta de Caducitat Crítica",
+        "urgent_expiry_desc": "Hi ha <strong>{{count}} productes</strong> caducant avui. Valor total en risc: <strong>{{value}}</strong>",
+        "manage_now": "GESTIONAR ARA",
+        "metric_savings": "Estalvi Operatiu",
+        "metric_co2": "CO₂ Evitat",
+        "metric_donations": "Aliments Donats",
+        "metric_waste": "Malbaratament Evitat",
+        "action_tasks": "Tasques del Dia",
+        "action_donation": "Donació Exprés",
+        "action_compliance": "Compliment Legal",
+        "action_reports": "Informes Globals",
+        "analytics_title": "Anàlisi Predictiva de Negoci",
+        "analytics_subtitle": "Predicció de vendes i demanda basada en TimesFM AI"
     },
     "kpi": {
         "stock_value": "Valor d'Estoc",
@@ -701,5 +726,53 @@
                 "error_run": "Error en executar"
             }
         }
+    },
+    "sustainability_page": {
+        "title": "Sostenibilitat",
+        "loading_inventory": "Carregant inventari crític...",
+        "no_expiring": "Sense productes pròxims a caducar",
+        "no_expiring_desc": "El sistema monitora l'inventari en temps real a través de la integració POS.",
+        "kpi": {
+            "co2_label": "CO₂ EVITAT",
+            "co2_tip": "Estimat: 2.5 kg CO₂eq per kg d'aliment rescatat",
+            "waste_label": "MINVA REGISTRADA",
+            "waste_tip": "Total registrat en el registre de minves del mes en curs",
+            "donations_label": "ALIMENTS DONATS",
+            "donations_tip": "Total de kg donats aquest mes",
+            "value_label": "VALOR RESCATAT",
+            "value_tip": "Valor econòmic dels productes donats (evitat com a pèrdua)"
+        }
+    },
+    "legal_page": {
+        "title": "Compliment Legal (Llei 1/2025)",
+        "risk_score_title": "Puntuació de Risc Regulatori",
+        "risk_score_value": "Mitjà (45/100)",
+        "risk_fines": "Multes potencials: 2.001 € - 60.000 €",
+        "risk_reason": "Per què? Falten rebuts de donació del mes passat.",
+        "alerts_title": "Alertes d'Incompliment",
+        "alert_quota_title": "Quota Obligatòria de Donació No Complerta",
+        "alert_quota_desc": "Has donat el 12% de l'excedent. La llei exigeix el 20% per al teu nivell.",
+        "alert_audit_title": "Informe d'Auditoria Pendent",
+        "alert_audit_desc": "L'informe anual d'auditoria de residus venç en 15 dies.",
+        "documents_title": "Documents Legals",
+        "documents_desc": "Gestiona els teus plans de prevenció i auditories.",
+        "generate_plan_btn": "Generar Pla",
+        "generate_plan_dialog_title": "Generar Pla de Prevenció",
+        "generate_plan_dialog_desc": "Això generarà un nou Pla de Prevenció de Malbaratament Alimentari basat en el teu inventari i dades de vendes actuals, complint amb les regulacions locals.",
+        "cancel": "Cancel·lar",
+        "generate": "Generar",
+        "table_type": "Tipus",
+        "table_period": "Període",
+        "table_status": "Estat",
+        "table_date": "Data",
+        "table_actions": "Accions",
+        "table_loading": "Carregant...",
+        "table_empty": "No s'han trobat documents.",
+        "traceability_title": "Registre Complet de Traçabilitat",
+        "traceability_desc": "Rastreja cada article des de l'entrada fins a la sortida (Venda, Donació o Malbaratament)",
+        "sample_batch": "Alvocats Orgànics (50kg)",
+        "sample_sold": "30kg Venuts",
+        "sample_donated": "15kg Donats",
+        "sample_waste": "5kg Malbaratament"
     }
 }

@@ -65,7 +65,7 @@ const InventoryOptimizerCard = ({ isLoading: externalLoading }: InventoryOptimiz
 
   if (isLoading) {
     return (
-      <Card className="apple-card">
+      <Card className="glass-card">
         <CardHeader>
           <CardTitle>{t('cards.inventory_optimizer.title')}</CardTitle>
           <p className="text-sm text-muted-foreground">
@@ -129,7 +129,7 @@ const InventoryOptimizerCard = ({ isLoading: externalLoading }: InventoryOptimiz
   }
 
   return (
-    <Card className="apple-card">
+    <Card className="glass-card">
       <CardHeader>
         <div className="flex items-start justify-between">
           <div className="space-y-1">

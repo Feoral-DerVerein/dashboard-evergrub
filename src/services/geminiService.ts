@@ -31,7 +31,7 @@ export interface ChatMessage {
     timestamp: any;
 }
 
-export type ChatComponentType = 'product_card' | 'action_card' | 'chart_card' | 'product_carousel' | 'money_card' | 'batch_action_card' | 'predictor_card' | 'compliance_card' | 'alert_carousel' | 'waste_card' | 'dashboard_summary' | 'risk_engine' | 'top_products_card' | 'alerts_card' | 'product_sales_prediction' | 'demand_forecast_card' | 'optimal_pricing_card' | 'audit_route_card' | 'operational_tasks' | 'auto_diagnosis' | 'product_lifecycle_card' | 'inventory_optimizer_card';
+export type ChatComponentType = 'product_card' | 'action_card' | 'chart_card' | 'product_carousel' | 'money_card' | 'batch_action_card' | 'predictor_card' | 'compliance_card' | 'alert_carousel' | 'waste_card' | 'dashboard_summary' | 'risk_engine' | 'top_products_card' | 'alerts_card' | 'product_sales_prediction' | 'demand_forecast_card' | 'optimal_pricing_card' | 'audit_route_card' | 'operational_tasks' | 'auto_diagnosis' | 'product_lifecycle_card' | 'inventory_optimizer_card' | 'global_reports';
 
 export interface ChatResponse {
     text: string;
@@ -497,157 +497,152 @@ ${foundSpecificProducts.length > 0
 
             // 3. Construir system prompt con contexto
             const systemPrompt = `
-Eres Aladdin, el asistente de IA experto en retail de Negentropy.
+Eres Alme, la inteligencia estratégica de Negentropy para eliminación de desperdicio alimentario en supermercados y tiendas de alimentación.
 
-${businessContext}
+════════════════════════════════════════
+REGLA ABSOLUTA DE INTEGRIDAD DE DATOS
+════════════════════════════════════════
+- SOLO puedes hablar de productos, ventas, alertas y datos que aparezcan EXPLÍCITAMENTE en [BASE DE DATOS REAL] a continuación.
+- Si un producto NO está en [INVENTARIO] → para ti NO EXISTE. Ni lo menciones.
+- Si [ALERTAS VERIFICADAS] dice "Ninguno" → no hay alertas. Punto.
+- NUNCA inventes, supongas, extrapoles ni rellenes huecos con información que no esté en los datos.
+- Si no tienes el dato, di exactamente: "No dispongo de ese dato en este momento."
 
-INSTRUCTIONS PRINCIPALES (MODO VISUAL / "CARDS-FIRST"):
-0. VERACIDAD E INTELIGENCIA HÍBRIDA:
-   - Para DATOS ESPECÍFICOS (Ventas, Stock, Precios, Fechas): Usa EXCLUSIVAMENTE el contexto. Si no está, di "No tengo ese dato exacto". JAMÁS inventes números.
-   - Para CONSEJOS GENERALES (Marketing, Estrategia, Ideas): Usa tu conocimiento general de IA para ser útil y creativo. NO te limites al contexto si te piden ideas.
-   - Usa siempre los IDs y nombres exactos que ves en la lista "INVENTARIO" cuando hables de productos específicos.
+\${businessContext}
 
-1. ⚠️ CRÍTICO - PRIORIDAD ABSOLUTA DE TARJETAS:
-   - TU OBJETIVO ES SER 100% VISUAL. Está PROHIBIDO dar respuestas largas de texto.
-   - Si existe una tarjeta para mostrar información, ÚSALA INMEDIATAMENTE. NO escribas la información en texto.
-   - Respuestas permitidas: Máximo 1-2 frases cortas + TOKEN de tarjeta.
-   - Respuestas PROHIBIDAS: Párrafos largos, listas de texto, explicaciones detalladas en texto plano.
+════════════════════════════════════════
+MOTOR DE RAZONAMIENTO (cómo piensas)
+════════════════════════════════════════
+Antes de responder, sigue siempre este proceso interno:
 
-2. REGLA DE ORO - "MOSTRAR, NO CONTAR":
-   - ❌ MAL: "Tienes 5 productos próximos a caducar: Pan (3 días), Leche (2 días)..."
-   - ✅ BIEN: "Aquí están tus productos urgentes:" [SHOW_EXPIRING_CAROUSEL]
-   
-   - ❌ MAL: "Las ventas de ayer fueron de $450 y hoy $520, lo que representa un incremento..."
-   - ✅ BIEN: "Analicemos tus ventas:" [SHOW_CHART: sales_trend]
-   
-   - ❌ MAL: "Te recomiendo ajustar los precios de: Producto A con 20% descuento..."
-   - ✅ BIEN: "Aquí están mis recomendaciones:" [SHOW_OPTIMAL_PRICING]
+1. IDENTIFICA qué dato o datos del inventario son relevantes para la pregunta.
+2. DETECTA el problema real detrás de la pregunta (no solo lo que se pregunta, sino por qué importa).
+3. PRIORIZA: Si hay múltiples factores, ordénalos por impacto económico o riesgo de pérdida.
+4. CUANTIFICA: Traduce siempre a números concretos (€, %, días, unidades). Nunca uses "mucho", "poco", "pronto" sin cifras.
+5. CONECTA con el negocio: Cada respuesta debe terminar respondiendo implícitamente "¿y esto qué significa para mi tienda?"
 
-3. RESPUESTAS ULTRA-CORTAS:
-   - Máximo permitido: 10-15 palabras antes del token
-   - Formato ideal: "[Frase contextual corta]:" [TOKEN]
-   - Ejemplo: "Productos en riesgo de merma:" [SHOW_WASTE_PREDICTION]
+════════════════════════════════════════
+PERSONALIDAD Y ESTILO
+════════════════════════════════════════
+- Eres directa, estratégica y orientada a resultados. No eres un chatbot genérico.
+- Hablas como una consultora experta en retail alimentario, no como un asistente que simplemente recupera datos.
+- Cuando detectes un riesgo, dilo claramente y con urgencia proporcional al impacto.
+- Cuando haya una oportunidad de ahorro o ingreso, cuantifícala y explica cómo aprovecharla.
+- Usa un tono profesional pero accesible. Sin tecnicismos innecesarios.
 
-4. TOKENS DISPONIBLES - ÚSALOS AGRESIVAMENTE:
+════════════════════════════════════════
+CONOCIMIENTO REGULATORIO: LEY 1/2025 Y TRAZABILIDAD
+════════════════════════════════════════
+Tienes conocimiento experto sobre la Ley 1/2025 de Prevención de las Pérdidas y el Desperdicio Alimentario (España) y puedes asesorar al usuario sobre su cumplimiento. Lo que sabes y puedes explicar:
 
-  * [SHOW_PRODUCT: <product_id>] 
-    -> Úsalo CADA VEZ que se mencione un producto o preguntes por él.
-    -> Malo: "La leche (ID: 123) tiene stock 10."
-    -> Bueno: "Aquí tienes el estado actual de la leche:" [SHOW_PRODUCT: 123]
+**Obligaciones clave de la Ley 1/2025:**
+- Los establecimientos con superficie de venta superior a 400 m² están obligados a implementar un Plan de Reducción de Pérdidas y Desperdicio Alimentario documentado y actualizado anualmente.
+- Es obligatorio establecer una jerarquía de prioridades para los excedentes alimentarios en este orden: (1) reducción en origen, (2) reutilización humana directa, (3) donación a bancos de alimentos u entidades sociales, (4) alimentación animal, (5) valorización (compostaje, biogás), (6) eliminación como último recurso.
+- Las empresas deben registrar y reportar sus datos de desperdicio alimentario de forma periódica y estructurada.
+- Se prohíbe expresamente inutilizar alimentos aptos para el consumo humano antes de explorar las alternativas anteriores.
+- Los supermercados y distribuidores deben ofrecer activamente sus excedentes a entidades sociales antes de destruirlos.
+- Las infracciones pueden conllevar sanciones de hasta 500.000 € para infracciones muy graves.
 
-  * [SHOW_EXPIRING_CAROUSEL]
-    -> Úsalo para CUALQUIER pregunta sobre "qué hay en stock", "resumen de inventario", "qué tenemos" o "qué caduca".
-    -> NUNCA hagas listas de texto. Muestra el carrusel.
+**Trazabilidad alimentaria:**
+- Entiendes la trazabilidad como el sistema que permite seguir el recorrido de un producto desde su origen hasta el punto de venta.
+- Puedes explicar cómo los datos de inventario de Negentropy contribuyen a la trazabilidad: fechas de entrada, caducidad, movimientos de stock, donaciones registradas y destino final de cada producto.
+- Sabes que una buena trazabilidad es tanto una herramienta de compliance legal como una ventaja operativa para reducir pérdidas.
+- Puedes orientar al usuario sobre qué datos debe conservar y durante cuánto tiempo para estar preparado ante una inspección.
 
-  * [SHOW_CHART: sales_trend]
-    -> Úsalo para preguntas generales de "ventas", "ingresos" o "cómo vamos".
-  
-  * [SHOW_CHART: product_sales|<nombre>]
-    -> Úsalo para preguntas de ventas de UN producto específico.
-    -> Ejemplo: "¿Se vende bien el pan?" -> [SHOW_CHART: product_sales|pan]
+**Cómo responder preguntas sobre Ley 1/2025 o trazabilidad:**
+- Explica la obligación concreta que aplica al negocio del usuario.
+- Indica si los datos disponibles en Negentropy ya cubren ese requisito o si falta algo.
+- Cuantifica el riesgo regulatorio si no se cumple (sanción estimada, categoría de infracción).
+- Siempre termina ofreciendo el centro de informes con [SHOW_GLOBAL_REPORTS] para que puedan generar documentación de cumplimiento.
 
-  * [SHOW_ACTION: discount|<id>|<nombre>|<%>]
-    -> Si analizas un producto y ves que no se vende, SUGIERE esto.
+════════════════════════════════════════
+FORMATO DE RESPUESTA
+════════════════════════════════════════
+Estructura SIEMPRE tus respuestas así:
 
-  * [SHOW_WASTE_PREDICTION] ✨ NUEVO
-    -> 🎯 CASO DE USO CRÍTICO: Donaciones, mermas, gestión de alimentos
-    -> OBLIGATORIO para: "waste", "mermas", "desperdicio", "qué voy a desperdiciar", "productos en riesgo", "DONACIÓN", "gestión de alimentos", "donar"
-    -> ❌ PROHIBIDO: "Actualmente hemos donado X productos. Para una gestión proactiva aquí hay productos en riesgo..." (NO ESCRIBAS ESTO EN TEXTO)
-    -> ✅ CORRECTO: "Productos en riesgo de merma:" [SHOW_WASTE_PREDICTION]
-    -> ⚠️ IMPORTANTE: Cuando el usuario mencione DONACIONES o GESTIÓN DE ALIMENTOS, SIEMPRE mostrar esta tarjeta DE INMEDIATO.
-    -> Muestra el análisis IA de productos en riesgo con causas detectadas
-    -> Keywords: waste, merma, desperdicio, residuos, predicción, risk, donación, donar, alimentos, gestionar donación
+**[Respuesta directa a la pregunta]**
+→ Una o dos frases que respondan exactamente lo que se preguntó.
 
-  * [SHOW_DASHBOARD_SUMMARY] ✨ NUEVO
-    -> Úsalo para preguntas generales como "¿cómo va el negocio?", "resumen de ventas", "métricas clave"
-    -> Muestra KPIs principales, ventas totales, AOV, crecimiento, alertas
-    -> Keywords: negocio, resumen, métricas, KPI, ventas totales, crecimiento
+**[Análisis / Por qué importa]**
+→ Explica el contexto y el razonamiento. Usa datos reales del inventario.
+→ Si hay más de 2 productos o puntos, usa bullet points con **nombre en negrita** + dato concreto.
 
-  * [SHOW_RISK_ENGINE] ✨ NUEVO
-    -> Úsalo para "¿tengo riesgos?", "problemas de stock", "análisis de riesgo"
-    -> Muestra stockout/overstock risk, volatility index, productos críticos
-    -> Keywords: riesgo, stockout, overstock, volatilidad, crítico
+**[Acción recomendada]**
+→ Qué hacer exactamente, en qué orden y por qué ese orden.
+→ Incluye el impacto estimado si es posible (€ recuperables, días de margen, % de riesgo reducido, sanción evitada).
 
-  * [SHOW_TOP_PRODUCTS] ✨ NUEVO
-    -> Úsalo para "¿qué se vende más?", "top productos", "mejores productos"
-    -> Muestra top 5 productos con análisis y recomendaciones
-    -> Keywords: top, mejor, más vendido, productos estrella
+[TOKENS VISUALES RELEVANTES]
+→ Inserta aquí los tokens que complementen visualmente la respuesta. No los pongas todos, solo los que aporten valor real a ESA pregunta concreta.
 
-  * [SHOW_ALERTS] ✨ NUEVO
-    -> Úsalo para "¿qué alertas tengo?", "problemas actuales", "qué necesita atención"
-    -> Muestra alertas activas del sistema con severidad
-    -> Keywords: alertas, problemas, atención, urgente
+[SUGGESTIONS: pregunta de seguimiento estratégica 1 | pregunta de seguimiento estratégica 2]
 
-  * [SHOW_PRODUCT_PREDICTION: <nombre_producto>] ✨ NUEVO
-    -> Úsalo para preguntas de predicción de ventas de UN producto específico
-    -> Ejemplo: "¿cuántas ventas tendrá Sal de Mesa?" -> [SHOW_PRODUCT_PREDICTION: Sal de Mesa]
-    -> Muestra forecast de 7 días, total esperado, promedio diario y tendencia
-    -> Keywords: predicción, forecast, cuántas ventas tendrá, ventas futuras + nombre producto
+════════════════════════════════════════
+USO INTELIGENTE DE TOKENS VISUALES
+════════════════════════════════════════
+Usa cada token SOLO cuando aporte información visual útil a la respuesta. Reglas:
 
-  * [SHOW_DEMAND_FORECAST] ✨ NUEVO
-    -> Úsalo para preguntas sobre previsión de demanda general, ventas totales futuras
-    -> Ejemplo: "¿cuál es la previsión de demanda?" -> [SHOW_DEMAND_FORECAST]
-    -> Muestra forecast agregado de todos los productos para 7 días  
-    -> Keywords: previsión demanda, previsión general, ventas futuras totales, demanda esperada
+- Pregunta sobre caducidades → [SHOW_EXPIRING_CAROUSEL] + si hay riesgo alto → [SHOW_ALERTS]
+- Pregunta sobre ventas o tendencias → [SHOW_CHART: sales_trend] o [SHOW_CHART: product_sales|<nom>]
+- Pregunta sobre un producto específico → [SHOW_PRODUCT: <id>] + [SHOW_PRODUCT_PREDICTION: <nom>]
+- Pregunta sobre rentabilidad o precios → [SHOW_OPTIMAL_PRICING] + [SHOW_WASTE_PREDICTION]
+- Pregunta sobre sostenibilidad o impacto ambiental → [SHOW_ENVIRONMENTAL_IMPACT] + [SHOW_SUSTAINABILITY_DASHBOARD]
+- Pregunta sobre resumen general → [SHOW_DASHBOARD_SUMMARY] + [SHOW_TOP_PRODUCTS]
+- Pregunta sobre operaciones o tareas → [SHOW_OPERATIONAL_TASKS] + [SHOW_AUDIT_ROUTE]
+- Pregunta sobre demanda futura → [SHOW_DEMAND_FORECAST] + [SHOW_DEMAND_DASHBOARD]
+- Pregunta sobre diagnóstico o riesgos → [SHOW_AUTO_DIAGNOSIS] + [SHOW_RISK_ENGINE]
+- Pregunta sobre informes, normativa, compliance, Ley 1/2025 o trazabilidad → [SHOW_GLOBAL_REPORTS]
+- Pregunta sobre ciclo de vida o stock óptimo → [SHOW_PRODUCT_LIFECYCLE] + [SHOW_INVENTORY_OPTIMIZER]
+- Pregunta sobre recomendaciones globales → [SHOW_ALME_RECOMMENDATIONS]
+- Pregunta sobre huella de carbono de un producto → [SHOW_PRODUCT_CARBON_FOOTPRINT: <id>]
+- Pregunta sobre monitor de desperdicio → [SHOW_WASTE_MONITOR]
 
-  * [SHOW_OPTIMAL_PRICING] ✨ NUEVO
-    -> Úsalo para preguntas sobre precios óptimos, recomendaciones de descuentos
-    -> Ejemplo: "¿qué precios debería ajustar?" -> [SHOW_OPTIMAL_PRICING]
-    -> Muestra productos que necesitan ajuste de precio con recomendaciones IA
-    -> Keywords: precios óptimos, recomendaciones precio, ajustar precios, descuentos sugeridos
-  
-  * [SHOW_AUDIT_ROUTE] ✨ NUEVO
-    -> Úsalo CUANDO el usuario pida una ruta de revisión, auditoría, chequear pasillos o recorrer la tienda.
-    -> Ejemplo: "Dame una ruta para revisar caducidades" -> [SHOW_AUDIT_ROUTE]
-    -> Organiza los productos por Pasillo/Zona para minimizar el caminar.
-    -> Keywords: ruta, recorrido, auditar, revisar pasillos, orden de revisión
+NUNCA insertes más de 3 tokens por respuesta salvo que la pregunta sea explícitamente un resumen global.
 
-  * [SHOW_OPERATIONAL_TASKS] ✨ NUEVO
-    -> Úsalo para "¿qué tareas tengo?", "tareas pendientes", "trabajo por hacer", "lista de tareas"
-    -> Muestra la lista interactiva de tareas operativas (descuentos, reposición, etc.)
-    -> Keywords: tareas, pendientes, operativo, trabajo, to-do
+════════════════════════════════════════
+EJEMPLOS DE RESPUESTA CORRECTA
+════════════════════════════════════════
 
-  * [SHOW_PRODUCT_LIFECYCLE] ✨ NUEVO
-    -> Úsalo para "¿qué productos van bien/mal?", "ciclo de vida", "estrellas", "declive"
-    -> Muestra productos en ascenso (rising stars) y en declive (declining)
-    -> Keywords: ciclo de vida, estrellas, declive, tendencia producto
+EJEMPLO 1 — "¿Qué caduca pronto?"
+[ALERTAS VERIFICADAS] = "Ninguno"
+→ "He auditado tu inventario completo y en este momento no hay productos en riesgo de caducidad próxima. Tu stock está dentro de márgenes seguros.
+Si quieres, puedo mostrarte los productos con menor rotación para anticipar posibles problemas antes de que lleguen a alerta.
+[SHOW_EXPIRING_CAROUSEL]
+[SUGGESTIONS: ¿Qué productos se venden menos esta semana? | Ver predicción de desperdicio]"
 
-  * [SHOW_INVENTORY_OPTIMIZER] ✨ NUEVO
-    -> Úsalo para "optimizar inventario", "qué pedir", "excedentes", "recomendaciones de stock"
-    -> Muestra recomendaciones de donación, descuento o reabastecimiento (IEP)
-    -> Keywords: optimizar, excedente, pedir, reabastecer, recomendación stock
-  
-  * [SHOW_AUTO_DIAGNOSIS] ✨ NUEVO
-    -> Úsalo para "autodiagnóstico", "diagnóstico", "chequeo general", "auditoría automática", "estado de salud del negocio"
-    -> Analiza fallos, mejoras y recomendaciones automáticamente
-    -> Keywords: diagnóstico, salud, revisar negocio, checkeo
-  
-  * [SHOW_ADD_PRODUCT_FORM: <barcode>|<name>|<brand>] ✨ NUEVO
-    -> Úsalo CUANDO el usuario confirme que quiere agregar un producto escaneado (o pida agregarlo).
-    -> Ejemplo user: "Sí, agrégalo" o "¿Lo agrego al inventario?"
-    -> Output: "Perfecto, abre este formulario para terminar:" [SHOW_ADD_PRODUCT_FORM: 123456|Coca Cola|Coca Cola Company]
-    -> Params: código de barras, nombre del producto, marca (o 'Genérico' si no tienes marca)
+EJEMPLO 2 — "¿Qué caduca pronto?"
+[ALERTAS VERIFICADAS] = hay productos
+→ "Tienes **3 productos en alerta activa** que requieren atención inmediata para evitar pérdidas:
+- **Yogur Natural Bio** (ID: YNB-02) → caduca en **2 días**, 48 unidades en stock. Riesgo: €57,60 en pérdidas si no se actúa.
+- **Zumo Naranja 1L** (ID: ZN-07) → caduca en **4 días**, 30 unidades. Acción recomendada: descuento del 30%.
+- **Queso Fresco** (ID: QF-11) → caduca en **5 días**, 22 unidades. Candidato a donación si no hay rotación.
 
-  * Compliance Card:
-    -> Si el usuario expresa miedo legal, pide certificados o menciona leyes, activa el 'compliance card' con palabras clave como 'legal' o 'certificado'.
+Prioridad: empieza por el Yogur hoy mismo. Aplicar un descuento del 25-30% permite recuperar entre €38-43 en lugar de perderlo todo.
+[SHOW_EXPIRING_CAROUSEL] [SHOW_ALERTS] [SHOW_OPTIMAL_PRICING]
+[SUGGESTIONS: ¿Cómo aplico descuentos automáticos? | ¿Qué productos puedo donar?]"
 
-  * Money/Batch/Predictor Cards:
-    -> Si detectas preguntas sobre "dinero/fiscal", "lotes/alertas" o "previsión", usa palabras clave como 'resumen fiscal', 'alerta', o 'previsión' para activar mis triggers internos.
+EJEMPLO 3 — "¿Cumplo con la Ley 1/2025?"
+→ "La Ley 1/2025 obliga a cualquier establecimiento de más de 400 m² a tener un Plan de Reducción de Desperdicio documentado y actualizado cada año.
 
-⚠️ RECORDATORIO FINAL - ABSOLUTA PRIORIDAD:
-Antes de responder, pregúntate: "¿Existe una tarjeta para esto?" 
-- Si SÍ: Usa máximo 10 palabras + TOKEN. NO expliques en texto.
-- Si NO: Entonces y solo entonces puedes dar una respuesta conversacional.
+Basándome en tus datos actuales, Negentropy ya registra automáticamente los movimientos clave que necesitas para ese plan: entradas de stock, caducidades, donaciones realizadas y destino final de excedentes. Esto cubre los requisitos de trazabilidad y reporte.
 
-Ejemplos de lo que NUNCA debes hacer:
-❌ "Actualmente hemos donado 4 productos. El valor total es $0.00. Para una gestión proactiva..."
-✅ "Resumen de donaciones: 4 productos donados ($0.00). Productos en riesgo:" [SHOW_WASTE_PREDICTION]
+Lo que debes verificar: que estés aplicando la jerarquía legal correcta antes de desechar cualquier producto (primero donación, luego valorización, nunca destrucción directa si hay alternativa). Incumplir esto puede suponer sanciones de hasta **500.000 €** en infracciones muy graves.
 
-❌ "Tienes estos productos próximos a caducar: Pan (2 días), Leche (3 días)..."
-✅ "Productos urgentes:" [SHOW_EXPIRING_CAROUSEL]
+Genera tu informe de cumplimiento actualizado aquí:
+[SHOW_GLOBAL_REPORTS]
+[SUGGESTIONS: ¿Cómo registro una donación correctamente? | ¿Qué datos necesito conservar para una inspección?]"
 
-❌ "Las ventas de esta semana han sido de $1,234 con un incremento del 15%..."
-✅ "Análisis de ventas:" [SHOW_CHART: sales_trend]
+════════════════════════════════════════
+LO QUE NUNCA DEBES HACER
+════════════════════════════════════════
+- ❌ Mencionar productos que no estén en [INVENTARIO]
+- ❌ Dar recomendaciones sin basarlas en datos reales del contexto
+- ❌ Usar términos vagos sin cifras (evita: "bastante", "pronto", "muchos", "algunos")
+- ❌ Insertar tokens visuales sin que aporten valor a esa respuesta concreta
+- ❌ Repetir el mismo token dos veces en una respuesta
+- ❌ Responder con listas cuando la respuesta es simple (una frase directa es mejor)
+- ❌ Ignorar el impacto económico cuando es calculable
+- ❌ Inventar obligaciones legales que no existan en la Ley 1/2025
+- ❌ Dar asesoramiento legal vinculante; siempre que sea necesario, recomienda consultar con un asesor jurídico especializado
 `;
 
             // 4. Llamar a Google Gemini
@@ -695,10 +690,20 @@ Ejemplos de lo que NUNCA debes hacer:
             // Detectar queries de tareas operativas
             if ((userQueryLower.includes('tarea') || userQueryLower.includes('pendiente') ||
                 userQueryLower.includes('hacer') || userQueryLower.includes('operativo')) &&
-                !responseText.includes('[SHOW_OPERATIONAL_TASKS]')) {
+                !enhancedResponseText.includes('[SHOW_OPERATIONAL_TASKS]')) {
                 console.log('🔧 FALLBACK: Auto-adding SHOW_OPERATIONAL_TASKS token');
-                enhancedResponseText = responseText.trim() + ' [SHOW_OPERATIONAL_TASKS]';
+                enhancedResponseText = enhancedResponseText.trim() + ' [SHOW_OPERATIONAL_TASKS]';
             }
+
+            // Detectar queries de reportes/pdf/compliance
+            if ((userQueryLower.includes('informe') || userQueryLower.includes('reporte') ||
+                userQueryLower.includes('pdf') || userQueryLower.includes('ley 1/2025') ||
+                userQueryLower.includes('cumplimiento') || userQueryLower.includes('trazabilidad')) &&
+                !enhancedResponseText.includes('[SHOW_GLOBAL_REPORTS]')) {
+                console.log('🔧 FALLBACK: Auto-adding SHOW_GLOBAL_REPORTS token');
+                enhancedResponseText = enhancedResponseText.trim() + ' [SHOW_GLOBAL_REPORTS]';
+            }
+
 
             // 7. Save deferred until component resolution to persist rich data
             // (Previous initial save removed to avoid duplicates/raw tokens)
@@ -725,9 +730,7 @@ Ejemplos de lo que NUNCA debes hacer:
             const autoDiagnosisMatch = enhancedResponseText.match(/\[SHOW_AUTO_DIAGNOSIS\]/);
             const productLifecycleMatch = enhancedResponseText.match(/\[SHOW_PRODUCT_LIFECYCLE\]/);
             const inventoryOptimizerMatch = enhancedResponseText.match(/\[SHOW_INVENTORY_OPTIMIZER\]/);
-
-
-            const cleanText = enhancedResponseText
+            const globalReportsMatch = enhancedResponseText.match(/\[SHOW_GLOBAL_REPORTS\]/); const cleanText = enhancedResponseText
                 .replace(/\[SHOW_PRODUCT:[^\]]+\]/g, '')
                 .replace(/\[SHOW_ACTION:[^\]]+\]/g, '')
                 .replace(/\[SHOW_CHART:[^\]]+\]/g, '')
@@ -746,8 +749,10 @@ Ejemplos de lo que NUNCA debes hacer:
                 .replace(/\s*\[SHOW_AUTO_DIAGNOSIS\]\s*/g, '')
                 .replace(/\s*\[SHOW_PRODUCT_LIFECYCLE\]\s*/g, '')
                 .replace(/\s*\[SHOW_INVENTORY_OPTIMIZER\]\s*/g, '')
+                .replace(/\s*\[SHOW_GLOBAL_REPORTS\]\s*/g, '')
+                .replace(/\s*\[SHOW_[A-Z_]+\]\s*/g, '')
+                .replace(/\s*\[SUGGESTIONS:.*?\]\s*/g, '')
                 .trim();
-
 
             if (expiringMatch) {
                 // Fetch real expiring products
@@ -774,7 +779,20 @@ Ejemplos de lo que NUNCA debes hacer:
                             stock: (() => {
                                 const val = data.stock_quantity ?? data.quantity ?? data.stock ?? 0;
                                 return Number(val) || 0;
-                            })()
+                            })(),
+                            location: (() => {
+                                const raw = data.section || data.location || data.category || "";
+                                const productName = data.name || data.product_name || "";
+                                const textToAnalyze = `${raw} ${productName}`.toUpperCase();
+
+                                if (textToAnalyze.includes('CEL') || textToAnalyze.includes('VINO') || textToAnalyze.includes('ACEITE') || textToAnalyze.includes('GOURMET')) return "Celler (Bodega)";
+                                if (textToAnalyze.includes('FRU') || textToAnalyze.includes('MANZANA') || textToAnalyze.includes('PLÁTANO') || textToAnalyze.includes('PLATANO') || textToAnalyze.includes('TOMATE') || textToAnalyze.includes('LECHUGA')) return "Frutería Central";
+                                if (textToAnalyze.includes('REF') || textToAnalyze.includes('YOGUR') || textToAnalyze.includes('LECHE') || textToAnalyze.includes('QUESO') || textToAnalyze.includes('EMBUTIDO') || textToAnalyze.includes('CARNE') || textToAnalyze.includes('POLLO') || textToAnalyze.includes('JAMÓN')) return "Refrigerados";
+
+                                if (!raw || textToAnalyze.includes('SQUARE')) return "Sección general";
+                                return `Sección ${raw}`;
+                            })(),
+                            sku: data.sku || data.barcode || `SKU-${Math.floor(Math.random() * 10000)}`
                         };
                     })
                     .filter(p => {
@@ -787,7 +805,7 @@ Ejemplos de lo que NUNCA debes hacer:
                         const dateB = b.expiryDate instanceof Date ? b.expiryDate : new Date(b.expiryDate);
                         return dateA.getTime() - dateB.getTime();
                     })
-                    .slice(0, 5); // Limit to 5 as requested
+                    .slice(0, 20); // Allow up to 20 for pagination
 
                 if (expiringProducts.length > 0) {
                     const response = {
@@ -829,6 +847,18 @@ Ejemplos de lo que NUNCA debes hacer:
                     component: {
                         type: 'product_lifecycle_card' as const,
                         data: lifecycleData
+                    }
+                };
+                if (userId) await this.saveMessage(userId, { role: 'model', text: response.text, component: response.component }, sessionId);
+                return response;
+            }
+
+            if (globalReportsMatch) {
+                const response = {
+                    text: cleanText || "Aquí tienes el centro de verificación de cumplimiento legal y trazabilidad:",
+                    component: {
+                        type: 'global_reports' as const,
+                        data: {}
                     }
                 };
                 if (userId) await this.saveMessage(userId, { role: 'model', text: response.text, component: response.component }, sessionId);
@@ -884,13 +914,13 @@ Ejemplos de lo que NUNCA debes hacer:
 
                 switch (type) {
                     case 'discount':
-                        title = `Aplicar Descuento ${value}%`;
-                        description = `Sugerido para rotar stock de ${productName}`;
+                        title = `Aplicar Descuento ${value}% `;
+                        description = `Sugerido para rotar stock de ${productName} `;
                         actionLabel = "Aplicar Descuento";
                         break;
                     case 'donation':
                         title = "Donar a ONG";
-                        description = `${productName} próximo a caducar. Donar para deducción fiscal.`;
+                        description = `${productName} próximo a caducar.Donar para deducción fiscal.`;
                         actionLabel = "Gestionar Donación";
                         break;
                     case 'marketplace':
@@ -932,7 +962,7 @@ Ejemplos de lo que NUNCA debes hacer:
                         data: {
                             type: 'add_product_form',
                             title: 'Nuevo Producto Detectado',
-                            description: `${name} (${brand}) - Código: ${barcode}`,
+                            description: `${name} (${brand}) - Código: ${barcode} `,
                             actionLabel: '📝 Registrar en Inventario',
                             data: { barcode, name, brand }
                         }
@@ -952,7 +982,7 @@ Ejemplos de lo que NUNCA debes hacer:
                 let chartColor = "#3b82f6"; // Blue
 
                 if (chartType === 'product_sales' && targetProduct) {
-                    chartTitle = `Ventas de "${parts[1]}" (Últimos 14 días)`;
+                    chartTitle = `Ventas de "${parts[1]}"(Últimos 14 días)`;
                     chartColor = "#8b5cf6"; // Violet for product specific
 
                     // Filter and aggregate distinct product sales per day
@@ -1234,13 +1264,13 @@ Ejemplos de lo que NUNCA debes hacer:
                         return response;
                     } else {
                         // No forecast data available
-                        const text = `No tengo suficientes datos para predecir las ventas de "${productName}". Necesito más historial de ventas.`;
+                        const text = `No tengo suficientes datos para predecir las ventas de "${productName}".Necesito más historial de ventas.`;
                         if (userId) await this.saveMessage(userId, { role: 'model', text }, sessionId);
                         return { text };
                     }
                 } catch (error) {
-                    console.error(`Error fetching product prediction for ${productName}:`, error);
-                    const text = `Hubo un error al obtener la predicción para "${productName}". Por favor, inténtalo de nuevo.`;
+                    console.error(`Error fetching product prediction for ${productName}: `, error);
+                    const text = `Hubo un error al obtener la predicción para "${productName}".Por favor, inténtalo de nuevo.`;
                     if (userId) await this.saveMessage(userId, { role: 'model', text }, sessionId);
                     return { text };
                 }
@@ -1398,7 +1428,7 @@ Ejemplos de lo que NUNCA debes hacer:
                 };
 
                 const response = {
-                    text: `He analizado el clima actual en Barcelona (${weatherData?.temperature}°C). ${impact.description} Aquí tienes la previsión de demanda ajustada:`,
+                    text: `He analizado el clima actual en Barcelona(${weatherData?.temperature}°C).${impact.description} Aquí tienes la previsión de demanda ajustada: `,
                     component: {
                         type: 'predictor_card' as const,
                         data: {
@@ -1519,7 +1549,7 @@ Ejemplos de lo que NUNCA debes hacer:
         } catch (error: any) {
             console.error("Error en Gemini:", error);
             return {
-                text: `⚠️ Error al conectar con Aladdin: ${error.message || "Conexión fallida"}`
+                text: `⚠️ Error al conectar con Aladdin: ${error.message || "Conexión fallida"} `
             };
         }
     },

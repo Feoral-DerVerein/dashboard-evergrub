@@ -53,10 +53,9 @@ export function AccountDropdown({ collapsed }: { collapsed?: boolean }) {
     }, [user?.uid]);
 
     const languages = [
-        { code: 'en', name: 'English' },
         { code: 'es', name: 'Español' },
         { code: 'ca', name: 'Català' },
-        { code: 'de', name: 'Deutsch' },
+        { code: 'en', name: 'English (UK)' },
     ];
 
     const handleLanguageChange = (langCode: string) => {

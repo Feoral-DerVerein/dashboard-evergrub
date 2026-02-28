@@ -10,7 +10,7 @@ export default function StockAlertsCard({ products }: StockAlertsCardProps) {
   const alerts = products.filter((p) => p.quantity > 0 && p.quantity <= 5).slice(0, 5);
 
   return (
-    <Card className="bg-white backdrop-blur-sm border border-gray-200">
+    <Card className="">
       <CardHeader>
         <CardTitle className="text-lg text-amber-900">Stock Alerts</CardTitle>
       </CardHeader>

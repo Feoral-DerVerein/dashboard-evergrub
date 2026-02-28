@@ -26,10 +26,10 @@ export interface ProductData {
 interface ChatProductCardProps {
     product: ProductData;
     onAction?: (action: string, product: ProductData) => void;
-    actions?: ('view' | 'donate' | 'marketplace' | 'register_waste' | 'flash_sale' | 'edit' | 'restock')[];
+    actions?: ('view' | 'donate' | 'marketplace' | 'register_waste' | 'flash_sale' | 'edit' | 'restock' | 'relocate')[];
 }
 
-export function ChatProductCard({ product, onAction, actions = ['view'] }: ChatProductCardProps) {
+export function ChatProductCard({ product, onAction, actions = ['relocate', 'donate', 'register_waste', 'flash_sale'] }: ChatProductCardProps) {
 
     // Helper to calculate days left
     const getDaysLeft = (dateInput: any) => {
@@ -89,7 +89,7 @@ export function ChatProductCard({ product, onAction, actions = ['view'] }: ChatP
     const { sku, location, risk, savings } = useMemo(() => {
         return {
             sku: product.sku || `SKU: ${product.name.substring(0, 3).toUpperCase()}-${Math.floor(Math.random() * 1000)}`,
-            location: product.location || "Cámara 2 - Pasillo B",
+            location: product.location || "Sección general",
             risk: product.wasteRisk || (daysLeft <= 2 ? 85 : daysLeft <= 5 ? 45 : 15),
             savings: product.taxSavings || (product.price * 0.35)
         };
@@ -100,15 +100,6 @@ export function ChatProductCard({ product, onAction, actions = ['view'] }: ChatP
             {/* Header / Status Bar */}
             <div className="flex justify-between items-start p-3 pb-0">
                 <div className="flex gap-3">
-                    {/* Product Thumbnail/Icon */}
-                    <div className="w-12 h-12 rounded-lg bg-gray-100 flex items-center justify-center shrink-0 border border-gray-200">
-                        {product.imageUrl ? (
-                            <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover rounded-lg" />
-                        ) : (
-                            <Package className="w-6 h-6 text-gray-400" />
-                        )}
-                    </div>
-
                     <div className="space-y-0.5">
                         <h3 className="font-semibold text-gray-900 leading-tight line-clamp-2" title={product.name}>
                             {product.name}
@@ -129,18 +120,18 @@ export function ChatProductCard({ product, onAction, actions = ['view'] }: ChatP
 
             <CardContent className="p-3 pt-3 space-y-3">
                 {/* Logistics Data */}
-                <div className="flex flex-wrap gap-y-1 gap-x-3 text-[10px] text-gray-500 bg-gray-50 p-2 rounded-md border border-gray-100">
-                    <div className="flex items-center gap-1">
-                        <Barcode className="w-3 h-3 text-gray-400" />
-                        <span>{sku}</span>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500 bg-slate-50/80 px-3 py-2.5 rounded-xl border border-slate-100">
+                    <div className="flex items-center gap-1.5">
+                        <Barcode className="w-4 h-4 text-slate-400 stroke-[1.5]" />
+                        <span className="font-medium text-slate-600">{sku}</span>
                     </div>
-                    <div className="flex items-center gap-1">
-                        <Package className="w-3 h-3 text-gray-400" />
-                        <span className="font-medium text-gray-700">{product.stock} u.</span>
+                    <div className="flex items-center gap-1.5 border-l border-slate-200 pl-4">
+                        <Package className="w-4 h-4 text-slate-400 stroke-[1.5]" />
+                        <span className="font-semibold text-slate-700">{product.stock} u.</span>
                     </div>
-                    <div className="flex items-center gap-1">
-                        <MapPin className="w-3 h-3 text-gray-400" />
-                        <span>{location}</span>
+                    <div className="flex items-center gap-1.5 border-l border-slate-200 pl-4">
+                        <MapPin className="w-4 h-4 text-slate-400 stroke-[1.5]" />
+                        <span className="font-medium text-slate-600">{location}</span>
                     </div>
                 </div>
 
@@ -164,97 +155,47 @@ export function ChatProductCard({ product, onAction, actions = ['view'] }: ChatP
                             </span>
                         </div>
                     </div>
-
-                    <div className="text-right w-1/3">
-                        <div className="text-[10px] text-gray-500 uppercase font-semibold tracking-wide flex items-center justify-end gap-1 mb-1">
-                            <span>Entropía (Riesgo)</span>
-                            <div title="Probabilidad calculada por PRIME-R de que este lote termine en desperdicio si no se actúa." className="cursor-help text-gray-400">
-                                <AlertCircle className="w-3 h-3" />
-                            </div>
-                        </div>
-
-                        <div className="relative pt-1">
-                            <div className="flex items-center justify-between text-[10px] font-mono text-gray-400 mb-0.5 px-0.5">
-                                <span>0%</span>
-                                <span className={cn("font-bold", risk > 70 ? "text-red-500" : risk > 40 ? "text-yellow-500" : "text-emerald-500")}>
-                                    {risk.toFixed(1)}%
-                                </span>
-                            </div>
-                            <div className="h-2 w-full bg-gray-100 rounded-full overflow-hidden border border-gray-200">
-                                <div
-                                    className={cn(
-                                        "h-full transition-all duration-500 rounded-full relative",
-                                        risk > 70 ? "bg-gradient-to-r from-orange-400 to-red-600" :
-                                            risk > 40 ? "bg-gradient-to-r from-yellow-300 to-orange-400" :
-                                                "bg-gradient-to-r from-emerald-300 to-emerald-500"
-                                    )}
-                                    style={{ width: `${risk}%` }}
-                                >
-                                    {/* Shimmer effect for high risk */}
-                                    {risk > 70 && (
-                                        <div className="absolute inset-0 bg-white/30 w-full animate-[shimmer_2s_infinite] skew-x-12 translate-x-[-150%]" />
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
                 </div>
             </CardContent>
 
             <CardFooter className="p-2 bg-gray-50/50 flex gap-2 border-t border-gray-100">
+                {actions.includes('relocate') && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="flex-1 h-8 text-[10px] px-1 font-medium border-emerald-600 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 transition-colors"
+                        onClick={() => onAction?.('relocate', product)}
+                    >
+                        Reubicación
+                    </Button>
+                )}
                 {actions.includes('donate') && (
                     <Button
                         size="sm"
                         variant="outline"
-                        className="flex-1 h-8 text-xs font-medium border-green-600 text-green-700 hover:bg-green-50 hover:text-green-800 transition-colors"
+                        className="flex-1 h-8 text-xs font-medium border-emerald-600 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 transition-colors"
                         onClick={() => onAction?.('donate', product)}
                     >
                         Donar
                     </Button>
                 )}
-                {actions.includes('marketplace') && (
+                {actions.includes('register_waste') && (
                     <Button
                         size="sm"
                         variant="outline"
-                        className="flex-1 h-8 text-xs font-medium border-green-600 text-green-700 hover:bg-green-50 hover:text-green-800 transition-colors"
+                        className="flex-1 h-8 text-xs font-medium border-emerald-600 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 transition-colors"
                         onClick={() => onAction?.('register_waste', product)}
                     >
-                        Registro
+                        Merma
                     </Button>
                 )}
                 {actions.includes('flash_sale') && (
                     <Button
                         size="sm"
-                        variant="outline"
-                        className="flex-1 h-8 text-xs font-medium border-green-600 text-green-700 hover:bg-green-50 hover:text-green-800 transition-colors"
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white flex-1 h-8 text-xs font-medium transition-colors"
                         onClick={() => onAction?.('flash_sale', product)}
                     >
                         Venta Flash
-                    </Button>
-                )}
-                {actions.includes('edit') && (
-                    <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-8 text-xs font-medium text-green-700 hover:bg-green-50 hover:text-green-900"
-                        onClick={() => onAction?.('edit', product)}
-                    >
-                        Editar
-                    </Button>
-                )}
-                {actions.includes('restock') && (
-                    <Button
-                        size="sm"
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white flex-1 h-8 text-xs font-medium transition-colors"
-                        onClick={() => onAction?.('restock', product)}
-                    >
-                        <ShoppingCart className="w-3 h-3 mr-1" />
-                        Restock
-                    </Button>
-                )}
-                {!actions.includes('donate') && !actions.includes('marketplace') && !actions.includes('flash_sale') && !actions.includes('restock') && (
-                    <Button size="sm" className="w-full h-8 text-xs" onClick={() => onAction?.('add_to_cart', product)}>
-                        <ShoppingCart className="w-3 h-3 mr-1" /> Añadir
                     </Button>
                 )}
             </CardFooter>
