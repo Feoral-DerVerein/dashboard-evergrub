@@ -183,6 +183,55 @@ export const geminiService = {
         }
     },
 
+    async checkProactiveAlerts(userId: string): Promise<ChatResponse | null> {
+        try {
+            const productsRef = collection(db, "products");
+            const q = query(productsRef, where("tenant_id", "==", userId));
+            const snap = await getDocs(q);
+
+            const today = new Date();
+            const nextWeek = new Date(today.getTime() + 14 * 24 * 60 * 60 * 1000);
+
+            const expiringProducts = snap.docs
+                .map(d => {
+                    const data = d.data() as any;
+                    const expVal = data.expiration_date || data.expiryDate;
+                    const expDate = expVal ? (expVal.toDate ? expVal.toDate() : new Date(expVal)) : new Date(3000, 0, 1);
+                    return { id: d.id, ...data, expiryDate: expDate };
+                })
+                .filter((p: any) => p.expiryDate && p.expiryDate <= nextWeek && p.expiryDate >= today && (p.stock_quantity > 0 || p.quantity > 0));
+
+            if (expiringProducts.length === 0) {
+                return null;
+            }
+
+            const prompt = `INSTRUCCIÓN PROACTIVA INTERNA: 
+            Eres Negentropy AI. Analizando los datos en segundo plano, he notado que hay ${expiringProducts.length} productos a punto de caducar esta semana (ej: ${expiringProducts[0].name || 'un producto'}).
+            
+            Redacta un mensaje CORTO de alerta Push (máximo 3 líneas) dirigido al usuario.
+            Debes sonarle como un asistente proactivo que se ha "despertado" para avisarle.
+            
+            IMPORTANTE: Termina el mensaje incluyendo exactamente el token: [SHOW_ALERTS]`;
+
+            const responseText = await callGemini(prompt, "Eres un asistente de retail proactivo.");
+
+            return {
+                text: responseText,
+                component: {
+                    type: 'alerts_card',
+                    data: expiringProducts.map(p => ({
+                        title: p.name || p.product_name,
+                        description: `Caduca el ${p.expiryDate.toISOString().split('T')[0]}`,
+                        severity: 'high'
+                    }))
+                }
+            };
+        } catch (error) {
+            console.error("Proactive AI Error:", error);
+            return null;
+        }
+    },
+
     async sendMessage(history: ChatMessage[], message: string, userId?: string, sessionId?: string): Promise<ChatResponse> {
         try {
             // 1. Guardar mensaje del usuario
@@ -203,36 +252,59 @@ export const geminiService = {
             let riskEngineData: any = null;
             let topProductsData: any[] = [];
             let alertsData: any[] = [];
+            let products: any[] = [];
+            let foundSpecificProducts: any[] = [];
 
             if (userId) {
                 try {
                     console.log("🔍 Fetching complete business context...");
                     const startTime = performance.now();
 
-                    // ===== PARALLEL DATA FETCHING (Optimization #1) =====
-                    // Execute all Firebase queries in parallel instead of serially
-                    const [salesSnap, productsSnap, donationsSnap, marketplaceSnap] = await Promise.all([
-                        // VENTAS
-                        getDocs(query(collection(db, "sales"), where("tenant_id", "==", userId), limit(100))),
-                        // PRODUCTOS
-                        getDocs(query(collection(db, "products"), where("tenant_id", "==", userId))),
-                        // DONACIONES
-                        getDocs(query(collection(db, "donations"), where("tenant_id", "==", userId), limit(50))),
-                        // MARKETPLACE
-                        getDocs(query(collection(db, "marketplace_notifications"), limit(20)))
-                    ]);
+                    // ===== RAG SEMANTIC ROUTING (Optimization #1: Dynamic Data Retrieval) =====
+                    const messageLower = message.toLowerCase();
+                    const needsSales = /venta|vendido|ingreso|dinero|caja|ticket|mes|hoy|revenue|profit|beneficio|ganancia|precio/i.test(messageLower);
+                    const needsDonations = /dona|ong|merma|desperdicio|basura|tirar|banco de alimentos|impacto|co2|sostenibilidad|ley|1\/2025/i.test(messageLower);
+                    const needsMarketplace = /mercado|marketplace|tgtg|too good to go|oferta|flash|plataforma|deliverect|glovo|uber/i.test(messageLower);
+
+                    const fetchWithFallback = async (collectionName: string, uid: string, limitCount?: number) => {
+                        let q = limitCount
+                            ? query(collection(db, collectionName), where("tenant_id", "==", uid), limit(limitCount))
+                            : query(collection(db, collectionName), where("tenant_id", "==", uid));
+                        let snap = await getDocs(q);
+
+                        if (snap.empty) {
+                            q = limitCount
+                                ? query(collection(db, collectionName), where("userId", "==", uid), limit(limitCount))
+                                : query(collection(db, collectionName), where("userId", "==", uid));
+                            snap = await getDocs(q);
+                        }
+                        return snap;
+                    };
+
+                    const promises: Promise<any>[] = [fetchWithFallback("products", userId)];
+
+                    if (needsSales) promises.push(fetchWithFallback("sales", userId, 100));
+                    else promises.push(Promise.resolve({ docs: [] }));
+
+                    if (needsDonations) promises.push(fetchWithFallback("donations", userId, 50));
+                    else promises.push(Promise.resolve({ docs: [] }));
+
+                    if (needsMarketplace) promises.push(getDocs(query(collection(db, "marketplace_notifications"), limit(20))));
+                    else promises.push(Promise.resolve({ docs: [] }));
+
+                    const [productsSnap, salesSnap, donationsSnap, marketplaceSnap] = await Promise.all(promises);
 
                     const fetchTime = performance.now() - startTime;
-                    console.log(`⚡ Parallel fetch completed in ${fetchTime.toFixed(0)}ms`);
+                    console.log(`⚡ Semantic RAG fetch completed in ${fetchTime.toFixed(0)}ms`);
 
                     // ===== PROCESS SALES DATA =====
-                    salesData = salesSnap.docs.map(d => d.data());
+                    salesData = salesSnap.docs ? salesSnap.docs.map((d: any) => d.data()) : [];
                     const totalRevenue = salesData.reduce((acc, curr) => acc + (curr.total || 0), 0);
                     const totalSales = salesData.length;
                     const avgSale = totalSales > 0 ? totalRevenue / totalSales : 0;
 
                     // ===== PROCESS PRODUCTS DATA =====
-                    const products = productsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    products = productsSnap.docs ? productsSnap.docs.map((d: any) => ({ id: d.id, ...d.data() })) : [];
 
                     // Stock total y valor
                     const totalStock = products.reduce((acc: number, p: any) => acc + (p.quantity || 0), 0);
@@ -303,8 +375,6 @@ export const geminiService = {
                     const words = userQuery.split(/\s+/)
                         .filter(w => w.length > 3) // Ignore small words
                         .filter(w => !['como', 'para', 'está', 'este', 'tiene', 'cuanto', 'precio', 'stock', 'ventas'].includes(w)); // Stopwords
-
-                    let foundSpecificProducts: any[] = [];
 
                     if (words.length > 0) {
                         console.log(`🔍 Smart Search executing for keywords: ${words.join(', ')}`);
@@ -445,34 +515,29 @@ ${alertsData.slice(0, 3).map((a: any) => `- [${a.severity.toUpperCase()}] ${a.ti
                         dashboardSummary = "";
                     }
 
-                    // ===== CONSTRUCCIÓN DEL CONTEXTO =====
+                    // ===== CONSTRUCCIÓN DEL CONTEXTO MODO RAG =====
                     businessContext = `
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-📊 CONTEXTO COMPLETO DEL NEGOCIO (Tiempo Real)
+🧠 CONTEXTO RAG SEMÁNTICO (Recuperación Inteligente)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-💰 VENTAS:
-- Total de ventas: ${totalSales}
-- Ingresos totales: $${totalRevenue.toFixed(2)}
-- Venta promedio: $${avgSale.toFixed(2)}
+💰 VENTAS (RAG: ${needsSales ? 'ACTIVO' : 'OMITIDO POR FALTA DE RELEVANCIA'}):
+${needsSales ? `- Total de tickets: ${totalSales}\n- Ingresos totales: $${totalRevenue.toFixed(2)}\n- Venta promedio: $${avgSale.toFixed(2)}\n- Top Ventas:\n${topProducts.map((p: any) => `  * ${p.name || p.product_name} | Ventas(30d): ${p.count}`).join('\n')}` : '- [Datos omitidos para ahorrar memoria. Si el usuario pregunta por ventas, el sistema RAG los cargará automáticamente en el siguiente turno]'}
 
-📦 INVENTARIO:
-- Total de productos: ${products.length}
-- Unidades en stock: ${totalStock}
+📦 INVENTARIO GLOBAL (RAG: SIEMPRE ACTIVO COMO BASE VECTORIAL):
+- Total de referencias únicas: ${products.length}
+- Unidades totales en stock: ${totalStock}
 - Valor del inventario: $${inventoryValue.toFixed(2)}
-- Lista Detallada (Top 50 - Ordenados por Ventas):
-${topProducts.map((p: any) => `- ${p.name || p.product_name} (ID: ${p.id}) | Stock: ${p.quantity || p.stock_quantity || 0} | Precio: $${p.price || 0} | Ventas(30d): ${p.count} ($${p.revenue.toFixed(2)}) | Caduca: ${p.expiration_date ? (p.expiration_date.toDate ? p.expiration_date.toDate().toLocaleDateString() : new Date(p.expiration_date).toLocaleDateString()) : 'N/A'}`).join('\n')}
 
-⚠️ ALERTAS:
-${lowStock.length > 0 ? `- Stock bajo (${lowStock.length}): ${lowStock.join(", ")}` : "- ✅ No hay productos con stock bajo"}
-${expiring.length > 0 ? `- Próximos a caducar (${expiring.length}): ${expiring.join(", ")}` : "- ✅ No hay productos próximos a caducar"}
+⚠️ ALERTAS Y URGENCIAS:
+${lowStock.length > 0 ? `- Stock bajo (${lowStock.length}): ${lowStock.join(", ")}` : "- ✅ No hay productos con stock crítico"}
+${expiring.length > 0 ? `- Próximos a caducar (${expiring.length}): ${expiring.join(", ")}` : "- ✅ No hay productos próximos a caducar esta semana"}
 
-🤝 DONACIONES:
-- Total donado: ${totalDonations} productos
-- Valor donado: $${donationsValue.toFixed(2)}
+🤝 DONACIONES Y SOSTENIBILIDAD (RAG: ${needsDonations ? 'ACTIVO' : 'OMITIDO'}):
+${needsDonations ? `- Total donado históricamente: ${totalDonations} lotes\n- Valor económico donado: $${donationsValue.toFixed(2)}` : '- [Datos de donaciones omitidos en este turno]'}
 
-🏪 MARKETPLACE:
-- Publicaciones activas: ${marketplaceItems}
+🏪 MARKETPLACE EXTERNO (RAG: ${needsMarketplace ? 'ACTIVO' : 'OMITIDO'}):
+${needsMarketplace ? `- Artículos publicados en apps terceras: ${marketplaceItems}` : '- [Datos de marketplace omitidos en este turno]'}
 
 ${forecastSummary}
 
@@ -649,8 +714,110 @@ LO QUE NUNCA DEBES HACER
             const responseText = await callGemini(message, systemPrompt);
             console.log('📤 Gemini raw response:', responseText);
 
+            // 5. EXECUTION ENGINE (Tool calling equivalent)
+            const executeRegex = /\[EXECUTION:\s*(DISCOUNT|DONATE|RESTOCK|PUBLISH)\s*\|\s*([^|]+)\s*\|\s*([^\]]+)\]/g;
+            let executionMatch;
+            while ((executionMatch = executeRegex.exec(responseText)) !== null) {
+                const actionType = executionMatch[1].trim();
+                const productId = executionMatch[2].trim();
+                const param = executionMatch[3].trim();
+
+                try {
+                    const productRef = doc(db, 'products', productId);
+                    const productSnap = await getDoc(productRef);
+
+                    if (productSnap.exists()) {
+                        const pData = productSnap.data();
+                        console.log(`⚙️ Executing AI ACTION: ${actionType} on ${productId} with param ${param}`);
+
+                        if (actionType === 'DISCOUNT') {
+                            const percentage = parseFloat(param);
+                            const oldPrice = pData.price || 0;
+                            const newPrice = oldPrice * (1 - (percentage / 100));
+                            await updateDoc(productRef, {
+                                price: newPrice,
+                                original_price: oldPrice,
+                                discount_applied: percentage,
+                                last_updated: serverTimestamp()
+                            });
+                            console.log(`✅ Applied ${percentage}% discount. New price: $${newPrice.toFixed(2)}`);
+                        }
+                        else if (actionType === 'DONATE') {
+                            const quantity = parseInt(param);
+                            const currentStock = pData.quantity ?? pData.stock_quantity ?? 0;
+                            const newStock = Math.max(0, currentStock - quantity);
+
+                            await updateDoc(productRef, {
+                                quantity: newStock,
+                                stock_quantity: newStock,
+                                last_updated: serverTimestamp()
+                            });
+
+                            await addDoc(collection(db, 'donations'), {
+                                tenant_id: userId,
+                                userId: userId,
+                                product_id: productId,
+                                product_name: pData.name || pData.product_name || 'Desconocido',
+                                quantity: quantity,
+                                value_eur: (pData.price || 0) * quantity,
+                                kg: (pData.kg || 0.5) * quantity,
+                                status: 'completed',
+                                ngo: 'Banco de Alimentos (Auto-asignado por IA)',
+                                pickup_time: new Date().toISOString(),
+                                action_type: 'direct_donation',
+                                destination_type: 'auto_fesbal',
+                                created_at: new Date().toISOString(),
+                                updated_at: new Date().toISOString()
+                            });
+                            console.log(`✅ Donated ${quantity} units. Remaining stock: ${newStock}`);
+                        }
+                        else if (actionType === 'RESTOCK') {
+                            const quantity = parseInt(param);
+                            const currentStock = pData.quantity ?? pData.stock_quantity ?? 0;
+                            const newStock = currentStock + quantity;
+
+                            // Increase stock (Simulate a supplier order arriving)
+                            await updateDoc(productRef, {
+                                quantity: newStock,
+                                stock_quantity: newStock,
+                                last_updated: serverTimestamp()
+                            });
+
+                            // Log the order
+                            await addDoc(collection(db, 'supplier_orders'), {
+                                tenant_id: userId,
+                                product_id: productId,
+                                product_name: pData.name || pData.product_name,
+                                quantity_ordered: quantity,
+                                status: 'delivered',
+                                order_date: new Date().toISOString()
+                            });
+                            console.log(`✅ Restocked ${quantity} units of ${productId}.`);
+                        }
+                        else if (actionType === 'PUBLISH') {
+                            const platform = param.toLowerCase();
+                            // Create a marketplace notification
+                            await addDoc(collection(db, 'marketplace_notifications'), {
+                                tenant_id: userId,
+                                product_id: productId,
+                                product_name: pData.name || pData.product_name,
+                                platform: platform,
+                                status: 'active',
+                                price: pData.price,
+                                listed_at: new Date().toISOString()
+                            });
+                            console.log(`✅ Published ${productId} to ${platform}.`);
+                        }
+                    }
+                } catch (e) {
+                    console.error(`❌ Failed to execute AI action ${actionType}:`, e);
+                }
+            }
+
+            // Remove Execution tokens so they don't show up in the UI text
+            let enhancedResponseText = responseText.replace(/\[EXECUTION:[^\]]+\]/g, '');
+
             // 4.5 FALLBACK DETECTION - Si Gemini no generó tokens pero debería
-            let enhancedResponseText = responseText;
             const userQueryLower = message.toLowerCase();
             console.log('🔍 User query (lowercase):', userQueryLower);
 
@@ -659,7 +826,7 @@ LO QUE NUNCA DEBES HACER
             const isGestionAlimentos = userQueryLower.includes('gestionar') && userQueryLower.includes('alimento');
             const isMerma = userQueryLower.includes('merma') || userQueryLower.includes('desperdicio');
             const isWaste = userQueryLower.includes('waste');
-            const hasToken = responseText.includes('[SHOW_WASTE_PREDICTION]');
+            const hasToken = enhancedResponseText.includes('[SHOW_WASTE_PREDICTION]');
 
             console.log('🎯 Detection flags:', { isDonation, isGestionAlimentos, isMerma, isWaste, hasToken });
 
